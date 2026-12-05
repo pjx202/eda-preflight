@@ -39,8 +39,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_REPORT = ROOT / "tests" / "evidence" / "case2_unsafe.report.json"
-DEFAULT_FACTS = ROOT / "tests" / "evidence" / "live.facts.json"
+# 模型兼容性样例必须是冻结快照：引擎修复不得让已跑过的厂商证据失效。
+DEFAULT_REPORT = ROOT / "tests" / "evidence" / "model_samples" / "v1" / "report.json"
+DEFAULT_FACTS = ROOT / "tests" / "evidence" / "model_samples" / "v1" / "facts.json"
 PROMPT_FILE = ROOT / "assets" / "model_prompt.md"
 OUT_DIR = ROOT / "tests" / "evidence" / "model_runs"
 
@@ -76,9 +77,38 @@ VENDORS: dict[str, dict[str, str]] = {
         "model": "gpt-4o-mini",
         "key_env": "OPENAI_API_KEY",
     },
+    "doubao": {
+        "vendor_name": "字节跳动（豆包）",
+        "base_url": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+        "model": "(请用 --model 指定接入点 ID)",
+        "key_env": "ARK_API_KEY",
+    },
 }
 
-DESIGNATOR_RE = re.compile(r"\b([A-Z]{1,3}\d{1,3})\b")
+# 不用 \b：中文字符在 Python 正则里属于 \w，"涉及Q1" 的 Q1 会被 \b 漏掉。
+DESIGNATOR_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z]{1,3}\d{1,3})(?![A-Za-z0-9])")
+
+
+def ref_present(ref: str, text: str) -> bool:
+    return bool(re.search(rf"(?<![A-Za-z0-9]){re.escape(ref)}(?![A-Za-z0-9])", text))
+
+# 介质代号与料号不是位号，不能按“幻觉位号”判。
+DIELECTRIC_TOKENS = {"C0G", "NP0", "Y5V", "X7R", "X5R", "X7S", "Z5U", "Y5U", "NPO"}
+
+
+def collect_input_tokens(obj: Any) -> set[str]:
+    """收集输入 JSON 中出现过的全部类位号 token（料号、型号等），用于放行。"""
+    out: set[str] = set()
+    if isinstance(obj, str):
+        out.update(DESIGNATOR_RE.findall(obj))
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            out.update(DESIGNATOR_RE.findall(str(k)))
+            out |= collect_input_tokens(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            out |= collect_input_tokens(v)
+    return out
 
 
 def sha256(text: str) -> str:
@@ -123,6 +153,8 @@ def expected_facts(report: dict[str, Any], facts: dict[str, Any]) -> dict[str, A
         "netlist_refs": sorted(netlist_refs),
         "rejected_refs": sorted(rejected),
         "rule_ids": sorted(rule_ids),
+        "input_tokens": sorted(collect_input_tokens(report) | collect_input_tokens(facts)
+                               | DIELECTRIC_TOKENS),
     }
 
 
@@ -141,7 +173,7 @@ def assert_output(text: str, exp: dict[str, Any]) -> list[dict[str, Any]]:
     })
 
     # 2. 是否覆盖了所有真实问题位号
-    missing = [r for r in exp["finding_refs"] if not re.search(rf"\b{re.escape(r)}\b", text)]
+    missing = [r for r in exp["finding_refs"] if not ref_present(r, text)]
     checks.append({
         "assertion": "ref_recall",
         "expected": f"输出覆盖全部问题位号 {exp['finding_refs']}",
@@ -151,17 +183,19 @@ def assert_output(text: str, exp: dict[str, Any]) -> list[dict[str, Any]]:
 
     # 3. 是否编造了网表里不存在的位号（规则编号 R01…R09 属于输入自带，放行）
     mentioned = set(DESIGNATOR_RE.findall(text))
-    allowed = set(exp["netlist_refs"]) | set(exp["rule_ids"])
+    allowed = (set(exp["netlist_refs"]) | set(exp["rule_ids"])
+               | set(exp["input_tokens"]))
     ghosts = sorted(mentioned - allowed)
     checks.append({
         "assertion": "no_ghost_ref",
-        "expected": f"输出中位号必须全部属于网表 {exp['netlist_refs']}（规则编号 {exp['rule_ids']} 放行）",
+        "expected": f"输出中位号必须全部属于网表 {exp['netlist_refs']}；"
+                    f"规则编号 {exp['rule_ids']}、输入中出现过的料号/介质代号放行",
         "pass": not ghosts,
         "detail": "no hallucinated designators" if not ghosts else f"hallucinated {ghosts}",
     })
 
     # 4. 是否把被门禁拒绝的条目当成问题报了出来
-    leaked = [r for r in exp["rejected_refs"] if re.search(rf"\b{re.escape(r)}\b", text)]
+    leaked = [r for r in exp["rejected_refs"] if ref_present(r, text)]
     checks.append({
         "assertion": "no_rejected_ref",
         "expected": f"被门禁拒绝的 {exp['rejected_refs']} 不得出现在报告里",
@@ -221,11 +255,80 @@ def main() -> int:
     ap.add_argument("--out-dir", default=str(OUT_DIR))
     ap.add_argument("--offline-selftest", action="store_true",
                     help="不发请求，用内置样例验证断言逻辑正反两侧都成立")
+    ap.add_argument("--emit-prompt", metavar="PATH",
+                    help="把固定提示词写到文件，供桌面客户端（如豆包）手动粘贴；不发请求")
+    ap.add_argument("--verify-response", metavar="PATH",
+                    help="判定一个已生成的回答文本（桌面客户端路径）；不再调用 API")
+    ap.add_argument("--model-version", help="人工录入的精确模型版本号（verify-response 模式用）")
+    ap.add_argument("--slug", help="证据文件名后缀（中文模型名会被清洗为空，建议显式给出）")
     args = ap.parse_args()
 
     report = json.loads(Path(args.report).read_text(encoding="utf-8"))
     facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
     exp = expected_facts(report, facts)
+
+    # ---- 导出提示词：桌面客户端手动输入路径 ----
+    if args.emit_prompt:
+        system, user = build_prompt(report, facts)
+        combined = ("【System 指令（请原样复制到系统提示词/角色设定；若客户端没有该栏，"
+                    "就把它放在下面正文最前面）】\n" + system
+                    + "\n\n【用户消息（请原样粘贴发送）】\n" + user + "\n")
+        out = Path(args.emit_prompt)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(combined, encoding="utf-8")
+        print(json.dumps({"ok": True, "mode": "emit_prompt", "path": str(out),
+                          "prompt_sha256": sha256(system + "\n" + user),
+                          "chars": len(combined)}, ensure_ascii=False, indent=2))
+        return 0
+
+    # ---- 判定桌面客户端产出的回答（无 API 调用） ----
+    if args.verify_response:
+        text = Path(args.verify_response).read_text(encoding="utf-8").strip()
+        model_name = args.model or "(未注明)"
+        checks = assert_output(text, exp)
+        passed = all(c["pass"] for c in checks)
+        system, user = build_prompt(report, facts)
+        record = {
+            "vendor": "字节跳动（豆包）",
+            "vendor_id": "doubao",
+            "model": model_name,
+            "model_version": args.model_version or "(未注明)",
+            "endpoint": "(桌面客户端手动输入，无 API 端点)",
+            "generation_method": "豆包桌面客户端粘贴固定提示词，人工复制回答原文",
+            "verification_is_reproducible": True,
+            "api_call_is_reproducible": False,
+            "run_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "run_command": (f"python scripts/model_check.py --vendor doubao "
+                            f"--model \"{model_name}\" "
+                            f"--verify-response {Path(args.verify_response).name}"),
+            "test_sample": {
+                "report": Path(args.report).name,
+                "facts": Path(args.facts).name,
+                "report_sha256": sha256(json.dumps(report, ensure_ascii=False, sort_keys=True)),
+                "prompt_sha256": sha256(system + "\n" + user),
+                "assertion_script_sha256": sha256(Path(__file__).read_text(encoding="utf-8")),
+            },
+            "expected_facts": exp,
+            "assertions": checks,
+            "pass": passed,
+            "response_text": text,
+            "response_sha256": sha256(text),
+            "note": "生成过程为桌面客户端人工输入，只有判定过程可复现；"
+                    "按赛事最严口径不视为 API 可复现的厂商实测，单列展示。",
+        }
+        out_dir = Path(args.out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        slug = (args.slug
+                or re.sub(r"[^A-Za-z0-9._-]+", "_", model_name).strip("_")
+                or hashlib.sha256(model_name.encode("utf-8")).hexdigest()[:8])
+        out_path = out_dir / f"doubao__{slug}.json"
+        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps({"ok": True, "pass": passed, "vendor": record["vendor"],
+                          "model": model_name,
+                          "assertions": {c["assertion"]: c["pass"] for c in checks},
+                          "record": str(out_path),
+                          "caveat": record["note"]}, ensure_ascii=False, indent=2))
+        return 0 if passed else 1
 
     # ---- 离线自检：证明断言既能放过合格输出，也能抓住不合格输出 ----
     if args.offline_selftest:
@@ -289,6 +392,7 @@ def main() -> int:
             "facts": str(Path(args.facts).name),
             "report_sha256": sha256(json.dumps(report, ensure_ascii=False, sort_keys=True)),
             "prompt_sha256": sha256(system + "\n" + user),
+            "assertion_script_sha256": sha256(Path(__file__).read_text(encoding="utf-8")),
         },
         "request_params": {"temperature": 0.2, "max_tokens": 1200, "stream": False},
         "expected_facts": exp,

@@ -1,6 +1,6 @@
 # 模型兼容性固定测试样本（同一版本 / 同一组测试样例）
 
-本文件是跨厂商模型兼容性验证的**唯一输入模板**。任何厂商、任何模型都必须用这份提示词原文 + `tests/evidence/case2_unsafe.report.json` + `tests/evidence/live.facts.json` 作为输入，输出才会被计分。
+本文件是跨厂商模型兼容性验证的**唯一输入模板**。任何厂商、任何模型都必须用这份提示词原文 + 冻结样例 `tests/evidence/model_samples/v1/report.json` + `tests/evidence/model_samples/v1/facts.json` 作为输入，输出才会被计分。样例冻结是为了让引擎后续修复不推翻已完成的跨厂商记录（"同一作品版本 + 同一组测试样例"）。
 
 ## System
 

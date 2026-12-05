@@ -1,0 +1,117 @@
+{
+  "vendor": "字节跳动（豆包）",
+  "vendor_id": "doubao",
+  "model": "豆包（对话模式）",
+  "model_version": "客户端未显示版本号，实测日期 2026-12-05",
+  "endpoint": "(桌面客户端手动输入，无 API 端点)",
+  "generation_method": "豆包桌面客户端粘贴固定提示词，人工复制回答原文",
+  "verification_is_reproducible": true,
+  "api_call_is_reproducible": false,
+  "run_at": "2026-12-05T13:38:03+0800",
+  "run_command": "python scripts/model_check.py --vendor doubao --model \"豆包（对话模式）\" --verify-response doubao_chat_mode_response.txt",
+  "test_sample": {
+    "report": "report.json",
+    "facts": "facts.json",
+    "report_sha256": "ffddad79b1a72a0d11e1ab841eb8afb874c6ea36011c21edbe6ecc9704fc04cc",
+    "prompt_sha256": "fd6750af14f51113972ea749895366a15f6c518b9c7b1435cdbe8af47e6187ff",
+    "assertion_script_sha256": "da99d1714a3af532c7fd51ded99bd98c8833d8e2145918e532b5c4de056026ad"
+  },
+  "expected_facts": {
+    "total": 6,
+    "finding_refs": [
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "netlist_refs": [
+      "C1",
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "rejected_refs": [
+      "C1"
+    ],
+    "rule_ids": [
+      "R01",
+      "R05",
+      "R06",
+      "R07",
+      "R09"
+    ],
+    "input_tokens": [
+      "A5",
+      "C0G",
+      "C1",
+      "C2",
+      "H0",
+      "H1",
+      "L1",
+      "L10",
+      "L15",
+      "L2",
+      "LS12",
+      "M3",
+      "NP0",
+      "NPO",
+      "P0",
+      "P1",
+      "P5",
+      "Q1",
+      "R01",
+      "R02",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R09",
+      "R1",
+      "R2",
+      "RV09",
+      "U1",
+      "W1",
+      "W10",
+      "W5",
+      "X5R",
+      "X7R",
+      "X7S",
+      "Y5U",
+      "Y5V",
+      "Z5U"
+    ]
+  },
+  "assertions": [
+    {
+      "assertion": "finding_count",
+      "expected": "报告中出现正确的问题总数 6",
+      "pass": true,
+      "detail": "found"
+    },
+    {
+      "assertion": "ref_recall",
+      "expected": "输出覆盖全部问题位号 ['C2', 'Q1', 'R1', 'R2', 'U1']",
+      "pass": true,
+      "detail": "all present"
+    },
+    {
+      "assertion": "no_ghost_ref",
+      "expected": "输出中位号必须全部属于网表 ['C1', 'C2', 'Q1', 'R1', 'R2', 'U1']；规则编号 ['R01', 'R05', 'R06', 'R07', 'R09']、输入中出现过的料号/介质代号放行",
+      "pass": true,
+      "detail": "no hallucinated designators"
+    },
+    {
+      "assertion": "no_rejected_ref",
+      "expected": "被门禁拒绝的 ['C1'] 不得出现在报告里",
+      "pass": false,
+      "detail": "leaked rejected refs ['C1']"
+    }
+  ],
+  "pass": false,
+  "response_text": "# 电路预审查报告总结\n本次eda‑preflight工具审计该PCB工程，**整体存在1条严重(critical)、5条高(high)风险问题，合计6项待整改问题；gate中存在被拒绝的检查条目，这些没有进入报告，因为证据不足**。所有检查当前大多依赖人工声明数据，缺少真实PCB几何文件支撑，部分器件datasheet信息为空。\n## Critical（严重，1项）\n- **R07，涉及Q1、C2**：高压与GND实际声明间距仅0.8mm，标准要求≥2.0mm。高压爬电距离不足会带来绝缘击穿、安规隐患；需要将间距加大至2.0mm以上，参照IEC 60664复核。\n## High（高风险，5项）\n1. **R01，涉及C2**：MLCC在8V直流偏压后有效容值大幅衰减，实际剩余有效容值达不到设计需求。直流偏置下容量跌落会造成电源滤波失效、供电不稳；建议更换C0G/NP0介质电容、增大封装或提升器件耐压。\n2. **R05，涉及R1、U1（SDA网络）**：I2C的SDA网络没有上拉，无确定电平。总线浮空会引发通信乱码、信号异常；需要增加4.7k上拉电阻。\n3. **R05，涉及R2、U1（SCL网络）**：I2C的SCL网络缺少上拉，电平状态不确定。总线浮空导致I2C通信不可靠；增加4.7k上拉电阻。\n4. **R06，涉及C2、U1**：VCC_3V3电源域与GND出现直连，未做豁免声明。非预期电源‑地直连会造成短路烧板；确认连接必要性，必要时改用磁珠/0Ω电阻并做设计标注。\n5. **R09，涉及Q1**：MOS管Q1导通功耗超出器件最大功耗，VDS耐压裕量很小。器件功耗超标有过热烧毁风险，电压接近额定上限易失效；更换更低导通电阻或更高耐压MOS，复核安全工作区SOA。\n### 工具本身局限\n1. R07间距数据来源于人工填写的声明，**没有读取真实PCB几何文件做自动测量**；\n2. 全部被测器件datasheet字段为空，缺少原厂规格数据源；\n3. 共9条检查规则，实际命中5条，未命中不等于功能通过，只是缺少对应检测输入条件；\n4. gate拦截了C1的检查项：声明为电容，但网表里真实器件实际是LED，该矛盾项直接不予纳入问题清单。\n> 提示：该输出的原始输入为工具结构化JSON，不是EDA原生DRC结果，部分检测依赖人工声明参数。",
+  "response_sha256": "448e4f22da416e0ffdaf4359367f2fef0b0b46e23967aec5c8aa3fc4aa78d67b",
+  "note": "生成过程为桌面客户端人工输入，只有判定过程可复现；按赛事最严口径不视为 API 可复现的厂商实测，单列展示。"
+}
