@@ -1,0 +1,59 @@
+{
+  "_comment": "eda-preflight 用户声明模板。只填你有把握的字段；不确定的留空，规则会自动跳过。source 均标记为 <declared>。",
+  "capacitors": [
+    {
+      "ref": "C1",
+      "net": "VBUS",
+      "value": "10uF",
+      "dielectric": "X5R",
+      "vrated": 10,
+      "vdc": 5,
+      "required": "4.7uF",
+      "footprint": "0805",
+      "distance_mm": 2.1
+    }
+  ],
+  "nets": {
+    "VBUS": {"type": "usb_vbus", "voltage": 5, "signal": "power"},
+    "SDA": {"signal": "i2c", "pull": {"type": "up", "ref": "R4", "value": "4.7k"}},
+    "SCL": {"signal": "i2c", "pull": null},
+    "NRST": {"signal": "reset", "pull": {"type": "up", "ref": "R7", "value": "10k"}}
+  },
+  "feedback_dividers": [
+    {
+      "ref_top": "R1",
+      "ref_bottom": "R2",
+      "vref": 1.24,
+      "vout_target": 5.0,
+      "rtop": "300k",
+      "rbottom": "100k",
+      "package": "0402"
+    }
+  ],
+  "ics": [
+    {"ref": "U1", "power_net": "3V3", "decouple": true}
+  ],
+  "domains": [
+    {"a": "AGND", "b": "PGND", "allowed_direct": false, "via": null},
+    {"a": "3V3", "b": "1V8", "allowed_direct": false, "via": "0R"}
+  ],
+  "clearances": [
+    {"net_hv": "HVIN", "net_lv": "3V3", "vdiff": 310, "clearance_mm": 0.8}
+  ],
+  "mosfets": [
+    {
+      "ref": "Q1",
+      "part": "AO3400A",
+      "i_rms": 3.5,
+      "vds_peak": 18,
+      "vds_rated": 30,
+      "rds_on": 0.028,
+      "package": "sot23"
+    }
+  ],
+  "targets": {
+    "vout": 5.0,
+    "ripple_mv": 30,
+    "temp_rise_k": 20
+  }
+}

@@ -1,0 +1,176 @@
+# eda-preflight · 出板前参数级安全裕量审查
+
+> **DRC 清零 ≠ 能点亮。**
+>
+> ERC/DRC 回答"连接是否符合规则"，`eda-preflight` 回答"参数是否落在物理边界内"。
+
+#嘉立创EDA AI生态热身赛
+
+## 一句话说明
+
+面向嘉立创EDA专业版 `.eprj3` 工程的 WorkBuddy Skill：读取**真实编辑器导出的网表**与**真实 PCB 几何**（`.epcb2`），执行 9 条参数级安全裕量规则，输出带计算过程、带真实器件定位、带复现命令的审查报告。
+
+## 两道硬门禁（本作品的核心设计）
+
+1. **位号门禁**：每条 finding 引用的位号必须能在真实网表中找到；幽灵位号拒绝输出并记入 `gate.rejected_findings`。
+2. **器件类型门禁**：声明说 C1 是电容，但真实网表里 C1 的料号是 `1615-TLED-共阴`（LED）——拒绝该 finding，并记录矛盾原因。门禁从料的真实字段反推角色（LED / 电容 / 电阻 / 电位器 / MOS / IC），**不允许声明单独定义器件类型**。实测：`tests/evidence/case2_unsafe.report.json` 中 C1 被拒，理由可逐字回查。
+
+这两道门禁直接回答评审最可能问的一句话："你的结论是不是预设的？"
+
+## 它解决什么真实问题
+
+- 反馈基准被接到高频回流路径上 —— DRC 不报，信号被干扰；
+- 高压启动电阻贴着板边 —— DRC 不报，安规过不了；
+- X5R 电容在偏压下掉了 70% 容值 —— DRC 不报，纹波超标；
+- 满屏网络标签没有一根真连线 —— DRC 不报，人完全没法审。
+
+官方 `easyeda-eprj3-skill` 的 D001–D014 与 DRC 检查"连接正确性"；本作品补上"物理边界"这一层。
+
+## 证据链
+
+| 层 | 来源 | 可核验证据 |
+|---|---|---|
+| 真实接入 | `lceda-pro invoke --ext-uuid eda` 在编辑器内执行 JS | `tests/evidence/live_build_raw.txt`（真实工程 UUID、6 个库器件） |
+| 原生网表 | `eda.sch_Netlist.getNetlist()` | `tests/fixtures/live_project/editor_netlist.json`（36KB，6 器件，含真实厂商料号与封装） |
+| 落盘原理图 | 编辑器保存的 `.esch2` | `tests/fixtures/live_project/sch/Schematic1/P1.esch2` |
+| **真实 PCB 几何** | 用户在嘉立创画的 NFC 工程 `.epcb2` | `tests/fixtures/real_nfc_pcb/pcb/PCB1.epcb2`（290KB、板框 5 点、4 焊盘、3 过孔） |
+| 审查报告 | `scripts/audit.py` | `tests/evidence/*.report.json` |
+
+**关于 Datasheet**：编辑器导出的网表确实有 `Datasheet` 字段，但当前夹具里 6 个器件的该字段**全为空字符串**。工具如实提取并输出空值，不伪造链接。真实工程中使用库器件时该字段由编辑器填充。
+
+## 规则库（R01–R09）
+
+| ID | 规则 | 严重度 | 证据来源 |
+|---|---|---|---|
+| R01 | MLCC 直流偏压（DC-Bias）容值降额 | high | 网表位号 + 类型门禁 + 手册输入 |
+| R02 | 电容额定电压对浪涌/尖峰裕量 | high | 网表位号 + 类型门禁 + 手册输入 |
+| R03 | 反馈分压电阻功耗与精度漂移 | high | 网表位号 + 手册输入 |
+| R04 | 去耦电容有效性 | high/medium | 网表位号 + 手册输入 |
+| R05 | 上拉/下拉缺失（浮空输入） | high | 网表位号 + 设计意图 |
+| R06 | 跨电源域直连 | high/medium | 网表位号 + 设计意图 |
+| R07 | **高压网络爬电距离（PCB 几何实测）** | critical | **`.epcb2` 板框/焊盘坐标 + 电压声明** |
+| R08 | 网表画法可读性（AI 生成原理图坏味道） | medium | `.esch2` 记录统计 |
+| R09 | MOS/二极管功率与 SOA 粗筛 | high | 网表位号 + 类型门禁 + 手册输入 |
+
+完整输入/计算/证据定义见 [`references/rules.md`](references/rules.md)。
+
+### R07 的实质升级
+
+旧版靠手填 `clearance_mm` 当测量值——那只是"声明值计算器"。现在：
+
+- 从 `.epcb2` 的 `OUTLINE` 层读真实板框（NFC 夹具读出 5 个顶点）；
+- 从 `PAD` / `VIA` 记录读真实焊盘/过孔中心与尺寸（4 焊盘、3 过孔）；
+- 自动算出焊盘铜箔到板边的最小距离 = **0.864mm**；
+- 用户只提供电压差（310V，这是设计参数，不在 PCB 文件里），工具按 IEC 60664 算要求值 2.0mm，判定不足。
+
+证据：`tests/evidence/real_nfc_pcb.report.json`，其中 `measurement_basis = "measured_pad_to_outline_from_epcb2"`。
+
+## 目录结构
+
+```
+eda-preflight/
+├── SKILL.md
+├── scripts/
+│   ├── cli_bridge.py             # CLI 桥接（会话复用 / selftest）
+│   ├── build_live_fixture.js     # 真实编辑器内建工程
+│   ├── wire_live_fixture.js      # 按真实引脚坐标连线
+│   ├── extract.py                # 解析网表 + .esch2 + .epcb2 几何
+│   └── audit.py                  # 双门禁规则引擎 R01–R09
+├── references/  assets/
+└── tests/
+    ├── README.md                 # 目标验收表（全部按实测数字填写）
+    ├── fixtures/
+    │   ├── live_project/         # 真实编辑器工程 + 原生网表
+    │   └── real_nfc_pcb/         # 真实 PCB 几何工程（290KB）
+    └── evidence/                 # 真实运行证据
+```
+
+## 安装
+
+```bash
+cp -r eda-preflight ~/.workbuddy/skills/
+```
+
+环境：Python 3.10+（无第三方依赖）；CLI 桥接需嘉立创EDA专业版 4.1.79+。
+
+## 使用方法（可复现命令）
+
+### 1) 提取真实工程事实
+
+```bash
+python scripts/extract.py tests/fixtures/live_project --out facts.json
+# 期望：components=6, wires=10, source_files>=3
+```
+
+### 2) 执行审查
+
+```bash
+python scripts/audit.py --facts facts.json \
+  --declared tests/case2_unsafe/declared.json --out report.json
+# 期望：total=6, critical=1, high=5
+```
+
+### 3) 验证两道门禁
+
+```bash
+# 幽灵位号 + LED 冒充电容，均被拒
+python scripts/audit.py --facts facts.json \
+  --declared tests/case3_boundary/declared.json --out ghost.json
+# 期望：total=0，rejected_findings 含 GHOST_999
+
+# R08 网表画法：用 case3 自己的 .esch2 夹具
+python scripts/extract.py tests/case3_boundary --out case3.facts.json
+python scripts/audit.py --facts case3.facts.json \
+  --declared tests/case3_boundary/declared.json --out r08.json
+# 期望：total=1，命中 R08
+```
+
+### 4) 验证 PCB 几何实测（核心亮点）
+
+```bash
+python scripts/extract.py tests/fixtures/real_nfc_pcb --out pcb.facts.json
+python scripts/audit.py --facts pcb.facts.json \
+  --declared tests/fixtures/real_nfc_pcb/declared_pcb.json --out pcb.report.json
+# 期望：R07 critical，actual_mm=0.864，measurement_basis=measured_pad_to_outline_from_epcb2
+```
+
+### 5) CLI 真实接入自测
+
+```bash
+python scripts/cli_bridge.py --selftest --workdir tests/evidence
+```
+
+## 实测结果（全部来自 evidence 文件）
+
+| 检查项 | 结果 |
+|---|---|
+| 真实编辑器建工程 | `ok:true`，6 个库器件 |
+| 原生网表导出 | 36,521 字符，6 器件 |
+| case1_safe | 0 findings（无误报） |
+| case2_unsafe | 6 findings（critical 1 / high 5），全部绑定真实位号 |
+| 类型门禁 | `C1` 声明为电容但真实是 LED → 拒绝 |
+| case3 幽灵位号 | `GHOST_999` 被拒，0 finding |
+| case3 R08 | 用自身 `.esch2` 夹具 → 1 finding（R08） |
+| **PCB 几何 R07** | **0.864mm < 2.0mm → critical，实测来源** |
+| CLI selftest | `ok=true`，真实版本 4.1.93 |
+
+详见 [`tests/README.md`](tests/README.md)。
+
+## 已知限制（如实告知）
+
+- 9 条规则里，R01/R02/R03/R04/R06/R09 的**手册参数**（介质、耐压、偏压、工作点）仍需用户提供——这些信息本来就不在原理图里。工具负责的是"用真实位号绑定 + 类型门禁 + 计算过程"，不假装从文件里读到不存在的东西。
+- R07 的板边距离用轴对齐包围盒做保守近似，异形板需人工复核。
+- 本 Skill 不做几何 DRC、不做布局布线、不生成工程；不替代 ERC/DRC。
+- 保留率查表为保守下限，精确分析需厂家 DC-Bias 曲线。
+
+## 模型兼容性记录
+
+| 宿主 | 模型 | 版本 | 实测样例 | 结果 |
+|---|---|---|---|---|
+| WorkBuddy | Tencent Hunyuan Hy | 当前会话版本 | case1/2/3 + 几何 + cli_selftest | 通过，见 `tests/evidence/model_run.json` |
+
+其它厂商未实测，**不计入兼容性加分**，不编造。
+
+## License
+
+MIT
