@@ -178,7 +178,9 @@ python scripts/cli_bridge.py --selftest --workdir tests/evidence
 
 **会话宿主（不计入厂商加分）**：本作品的 Skill 由 WorkBuddy 会话驱动，平台标注该会话运行于 `DeepSeek-V4.1-Flash`，用于生成 `tests/evidence/*.report.json`。它证明作品能在真实 Agent 宿主上跑通，但没有厂商 API 版本号与独立运行命令，按赛事口径不计分。
 
-**已尝试未计分**：DeepSeek `deepseek-chat` —— 密钥通过鉴权，但账户余额为零，接口返回 `HTTP 402 insufficient_balance`，请求在推理前被拒、未产生任何计费，故不计为实测通过。详见 `tests/evidence/model_run.json`。
+**已尝试未计分**：DeepSeek `deepseek-chat` —— 密钥通过鉴权，但账户余额为零，接口返回 `HTTP 402 insufficient_balance`，请求在推理前被拒、未产生任何计费，故不计为实测通过。
+
+**负面对照（真实未通过）**：智谱开放平台两款免费模型都跑过同一固定样例：`glm-4-flashx-250414` 把 `R1/R2` 写成"SDA/SCL 网络"，`ref_recall` 失败；`glm-4-flash` 既漏 `R1/R2/U1`，又在说明被拒项时把 `C1` 与规则编号写进同一句，`gate_rejection_handled` 失败。两份原始输出与断言明细已入证据，**不修改提示词、不放宽断言、不重复采样挑结果**，也不计入 `api_verified`。这证明断言确实会抓错，不是给模型发通行证。详见 `tests/evidence/model_runs/zhipu__*.json` 与 `tests/evidence/model_run.json`。
 
 ### 如何新增一家厂商（一条命令）
 

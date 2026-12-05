@@ -74,12 +74,31 @@
       "detail": "密钥通过鉴权（返回 402 而非 401），请求在推理前被余额检查拒绝，未产生任何 token 计费，因此不构成实测通过，不计分。",
       "run_command": "python scripts/model_check.py --vendor deepseek",
       "next_step": "账户有余额后重跑同一条命令，将产出 tests/evidence/model_runs/deepseek__deepseek-chat.json"
+    },
+    {
+      "vendor": "智谱（GLM）",
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "model": "glm-4-flashx-250414",
+      "result": "FAIL: ref_recall",
+      "detail": "模型把 R1/R2 写成『SDA/SCL 网络』，未覆盖全部真实问题位号；其余三项通过。输出已入证据，不计为实测通过。",
+      "usage": {"prompt_tokens": 2345, "completion_tokens": 495, "total_tokens": 2840},
+      "run_command": "python scripts/model_check.py --vendor zhipu --model glm-4-flashx-250414",
+      "record": "tests/evidence/model_runs/zhipu__glm-4-flashx-250414.json"
+    },
+    {
+      "vendor": "智谱（GLM）",
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "model": "glm-4-flash",
+      "result": "FAIL: ref_recall + gate_rejection_handled",
+      "detail": "模型漏掉 R1/R2/U1，且在说明被拒项时把 C1 与规则编号 R01/R02/R04 写在同一句，触发『当作问题报出』断言。不计为实测通过。",
+      "run_command": "python scripts/model_check.py --vendor zhipu --model glm-4-flash",
+      "record": "tests/evidence/model_runs/zhipu__glm-4-flash.json"
     }
   ],
   "unverified": [
     {"vendor": "Moonshot AI（Kimi）", "status": "无密钥，未测，不计分"},
     {"vendor": "阿里云百炼（Qwen）", "status": "无密钥，未测，不计分"},
-    {"vendor": "智谱（GLM-4-Flash）", "status": "无密钥，未测，不计分"},
+    {"vendor": "智谱（GLM）", "status": "已实测两款免费模型均未通过四项断言，详见 attempts_not_counted；不计分"},
     {"vendor": "OpenAI", "status": "无密钥，未测，不计分"}
   ]
 }
