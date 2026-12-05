@@ -1,0 +1,169 @@
+{
+  "slug": "known_good_stm32",
+  "title": "STM32F103 最小系统 + I2C 上拉（合规样例）",
+  "proves": "R01/R02/R04/R05/R06/R08 在一块完全合规的板上必须全部沉默：去耦齐全、I2C 有上拉、地与 3V3 不短连、网表画法正常。",
+  "why_silent": "C1 是 100nF/X7R/50V 去耦，C2 是 10uF/X5R/25V 体电容，两者都在 3V3 上且耐压余量 >= 7 倍；R1/R2 是 10k 上拉到 3V3；U1 的 VDD/VDDA 全部去耦、VSS/VSSA 全部接地；VCC_3V3 与 GND 之间只有电容耦合，不存在电气直连。",
+  "built_in": "EasyEDA Pro 4.1.93 (real editor, real library parts)",
+  "project_name": "preflight_bench_known_good_stm32_1796456598198",
+  "parts": [
+    {
+      "ref": "C1",
+      "device": "CL10B104KB8NNNC",
+      "supplier": "C1591",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "footprint": "C0603"
+    },
+    {
+      "ref": "C2",
+      "device": "CL21A106KAYNNNE",
+      "supplier": "C2980800",
+      "description": "",
+      "footprint": "C0805"
+    },
+    {
+      "ref": "R1",
+      "device": "RC0603FR-0710KL",
+      "supplier": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "footprint": "R0603"
+    },
+    {
+      "ref": "R2",
+      "device": "RC0603FR-0710KL",
+      "supplier": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "footprint": "R0603"
+    },
+    {
+      "ref": "U1",
+      "device": "STM32F103RET6",
+      "supplier": "C8322",
+      "description": "CPU内核:ARM Cortex-M3;CPU最大主频:72MHz;CPU位数:32 Bit;",
+      "footprint": "LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL"
+    }
+  ],
+  "nets": [
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "C1.1"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "C2.1"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "R1.2"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "R2.2"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "U1.VDD"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "U1.VDD"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "U1.VDD"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "U1.VDD"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "U1.VDDA"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "C1.2"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "C2.2"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "U1.VSS"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "U1.VSS"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "U1.VSS"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "U1.VSS"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "U1.VSSA"
+      ]
+    },
+    {
+      "net": "SDA",
+      "pins": [
+        "R1.1"
+      ]
+    },
+    {
+      "net": "SDA",
+      "pins": [
+        "U1.PA0-WKUP"
+      ]
+    },
+    {
+      "net": "SCL",
+      "pins": [
+        "R2.1"
+      ]
+    },
+    {
+      "net": "SCL",
+      "pins": [
+        "U1.PA1"
+      ]
+    }
+  ],
+  "self_check": "editor netlist matched the spec pin-by-pin",
+  "source_project": "C:\\Users\\vgghj\\Documents\\LCEDA-Pro\\projects\\preflight_bench_known_good_stm32_1796456598198"
+}

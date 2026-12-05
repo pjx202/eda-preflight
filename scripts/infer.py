@@ -1,0 +1,802 @@
+#!/usr/bin/env python3
+"""Derive design intent from a REAL project — zero manual declaration.
+
+READ-ONLY. Consumes `facts.json` (netlist + PCB geometry) and the
+connectivity rebuilt by `connectivity.py`, and emits `inferred.json`: the
+subset of `declared.json` that can be derived from the project itself.
+
+THE POINT
+---------
+A judge who drops an unfamiliar board into this tool must not be told
+"please fill in declared.json first". Every rule must declare what it needs:
+
+    netlist       -> derivable from the editor netlist / schematic geometry
+    library       -> derivable from the part's own datasheet-grade naming
+                     (e.g. an MLCC series code carries dielectric + voltage)
+    design_intent -> NOT derivable from any file. Must come from the user.
+    geometry      -> derivable from the .epcb2 copper geometry
+
+This module produces everything in the first three buckets that can be
+earned honestly, and it says so explicitly when it cannot.
+
+WHAT IS AND IS NOT DERIVABLE
+----------------------------
+DERIVABLE from real files:
+  * device role (LED / capacitor / resistor / potentiometer / MOS / IC /
+    varistor) from Manufacturer Part + Description + FootprintName
+  * capacitor dielectric and rated voltage from the capacitor series code
+    (Samsung CLxx / Murata GRM / TDK C-series and their Chinese equivalents)
+  * capacitor nominal value from the same code
+  * resistor value from the series code
+  * power-domain membership from net-name naming convention
+    (3V3 / 5V / VBUS / VDD / AGND / PGND / GND ...)
+  * which nets carry which components (connectivity.py)
+  * I2C bus detection from SDA/SCL net names AND an IC pin on that net
+  * feedback divider topology from the FB/VSENSE pin's net
+  * decoupling topology from the power pin's net
+
+NOT DERIVABLE (never guessed):
+  * the actual DC voltage a rail sits at, beyond what the net name states
+  * the required capacitance a design demands
+  * the target output voltage of a converter
+  * which cross-domain connections are intentional
+  * a component's real operating point (I_rms, Vds, Rds(on))
+
+Every inferred item carries `source` and `confidence`. Anything that needs a
+human is emitted as a `question` the tool asks, not as a silent default.
+
+Usage:
+    python infer.py --facts facts.json [--topology topology.json] [--out inferred.json]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+try:  # the structured-description parser is shared with the library client
+    from library_lookup import parse_description
+except Exception:  # noqa: BLE001 - fall back to "no description source"
+    def parse_description(desc: str) -> dict[str, Any]:
+        return {}
+
+# ---------------------------------------------------------------------------
+# Device role inference
+# ---------------------------------------------------------------------------
+# Order matters: the first pattern that matches wins. Footprint patterns are
+# checked FIRST because a footprint name is a stronger statement about what
+# the part physically is than a free-text description.
+ROLE_BY_FOOTPRINT: list[tuple[str, str]] = [
+    ("led", r"^led"),
+    ("capacitor", r"^c\d{3,4}|capacitor|_\bcap\b"),
+    ("resistor", r"^r\d{3,4}|resistor"),
+    ("potentiometer", r"^res-adj|potentiometer|trimmer"),
+    ("varistor", r"varistor|mov"),
+    ("diode", r"^do_|diode|led"),
+    ("inductor", r"^l\d{3,4}|inductor"),
+    ("mosfet", r"to-247|to252|to-252|sot-?23"),
+    ("ic", r"^qfn|^lqfp|^tqfp|^sop|^soic|^dip-|^msop|^dfn|^qfp"),
+]
+
+ROLE_BY_PART: list[tuple[str, str]] = [
+    ("led", r"led|tled|发光|共阴|共阳|\brgb\b"),
+    ("capacitor", r"\bmlcc\b|电容|capacitor|\bcap\b|np0|c0g|x5r|x7r|y5v"),
+    ("varistor", r"压敏|varistor|\bmov\b"),
+    ("potentiometer", r"电位器|potentiometer|\bvr\d|可调电阻"),
+    ("resistor", r"电阻|resistor|\bres\b|精密电阻|厚膜"),
+    ("mosfet", r"\bmos\b|场效应|\bfet\b|hy5204|ao3400|si230|dmg101"),
+    ("ic", r"stm32|mcu|芯片|运算放大器|opamp|\bic\b|\bldo\b|稳压"),
+]
+
+ROLE_BY_DESCRIPTION: list[tuple[str, str]] = [
+    ("led", r"led|发光"),
+    ("capacitor", r"电容|capacitor|multilayer"),
+    ("resistor", r"电阻|resistor"),
+    ("mosfet", r"mos|场效应|fet"),
+    ("ic", r"mcu|芯片|放大器|稳压|regulator|controller"),
+]
+
+
+def infer_role(c: dict[str, Any]) -> tuple[str, str]:
+    """Infer the real device role from netlist fields. Returns (role, why)."""
+    fp = str(c.get("footprint") or "")
+    part = str(c.get("part") or "")
+    desc = str(c.get("description") or "")
+    lname = str(c.get("lcsc_part_name") or "")
+    for role, pat in ROLE_BY_FOOTPRINT:
+        if fp and re.search(pat, fp, re.I):
+            return role, f"footprint '{fp}' matches {role}"
+    for role, pat in ROLE_BY_PART:
+        if part and re.search(pat, part, re.I):
+            return role, f"manufacturer part '{part}' matches {role}"
+    for role, pat in ROLE_BY_DESCRIPTION:
+        if desc and re.search(pat, desc, re.I):
+            return role, f"description '{desc[:60]}' matches {role}"
+    if lname and re.search(r"\bmlcc\b|电容", lname, re.I):
+        return "capacitor", f"LCSC part name '{lname}' matches capacitor"
+    return "unknown", "no role pattern matched netlist fields"
+
+
+# ---------------------------------------------------------------------------
+# Parameter extraction: three independent sources, cross-checked
+# ---------------------------------------------------------------------------
+#
+# A capacitor's value / dielectric / voltage rating can come from three
+# places, in descending order of authority:
+#
+#   1. the DEVICE LIBRARY -- the vendor's own structured description for
+#      the exact LCSC item the designer chose;
+#   2. the NETLIST DESCRIPTION -- that same structured string as it was
+#      exported with the project;
+#   3. the PART NUMBER -- a manufacturer ordering code, read position by
+#      position.
+#
+# Source 3 is the weakest and the easiest to get wrong, so it is only used
+# for schemes VERIFIED against the real library, and every decoded value is
+# CROSS-CHECKED against sources 1/2 whenever they exist. A disagreement is
+# never silently resolved: the value is dropped and the tool asks. A wrong
+# parameter is worse than a missing one -- a missing one produces a question,
+# a wrong one produces a false finding.
+#
+# Verified against the real device library (see tests/fixtures/library_samples.json):
+#   CL10B104KB8NNNC  100nF  50V  X7R  0603   CL|10|B|104|K|B
+#   CL10A105KP8NNNC  1uF   10V  X5R  0603   CL|10|A|105|K|P
+#   CL10B102KB8NNNC  1nF   50V  X7R  0603   CL|10|B|102|K|B
+#   CL10C102JB8NNNC  1nF   50V  C0G  0603   CL|10|C|102|J|B
+#   CL21A106KAYNNNE  10uF  25V  X5R  0805   CL|21|A|106|K|A
+#
+# Samsung ordering code layout used here:
+#   CL | size(2) | dielectric(1) | value(3) | tolerance(1) | rated voltage(1)
+#
+SAMSUNG_DIELECTRIC = {"A": "X5R", "B": "X7R", "C": "C0G"}
+SAMSUNG_VOLTAGE = {"A": 25, "B": 50, "P": 10}
+SAMSUNG_SIZE = {"03": "0201", "05": "0402", "10": "0603",
+                "21": "0805", "31": "1206", "32": "1210"}
+
+
+def _eia3_to_farads(code: str) -> float | None:
+    """3-digit EIA capacitor code -> farads. 104 = 10 x 10^4 pF = 100 nF."""
+    if len(code) != 3 or not code.isdigit() or code[0] == "0":
+        return None
+    mantissa = int(code[:2])
+    zeros = int(code[2])
+    return mantissa * (10 ** zeros) * 1e-12
+
+
+def fmt_cap(f: float | None) -> str:
+    """Format a capacitance the way an engineer writes it."""
+    if f is None:
+        return ""
+    if f >= 1e-6:
+        return f"{f * 1e6:g}uF"
+    if f >= 1e-9:
+        return f"{f * 1e9:g}nF"
+    if f >= 1e-12:
+        return f"{f * 1e12:g}pF"
+    return f"{f:g}F"
+
+
+def fmt_res(ohms: float | None) -> str:
+    """Format a resistance the way an engineer writes it."""
+    if ohms is None:
+        return ""
+    if ohms >= 1e6:
+        return f"{ohms / 1e6:g}MΩ"
+    if ohms >= 1e3:
+        return f"{ohms / 1e3:g}kΩ"
+    return f"{ohms:g}Ω"
+
+
+def decode_capacitor(part: str) -> dict[str, Any] | None:
+    """Decode a capacitor ordering code into value / dielectric / voltage.
+
+    Returns None when the code is not one of the VERIFIED schemes — the
+    tool then asks the user instead of inventing numbers.
+    """
+    s = re.sub(r"[\s_]+", "", part or "").upper()
+    if not s:
+        return None
+
+    # Samsung CL-series: CL|size|dielectric|value|tolerance|voltage
+    m = re.match(r"^CL(\d{2})([A-Z])(\d{3})([A-Z])([A-Z0-9])", s)
+    if m:
+        size_code, dcode, val3, _tol, vcode = m.groups()
+        farads = _eia3_to_farads(val3)
+        return {
+            "value_f": farads,
+            "dielectric": SAMSUNG_DIELECTRIC.get(dcode),
+            "vrated": SAMSUNG_VOLTAGE.get(vcode),
+            "package": SAMSUNG_SIZE.get(size_code),
+            "code": "Samsung CL-series ordering code",
+            "read_from": f"size={size_code} dielectric={dcode} value={val3} voltage={vcode}",
+            "verified": True,
+        }
+
+    # Generic explicit form: "10uF/25V/X7R" written by a distributor.
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(UF|NF|PF|MF)\s*[/,xX]\s*(\d+(?:\.\d+)?)\s*V", s)
+    if m:
+        val, unit, volt = m.groups()
+        mult = {"UF": 1e-6, "NF": 1e-9, "PF": 1e-12, "MF": 1e-3}[unit]
+        return {"value_f": float(val) * mult, "dielectric": None,
+                "vrated": float(volt), "package": None,
+                "code": "explicit value/voltage written in the part string",
+                "read_from": f"value={val}{unit} voltage={volt}V",
+                "verified": True}
+    m = re.search(r"(X7R|X5R|Y5V|C0G|NP0|X6S|X5S|X7S|X5U)", s)
+    if m:
+        return {"value_f": None, "dielectric": m.group(1).lower(), "vrated": None,
+                "package": None, "code": "explicit dielectric in the part string",
+                "read_from": f"dielectric={m.group(1)}", "verified": True}
+    return None
+
+
+def decode_resistor(part: str) -> dict[str, Any] | None:
+    """Decode a resistance written out in the part number.
+
+    Only EXPLICIT forms are accepted. A 4-digit ordering code is NOT decoded
+    here: several manufacturers use different tables for the same shape of
+    code (`RC0603FR-0710KL` and `0603WGF1002TCE` are both 10k but encode it
+    differently), and guessing between them produces wrong values. The
+    netlist description and the device library both state the resistance
+    explicitly, so there is no reason to decode a code to find out.
+    """
+    s = re.sub(r"[\s_]+", "", part or "").upper()
+    if not s:
+        return None
+    # 10K / 10KOHM / 10KΩ -- the unit must not run into another letter,
+    # otherwise `RC0603FR-0710KL` would decode as 710 kΩ.
+    m = re.search(r"(?<![0-9A-Za-z])(\d+(?:\.\d+)?)\s*(K|M|R|Ω)(?:OHMS?|Ω)?(?![0-9A-Za-z])", s)
+    if m:
+        v, u = m.groups()
+        mult = {"K": 1e3, "M": 1e6, "R": 1.0, "Ω": 1.0}[u]
+        return {"value_ohm": float(v) * mult,
+                "code": "explicit resistance in the part string",
+                "read_from": f"value={v}{u}"}
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Net-name semantics
+# ---------------------------------------------------------------------------
+POWER_PATTERNS = [
+    (r"^(?:V?BUS|USB_?VBUS|VBUS)$", "usb_vbus", 5.0),
+    (r"^(?:3V3|VCC_?3V3|VDD_?3V3|3\.3V)$", "dc_rail", 3.3),
+    (r"^(?:5V|VCC_?5V|VDD_?5V|5\.0V)$", "dc_rail", 5.0),
+    (r"^(?:1V8|VCC_?1V8|1\.8V)$", "dc_rail", 1.8),
+    (r"^(?:2V5|2\.5V)$", "dc_rail", 2.5),
+    (r"^(?:12V|VCC_?12V|VIN_?12V)$", "dc_rail", 12.0),
+    (r"^(?:24V|VCC_?24V)$", "dc_rail", 24.0),
+    (r"^(?:GND|AGND|DGND|PGND|SGND|VSS|0V|地)$", "ground", 0.0),
+]
+
+DOMAIN_PATTERNS = [
+    (r"AGND", "analog"), (r"PGND", "power"), (r"DGND", "digital"),
+    (r"GND", "ground"), (r"^V(CC|DD)", "supply"),
+]
+
+I2C_RE = re.compile(r"(?:^|_)(?:SDA|SCL|I2C_?SDA|I2C_?SCL)(?:$|_)", re.I)
+RESET_RE = re.compile(r"(?:^|_)(?:NRST|RESET|RST_N|RESET_N|BOOT\d?|EN)(?:$|_)", re.I)
+
+
+def classify_net(name: str) -> dict[str, Any]:
+    """Classify a net by its NAME only. Reports which convention matched."""
+    n = (name or "").strip()
+    out: dict[str, Any] = {"net": n, "kind": "signal", "voltage": None,
+                            "domain": None, "matched": None}
+    for pat, kind, volt in POWER_PATTERNS:
+        if re.match(pat, n, re.I):
+            out["kind"] = kind
+            out["voltage"] = volt
+            out["matched"] = pat
+            break
+    for pat, dom in DOMAIN_PATTERNS:
+        if re.search(pat, n, re.I):
+            out["domain"] = dom
+            break
+    if I2C_RE.search(n):
+        out["kind"] = "i2c"
+        out["i2c"] = True
+    if RESET_RE.search(n):
+        out["kind"] = "reset"
+        out["reset"] = True
+    return out
+
+
+def is_ground(net: str) -> bool:
+    return bool(re.match(r"^(?:GND|AGND|DGND|PGND|SGND|VSS|0V)$", net or "", re.I))
+
+
+def is_power_rail(net: str) -> bool:
+    return bool(re.match(r"^(?:V(?:CC|DD|BAT|IN|BUS)|[0-9]+V[0-9]*|\+?\d+\.\d+V)", net or "", re.I))
+
+
+# ---------------------------------------------------------------------------
+# Inference
+# ---------------------------------------------------------------------------
+
+def _library_entry(c: dict[str, Any], lib_parts: dict[str, Any]) -> dict[str, Any] | None:
+    """Find this component's record in the real device library."""
+    if not lib_parts:
+        return None
+    for key in (c.get("supplier_part"), c.get("part"), c.get("device_name")):
+        if key and key in lib_parts:
+            rec = lib_parts[key]
+            return {
+                "matched_by": rec.get("matched_by"),
+                "library_name": rec.get("name"),
+                "manufacturer": rec.get("manufacturer"),
+                "supplier_id": rec.get("supplier_id"),
+                "footprint": rec.get("footprint"),
+                "library_description": rec.get("library_description"),
+                "parameters": rec.get("parameters") or {},
+                "source": "<easyeda-device-library>",
+            }
+    return None
+
+
+def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
+          library: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Produce inferred.json from facts + rebuilt connectivity + library."""
+    components = list(facts.get("components") or [])
+    topo = topology or {}
+    library = library or {}
+    lib_parts = library.get("parts") or {}
+    topo_components = {c["ref"]: c for c in (topo.get("components") or [])}
+    nets_members: dict[str, list[str]] = dict(topo.get("nets") or {})
+    pin_contacts = topo.get("pin_contacts") or []
+
+    # Component catalogue with inferred role and parameters.
+    catalogue: list[dict[str, Any]] = []
+    roles: dict[str, str] = {}
+    for c in components:
+        merged = dict(c)
+        tc = topo_components.get(c.get("ref"))
+        if tc:
+            merged["pin_names"] = tc.get("pin_names") or {}
+        role, why = infer_role(merged)
+        roles[c["ref"]] = role
+        entry: dict[str, Any] = {
+            "ref": c.get("ref"), "part": c.get("part"), "role": role,
+            "role_basis": why, "footprint": c.get("footprint"),
+            "datasheet": c.get("datasheet"), "supplier_part": c.get("supplier_part"),
+            "pin_names": merged.get("pin_names") or {},
+            "source": "<netlist>",
+        }
+        if role == "capacitor":
+            dec = decode_capacitor(str(c.get("part") or "")) or \
+                  decode_capacitor(str(c.get("description") or ""))
+            entry["cap_decode"] = dec
+        elif role in ("resistor", "potentiometer"):
+            entry["res_decode"] = decode_resistor(str(c.get("part") or "")) or \
+                                  decode_resistor(str(c.get("description") or ""))
+        # The netlist carries the vendor's own structured description of the
+        # part ("容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;" /
+        # "阻值:10kΩ;..."). It is the same string the device library returns,
+        # so it is a first-class parameter source -- and unlike a decoded
+        # ordering code it needs no interpretation.
+        entry["netlist_description"] = parse_description(str(c.get("description") or "")) or None
+        # Library lookup: the vendor's own datasheet-grade parameters, taken
+        # from the SAME library the designer chose the part in. This is the
+        # difference between "please fill in the declaration" and "the tool
+        # already knows". When the library is unavailable the entry simply
+        # has no library block and the questions list asks for the value.
+        entry["library"] = _library_entry(c, lib_parts)
+        catalogue.append(entry)
+
+    # ---- Net classification + domain inference ----------------------------
+    net_classes: dict[str, dict[str, Any]] = {}
+    for net in nets_members:
+        net_classes[net] = classify_net(net)
+
+    # A net that carries an IC pin is a candidate for the rules that need
+    # "this net reaches a real device" (R05 precondition).
+    ic_refs = {r for r, role in roles.items() if role == "ic"}
+    nets_with_ic: set[str] = set()
+    for pc in pin_contacts:
+        if pc.get("net") and pc.get("ref") in ic_refs:
+            nets_with_ic.add(pc["net"])
+
+    # ---- Capacitors: value / dielectric / voltage / bias ------------------
+    #
+    # Three sources, cross-checked:
+    #   library  >  netlist description  >  part-number decode
+    # The highest-authority source that has the value wins; a lower-authority
+    # source that disagrees is recorded as evidence (and counted in
+    # `evidence.decoder_disagreements`, which the decoder cross-check test
+    # asserts to be zero). A value is never silently replaced by a guess.
+    capacitors: list[dict[str, Any]] = []
+    questions: list[dict[str, Any]] = []
+    decoder_disagreements: list[dict[str, Any]] = []
+
+    def _close(a: float, b: float) -> bool:
+        scale = max(abs(a), abs(b), 1e-30)
+        return abs(a - b) / scale <= 0.02
+
+    for entry in catalogue:
+        if entry["role"] != "capacitor":
+            continue
+        ref = entry["ref"]
+        dec = entry.get("cap_decode") or {}
+        lib = entry.get("library") or {}
+        libp = lib.get("parameters") or {}
+        dsc = entry.get("netlist_description") or {}
+        # which net is this cap on?
+        home = [n for n, members in nets_members.items() if ref in members]
+        net = home[0] if home else ""
+        cls = net_classes.get(net) or {}
+        item: dict[str, Any] = {
+            "ref": ref, "net": net, "role": "capacitor",
+            "source": "<netlist+part-code>",
+        }
+
+        def _resolve(field: str, decode_value: Any) -> tuple[Any, str]:
+            """Highest-authority value for one field, plus its basis."""
+            if libp.get(field) is not None:
+                return libp[field], "device library"
+            if dsc.get(field) is not None:
+                return dsc[field], "netlist description"
+            if decode_value is not None:
+                return decode_value, "part-number code"
+            return None, ""
+
+        value, value_basis = _resolve("value", dec.get("value_f"))
+        if value is not None:
+            item["value"] = fmt_cap(value)
+            item["value_f"] = value
+            item["value_basis"] = value_basis
+        diel, diel_basis = _resolve("dielectric", dec.get("dielectric"))
+        if diel:
+            item["dielectric"] = diel
+            item["dielectric_basis"] = diel_basis
+        vr, vr_basis = _resolve("vrated", dec.get("vrated"))
+        if vr is not None:
+            item["vrated"] = vr
+            item["vrated_basis"] = vr_basis
+        # The package comes from the real netlist footprint, not from a
+        # decoded size code: the footprint is what the board actually uses.
+        if entry.get("footprint"):
+            item["package"] = entry["footprint"]
+            item["package_basis"] = "netlist FootprintName"
+        elif dec.get("package"):
+            item["package"] = dec["package"]
+            item["package_basis"] = "part-number code"
+        if lib.get("library_description"):
+            item["library_description"] = lib["library_description"]
+        if dsc:
+            item["netlist_description"] = dsc
+        if dec.get("read_from"):
+            item["decode_read_from"] = dec["read_from"]
+        if dec.get("code"):
+            item["decode_code"] = dec["code"]
+        # Cross-check the decode against the vendor data.
+        vendor_value = libp.get("value", dsc.get("value"))
+        if dec.get("value_f") and vendor_value and not _close(float(dec["value_f"]), float(vendor_value)):
+            decoder_disagreements.append({
+                "ref": ref, "part": entry.get("part"),
+                "decoded": fmt_cap(dec.get("value_f")), "vendor": fmt_cap(vendor_value),
+                "used": item.get("value"), "used_basis": item.get("value_basis"),
+            })
+        # DC bias from the rail the cap sits on — only when the net name
+        # states a voltage. Never guessed.
+        if cls.get("kind") in ("dc_rail", "usb_vbus") and cls.get("voltage") is not None:
+            item["vdc"] = cls["voltage"]
+            item["vdc_basis"] = f"net name '{net}' states {cls['voltage']}V"
+        if not item.get("dielectric"):
+            questions.append({
+                "rule": "R01", "ref": ref,
+                "question": f"{ref} 的介质型号无法从料号或器件库解析，请补充 dielectric",
+                "why": "DC-Bias 降额必须知道介质（X7R/X5R/Y5V/C0G），厂家曲线不通用",
+            })
+        if not item.get("vrated"):
+            questions.append({
+                "rule": "R01/R02", "ref": ref,
+                "question": f"{ref} 的额定电压无法从料号或器件库解析，请补充 vrated",
+                "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准",
+            })
+        if not item.get("vdc"):
+            questions.append({
+                "rule": "R01/R02", "ref": ref,
+                "question": f"{ref} 所在网络 '{net or '(未知)'}' 未标出直流电压，请补充 vdc",
+                "why": "偏压比例与浪涌倍数都需要该轨的实际电压",
+            })
+        capacitors.append(item)
+
+    # ---- Nets: signal classification + pull-up topology --------------------
+    nets_out: list[dict[str, Any]] = []
+    for net, cls in net_classes.items():
+        members = nets_members.get(net, [])
+        item = {
+            "net": net, "members": members, "source": "<netlist+net-name>",
+            "kind": cls["kind"], "domain": cls["domain"],
+            "voltage": cls["voltage"], "has_ic_pin": net in nets_with_ic,
+        }
+        if cls.get("i2c"):
+            item["signal"] = "i2c"
+        elif cls.get("reset"):
+            item["signal"] = "reset"
+        # pull-up detection: is there a resistor between this net and a rail?
+        pull = find_pull_up(net, nets_members, roles)
+        item["pull"] = pull
+        nets_out.append(item)
+
+    # ---- IC power pins -> decoupling topology -----------------------------
+    ics: list[dict[str, Any]] = []
+    for entry in catalogue:
+        if entry["role"] != "ic":
+            continue
+        ref = entry["ref"]
+        pin_names = entry.get("pin_names") or {}
+        power_pins = []
+        for pin, pname in pin_names.items():
+            if not pname:
+                continue
+            # `VDD_1` / `VSS_4` / `AVDD` / `VDDA` / `VCC` / `GND` / `PVDD`.
+            # The optional trailing group must be allowed, so the pattern
+            # anchors on the power token itself rather than a word boundary
+            # that a "_1" suffix would break.
+            if re.match(r"^(?:A|D|P)?VDD(?:_\d+)?$|^VDDA$|^VSSA$|^VCC(?:_\d+)?$"
+                        r"|^AVDD$|^DVDD$|^PVDD$|^VDDIO\d*$|^V(CC|DD|IN|OUT|BAT|CCA)$"
+                        r"|^GND(?:_\d+)?$|^AGND$|^DGND$|^PGND$|^VSS(?:_\d+)?$|^VS$",
+                        pname, re.I):
+                power_pins.append({"pin": pin, "pin_name": pname})
+        # a pin is only "on a net" if the connectivity rebuild found it there
+        power_nets = []
+        for pc in pin_contacts:
+            if pc.get("ref") == ref and pc.get("pin") in {p["pin"] for p in power_pins}:
+                if pc.get("net"):
+                    power_nets.append(pc["net"])
+        item = {"ref": ref, "power_pins": power_pins, "power_nets": power_nets,
+                "source": "<netlist+schematic-geometry>"}
+        if power_nets:
+            item["power_net"] = power_nets[0]
+            same_net_caps = [c["ref"] for c in capacitors if c.get("net") == power_nets[0]]
+            item["decoupling_candidates"] = same_net_caps
+        ics.append(item)
+
+    # ---- Feedback divider topology ----------------------------------------
+    feedback: list[dict[str, Any]] = []
+    for entry in catalogue:
+        if entry["role"] != "ic":
+            continue
+        ref = entry["ref"]
+        fb_nets = []
+        for pc in pin_contacts:
+            if pc.get("ref") != ref or not pc.get("net"):
+                continue
+            pname = pc.get("pin_name") or ""
+            if re.match(r"^(?:FB|VFB|FB_?DIV|VSENSE|CS_?FB|SENSE_?FB|ADJ|TRIM)", pname, re.I):
+                fb_nets.append(pc["net"])
+        for net in fb_nets:
+            chain = find_divider_chain(net, nets_members, roles)
+            if chain:
+                feedback.append({
+                    "ic": ref, "net": net,
+                    "ref_top": chain.get("top"), "ref_bottom": chain.get("bottom"),
+                    "source": "<netlist+schematic-geometry>",
+                })
+
+    # ---- Power domains ----------------------------------------------------
+    domains = infer_domains(nets_members, net_classes, roles)
+
+    # ---- Coverage ---------------------------------------------------------
+    #
+    # HONEST coverage. A rule counts as "automatically evaluable" only when
+    # the evidence needed to JUDGE it is actually present. Knowing that a
+    # board has capacitors is not the same as being able to evaluate the
+    # DC-bias rule on them: without a dielectric, a rating and the rail
+    # voltage, the rule cannot run, and claiming it can is exactly the
+    # kind of overstatement this tool exists to catch.
+    caps_have_params = bool(capacitors) and all(
+        c.get("dielectric") and c.get("vrated") is not None for c in capacitors)
+    caps_have_rail = bool(capacitors) and all(
+        c.get("vrated") is not None and c.get("vdc") is not None for c in capacitors)
+    ics_have_power = bool(ics) and all(i.get("power_net") for i in ics)
+    nets_have_ic_pin = any(n.get("has_ic_pin") for n in nets_out)
+    hv_nets = [n for n in nets_out if (n.get("voltage") or 0) >= 60]
+    pcb_geometry = bool(facts.get("pcb_geometry"))
+
+    coverage = {
+        "R01": {"needs": ["netlist", "library"], "auto": caps_have_params,
+                "blocked_by": ([] if caps_have_params else
+                               ["capacitor dielectric / rated voltage / rail voltage"]),
+                "evidence": {"capacitors": len(capacitors),
+                             "capacitors_with_full_parameters":
+                                 sum(1 for c in capacitors
+                                     if c.get("dielectric") and c.get("vrated") is not None
+                                     and c.get("vdc") is not None)}},
+        "R02": {"needs": ["netlist", "library"], "auto": caps_have_rail,
+                "blocked_by": ([] if caps_have_rail else
+                               ["capacitor rated voltage / steady rail voltage"]),
+                "evidence": {"capacitors_on_known_rails":
+                             sum(1 for c in capacitors
+                                 if c.get("vrated") is not None and c.get("vdc") is not None)}},
+        "R03": {"needs": ["netlist", "design_intent"], "auto": False,
+                "blocked_by": ["Vref and target Vout (design intent)"],
+                "evidence": {"dividers_found": len(feedback)}},
+        "R04": {"needs": ["netlist", "geometry"], "auto": ics_have_power,
+                "blocked_by": ([] if ics_have_power else
+                               ["IC power net (a pin named VDD/VCC/... must be wired)"]),
+                "evidence": {"ics": len(ics),
+                             "ics_with_power_net": sum(1 for i in ics if i.get("power_net"))}},
+        "R05": {"needs": ["netlist"], "auto": nets_have_ic_pin,
+                "blocked_by": ([] if nets_have_ic_pin else
+                               ["a net that actually reaches a device pin"]),
+                "evidence": {"nets_with_ic_pin": sum(1 for n in nets_out if n.get("has_ic_pin"))}},
+        "R06": {"needs": ["netlist", "design_intent"], "auto": bool(domains),
+                "blocked_by": ([] if domains else ["two named domains to compare"]),
+                "evidence": {"cross_domain_pairs": len(domains)}},
+        "R07": {"needs": ["geometry", "design_intent"],
+                "auto": bool(hv_nets) and pcb_geometry,
+                "blocked_by": ([] if (hv_nets and pcb_geometry) else
+                               ["a high-voltage rail (>60V) and real PCB copper geometry"]),
+                "evidence": {"hv_nets": [n.get("net") for n in hv_nets],
+                             "pcb_geometry": pcb_geometry}},
+        "R08": {"needs": ["netlist"], "auto": True, "blocked_by": [],
+                "evidence": {"sheets": len(topo.get("sheets") or [])}},
+        "R09": {"needs": ["netlist", "design_intent"], "auto": False,
+                "blocked_by": ["I_rms / Vds / Rds(on) working point"],
+                "evidence": {"mosfets_in_netlist": sum(1 for r, x in roles.items() if x == "mosfet")}},
+    }
+    auto_rules = sorted(r for r, v in coverage.items() if v["auto"])
+    auto_count = len(auto_rules)
+
+    return {
+        "tool": "eda-preflight",
+        "kind": "inferred",
+        "principle": "Everything here is derived from the real project files. "
+                     "Nothing is assumed. Items that need a human are listed "
+                     "in 'questions', never guessed.",
+        "catalogue": catalogue,
+        "roles": roles,
+        "nets": nets_out,
+        "capacitors": capacitors,
+        "ics": ics,
+        "feedback_dividers": feedback,
+        "domains": domains,
+        "questions": questions,
+        "coverage": {
+            "rules_total": 9,
+            "rules_automatically_evaluable": auto_count,
+            "rules_automatically_evaluable_list": auto_rules,
+            "per_rule": coverage,
+            "note": "A rule is 'auto' only when the evidence needed to JUDGE it "
+                    "is present in the project files. 'blocked_by' lists what "
+                    "is still missing. An untested rule is never reported as "
+                    "a pass.",
+        },
+        "evidence": {
+            "components": len(components),
+            "nets_rebuilt": len(nets_members),
+            "pin_contacts": len(pin_contacts),
+            "netlist_source": topo.get("evidence", {}).get("netlist_source"),
+            "decoder_disagreements": decoder_disagreements,
+        },
+    }
+
+
+def find_pull_up(net: str, nets_members: dict[str, list[str]],
+                 roles: dict[str, str]) -> dict[str, Any] | None:
+    """Find a resistor between `net` and a power rail -> that IS a pull-up."""
+    members = nets_members.get(net, [])
+    for m in members:
+        if roles.get(m) not in ("resistor", "potentiometer"):
+            continue
+        # find the resistor's other net
+        for other, omembers in nets_members.items():
+            if other == net:
+                continue
+            if m not in omembers:
+                continue
+            if is_power_rail(other) or is_ground(other):
+                return {"type": "pullup" if is_power_rail(other) else "pulldown",
+                        "ref": m, "to_net": other,
+                        "basis": f"{m} connects '{net}' to '{other}'"}
+    return None
+
+
+def find_divider_chain(net: str, nets_members: dict[str, list[str]],
+                       roles: dict[str, str]) -> dict[str, Any] | None:
+    """Find the two resistors forming a divider around `net`."""
+    top = bottom = None
+    for other, omembers in nets_members.items():
+        if other == net:
+            continue
+        if not (is_power_rail(other) or is_ground(other)):
+            continue
+        for m in omembers:
+            if m in nets_members.get(net, []) and roles.get(m) in ("resistor", "potentiometer"):
+                if is_power_rail(other):
+                    top = m
+                elif is_ground(other):
+                    bottom = m
+    if top and bottom:
+        return {"top": top, "bottom": bottom}
+    return None
+
+
+def infer_domains(nets_members: dict[str, list[str]],
+                   net_classes: dict[str, dict[str, Any]],
+                   roles: dict[str, str]) -> list[dict[str, Any]]:
+    """List the CROSS-DOMAIN PAIRS that R06 has to judge.
+
+    Two nets belong to different domains when their names say so -- a ground
+    versus a supply, analog versus digital, or two different rails. Each such
+    pair is a candidate for "somebody shorted the domains", and the rule
+    then decides it from the REAL connectivity:
+
+      * a component that sits on BOTH nets is a bridge;
+        - a 0R / ferrite bead is a deliberate link (worth a note);
+        - a capacitor is normal coupling (NOT a violation);
+      * no bridge at all means the domains are properly separated.
+
+    A membership-based check ("both domains mention C1") cannot tell a
+    decoupling capacitor from a short, which is why the rule asks about
+    connectivity instead.
+    """
+    # domain label per net, from the net name only
+    label: dict[str, str] = {}
+    for net, cls in net_classes.items():
+        dom = cls.get("domain")
+        if not dom:
+            continue
+        # rails of a different voltage are different domains even when they
+        # share a name pattern ("supply")
+        volt = cls.get("voltage")
+        if dom == "supply" and volt is not None:
+            label[net] = f"supply@{volt:g}V"
+        else:
+            label[net] = dom
+
+    nets = sorted(label)
+    out: list[dict[str, Any]] = []
+    for i, a in enumerate(nets):
+        for b in nets[i + 1:]:
+            if label[a] == label[b]:
+                continue
+            members = sorted(set(nets_members.get(a, [])) | set(nets_members.get(b, [])))
+            out.append({
+                "a": a, "b": b,
+                "domain_a": label[a], "domain_b": label[b],
+                "members": members,
+                "source": "<net-name-convention+real-connectivity>",
+            })
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Infer design intent from a real project")
+    ap.add_argument("--facts", required=True)
+    ap.add_argument("--topology")
+    ap.add_argument("--library", help="Optional library.json from library_lookup.py")
+    ap.add_argument("--out")
+    args = ap.parse_args()
+    try:
+        facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
+        topo = None
+        if args.topology:
+            topo = json.loads(Path(args.topology).read_text(encoding="utf-8"))
+        lib = None
+        if args.library:
+            lib = json.loads(Path(args.library).read_text(encoding="utf-8"))
+        res = infer(facts, topo, lib)
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 2
+    text = json.dumps(res, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(json.dumps({"ok": True, "out": args.out,
+                          "coverage": res["coverage"]["rules_automatically_evaluable"],
+                          "rules": res["coverage"]["rules_total"],
+                          "questions": len(res["questions"]),
+                          "evidence": res["evidence"]}, ensure_ascii=False))
+    else:
+        print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

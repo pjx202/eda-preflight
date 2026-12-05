@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+"""Rebuild schematic connectivity (pin -> net) from REAL .esch2 geometry.
+
+READ-ONLY. Never writes into the project directory.
+
+Why this module exists
+-----------------------
+The editor-exported netlist (`sch_Netlist.getNetlist()`) carries `pinInfoMap`
+entries whose `net` field is EMPTY for real saved projects, and `getNetlist()`
+exposes no `nets` collection at all. The on-disk `.esch2` stores the actual
+electrical connectivity as GEOMETRY:
+
+    COMPONENT { partId, x, y, rotation }   -> device placement in page space
+    PIN      { partId, x, y, length }       -> pin offset relative to device
+    LINE     { lineGroup, startX..endY }    -> a drawn wire segment
+    WIRE     { id }                         -> the wire a LINE belongs to
+    ATTR     { key: "NET", value, x, y }    -> a net label placed on a wire
+    ATTR     { key: "Pin Name"|"Pin Number" }-> pin metadata, emitted right
+                                                after the PIN record
+    ATTR     { key: "Designator", value }   -> designator (may be the library
+                                                placeholder "U?" on disk)
+
+A wire segment therefore carries BOTH of the two things a rule needs:
+
+  * its NET LABEL (a point that lies ON the segment)  -> the net name
+  * its PIN CONTACTS (pin endpoints that lie ON it)   -> the connected pins
+
+Matching is pure geometry with a 0.51-unit tolerance (schematic units are
+10-mil grid; 0.5 units = 5 mil). Nothing is guessed and nothing is invented:
+if a segment has no label and no pin on it, it contributes nothing.
+
+Two independent facts are combined for device identity, because neither is
+sufficient alone:
+
+  * the device NAME (`MLCC.1` -> `MLCC`) matches the netlist
+    `Manufacturer Part` / `DeviceName`, and that mapping is 1:1;
+  * the designator ATTR coordinates identify the symbol instance.
+
+The netlist wins for the designator because the on-disk `.esch2` keeps the
+library placeholder ("U?") for devices whose designator was set in the
+editor. Where a name is ambiguous, the coordinate proximity breaks the tie
+and the ambiguity is reported instead of being silently resolved.
+
+Usage:
+    python connectivity.py <project.eprj3 folder> [--out topology.json]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+from extract import parse_records
+
+TOL = 0.51  # schematic units (10-mil grid); 0.5 unit = 5 mil
+
+
+def _on_segment(px: float, py: float,
+                sx: float, sy: float, ex: float, ey: float,
+                tol: float = TOL) -> bool:
+    """True when point P lies on segment AB (within tol)."""
+    dx, dy = ex - sx, ey - sy
+    denom = dx * dx + dy * dy
+    if denom == 0:
+        return math.hypot(px - sx, py - sy) <= tol
+    t = ((px - sx) * dx + (py - sy) * dy) / denom
+    if t < -1e-9 or t > 1 + 1e-9:
+        return False
+    qx, qy = sx + t * dx, sy + t * dy
+    return math.hypot(px - qx, py - qy) <= tol
+
+
+def _rot(px: float, py: float, deg: float) -> tuple[float, float]:
+    r = math.radians(deg)
+    c, s = math.cos(r), math.sin(r)
+    return (px * c - py * s, px * s + py * c)
+
+
+def extract_topology(project: Path) -> dict[str, Any]:
+    """Rebuild per-sheet connectivity from the project's .esch2 files."""
+    project = Path(project).resolve()
+
+    # --- device identity: netlist name -> designator ------------------------
+    netlist_components: list[dict[str, Any]] = []
+    for nl in [project / "editor_netlist.json", *project.glob("**/editor_netlist.json")]:
+        if nl.exists():
+            try:
+                obj = json.loads(nl.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            for cid, c in (obj.get("components") or {}).items():
+                props = c.get("props") or {}
+                if not props.get("Designator"):
+                    continue
+                netlist_components.append({
+                    "ref": str(props["Designator"]),
+                    "part": str(props.get("Manufacturer Part") or props.get("DeviceName") or ""),
+                    "device_name": str(props.get("DeviceName") or ""),
+                    "footprint": str(props.get("FootprintName") or props.get("Supplier Footprint") or ""),
+                    "datasheet": str(props.get("Datasheet") or ""),
+                    "supplier_part": str(props.get("Supplier Part") or ""),
+                    "description": str(props.get("Description") or ""),
+                    "net_id": cid,
+                })
+            break
+
+    # name -> [refs]; a name mapping to >1 ref is ambiguous and reported
+    by_name: dict[str, list[str]] = {}
+    for c in netlist_components:
+        for key in (c["part"], c["device_name"]):
+            if key:
+                by_name.setdefault(key, [])
+                if c["ref"] not in by_name[key]:
+                    by_name[key].append(c["ref"])
+    # A library symbol that was bound to a specific LCSC item carries that
+    # item's id as a suffix: `CL21A106KAYNNNE_C2980800.1`. The netlist's
+    # `Manufacturer Part` is the bare name and `Supplier Part` is the id, so
+    # the symbol partId can be matched to the netlist component EITHER way.
+    # Without this, a whole device silently loses all of its pins.
+    by_supplier: dict[str, list[str]] = {}
+    for c in netlist_components:
+        sp = str(c.get("supplier_part") or "")
+        if sp:
+            by_supplier.setdefault(sp, [])
+            if c["ref"] not in by_supplier[sp]:
+                by_supplier[sp].append(c["ref"])
+    for c in netlist_components:
+        c["pin_names"] = {}
+
+    sheets: list[dict[str, Any]] = []
+    net_members: dict[str, set[str]] = {}
+    net_labels_found: list[dict[str, Any]] = []
+    pin_contacts: list[dict[str, Any]] = []
+    ambiguities: list[dict[str, Any]] = []
+
+    for sch in sorted(set(project.glob("sch/**/*.esch2")) | set(project.glob("*.esch2"))):
+        recs = parse_records(sch)
+        # Every placed part has its own COMPONENT record. Several parts can
+        # share the same partId (two identical resistors), so the records are
+        # kept as a LIST and the instances are matched by position.
+        comps: list[dict[str, Any]] = []
+        for h, p in recs:
+            if h.get("type") == "COMPONENT" and p.get("partId"):
+                comps.append(p)
+
+        # pins, with their Pin Name / Pin Number attributes. The editor emits
+        # the PIN record and immediately after it the two ATTR records, so the
+        # association is by adjacency in the record stream.
+        #
+        # Pins are stored against the SYMBOL (partId), not against a placed
+        # instance, so one PIN record can belong to several placed copies of
+        # the same symbol. Each pin record therefore becomes ONE CANDIDATE
+        # per matching instance, with the instance's origin applied.
+        inst_list = [{"id": str(p.get("partId")), "x": float(p["x"]), "y": float(p["y"])}
+                     for p in comps
+                     if p.get("x") is not None and p.get("y") is not None]
+
+        def instances_of(part_id: str) -> list[dict[str, Any]]:
+            stem = part_id.rsplit(".", 1)[0]
+            return [i for i in inst_list
+                    if i["id"] == part_id or i["id"].rsplit(".", 1)[0] == stem]
+
+        # Collect the raw pin records first (with their Pin Name / Number
+        # attributes, which the editor emits immediately after the PIN).
+        raw_pins: list[dict[str, Any]] = []
+        pending: dict[str, Any] | None = None
+        for h, p in recs:
+            t = h.get("type")
+            if t == "PIN":
+                base = str(p.get("partId", ""))
+                if p.get("x") is None or not instances_of(base):
+                    pending = None
+                    continue
+                pending = {"part_id": base, "lx": float(p["x"]), "ly": float(p["y"]),
+                           "pin_name": "", "pin_number": "",
+                           "length": p.get("length"), "rotation": p.get("rotation")}
+                raw_pins.append(pending)
+            elif t == "ATTR" and pending is not None:
+                key = p.get("key")
+                if key == "Pin Name":
+                    pending["pin_name"] = str(p.get("value") or "")
+                elif key == "Pin Number":
+                    pending["pin_number"] = str(p.get("value") or "")
+                    pending = None
+                elif key not in ("Pin Name",):
+                    pending = None
+            else:
+                pending = None
+
+        # Expand each raw pin into one candidate per placed instance.
+        pin_list: list[dict[str, Any]] = []
+        for rp in raw_pins:
+            for inst in instances_of(rp["part_id"]):
+                pin_list.append({
+                    "part_id": rp["part_id"],
+                    "x": inst["x"] + rp["lx"],
+                    "y": inst["y"] + rp["ly"],
+                    "origin_x": inst["x"], "origin_y": inst["y"],
+                    "pin_name": rp["pin_name"], "pin_number": rp["pin_number"],
+                    "length": rp["length"], "rotation": rp["rotation"],
+                })
+
+        # net labels
+        labels: list[tuple[str, float, float]] = []
+        for h, p in recs:
+            if h.get("type") == "ATTR" and p.get("key") == "NET" and p.get("value"):
+                if p.get("x") is None or p.get("y") is None:
+                    continue
+                labels.append((str(p["value"]), float(p["x"]), float(p["y"])))
+
+        # wires = LINE records grouped by their owning WIRE id.
+        # A schematic file also contains the SYMBOL GRAPHICS as LINE records
+        # (the little legs and outlines of a symbol). Those carry no
+        # coordinates and are not wires, so a segment is only accepted when
+        # it has real endpoints AND belongs to a WIRE group.
+        wire_ids = {str(h.get("id")) for h, _ in recs if h.get("type") == "WIRE"}
+        segments: list[dict[str, Any]] = []
+        for h, p in recs:
+            if h.get("type") != "LINE":
+                continue
+            if p.get("startX") is None or p.get("endX") is None:
+                continue
+            if p.get("startY") is None or p.get("endY") is None:
+                continue
+            group = str(p.get("lineGroup") or "")
+            if group not in wire_ids:
+                continue
+            segments.append({
+                "wire_id": group,
+                "sx": float(p["startX"]), "sy": float(p["startY"]),
+                "ex": float(p["endX"]), "ey": float(p["endY"]),
+            })
+
+        # A wire group is one drawn wire. Real electrical connectivity in a
+        # schematic is GEOMETRIC: two wire groups joined end-to-end (or
+        # crossing a shared pin) are the same net. The net NAME comes from
+        # whichever net label lies on the group.
+        #
+        # So the rebuild is a union-find over wire groups:
+        #   1. groups whose segments touch end-to-end merge;
+        #   2. groups touching the SAME PIN merge (that pin is the junction);
+        #   3. a group's net name is the label that lies on it;
+        #   4. groups that end up merged share the name, and a group with no
+        #      label of its own inherits it from the group it merged with.
+        # The editor puts every segment of a drawn wire into one group, and
+        # a group may contain several nets that merely CROSS. Connectivity is
+        # therefore computed SEGMENT BY SEGMENT:
+        #
+        #   * two segments are connected when they share an ENDPOINT;
+        #   * a segment endpoint that lies on another segment's INTERIOR is a
+        #     junction only when the other segment also carries a pin or a
+        #     net label there — a plain crossing is not a connection;
+        #   * a net label sitting on a segment names the whole connected
+        #     component that segment belongs to.
+        #
+        # The unit of the union-find is the SEGMENT, not the editor's group.
+        parent: dict[str, str] = {}
+
+        def find(x: str) -> str:
+            parent.setdefault(x, x)
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        def union(a: str, b: str) -> None:
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[rb] = ra
+
+        seg_ids = [f"{s['wire_id']}#{s['sx']},{s['sy']},{s['ex']},{s['ey']}"
+                   for s in segments]
+        for sid in seg_ids:
+            find(sid)
+
+        def endpoints(s: dict[str, Any]) -> list[tuple[float, float]]:
+            return [(s["sx"], s["sy"]), (s["ex"], s["ey"])]
+
+        # Which points carry a pin or a label? Those are the meaningful
+        # junctions; everything else is a crossing.
+        meaningful: set[tuple[float, float]] = set()
+        for s in segments:
+            for pin in pin_list:
+                if _on_segment(pin["x"], pin["y"], s["sx"], s["sy"], s["ex"], s["ey"]):
+                    meaningful.add((round(pin["x"], 2), round(pin["y"], 2)))
+            for _name, lx, ly in labels:
+                if _on_segment(lx, ly, s["sx"], s["sy"], s["ex"], s["ey"]):
+                    meaningful.add((round(lx, 2), round(ly, 2)))
+
+        for i, s1 in enumerate(segments):
+            for j in range(i + 1, len(segments)):
+                s2 = segments[j]
+                joined = False
+                # (a) shared endpoint
+                for a in endpoints(s1):
+                    for b in endpoints(s2):
+                        if abs(a[0] - b[0]) <= TOL and abs(a[1] - b[1]) <= TOL:
+                            joined = True
+                            break
+                    if joined:
+                        break
+                # (b) endpoint of one wire landing on the interior of the
+                #     other: that IS a connection in a schematic (a T
+                #     junction). The only case where it is NOT a connection
+                #     is when the crossing point carries a net label of a
+                #     DIFFERENT net on the other wire — that is how a
+                #     schematic explicitly draws "these do not connect".
+                if not joined:
+                    for a in endpoints(s1):
+                        if _on_segment(a[0], a[1], s2["sx"], s2["sy"], s2["ex"], s2["ey"]):
+                            # conflicting label at the junction?
+                            other_labels = [nm for nm, lx, ly in labels
+                                           if _on_segment(lx, ly, s2["sx"], s2["sy"],
+                                                          s2["ex"], s2["ey"])]
+                            own_labels = [nm for nm, lx, ly in labels
+                                          if _on_segment(lx, ly, s1["sx"], s1["sy"],
+                                                         s1["ex"], s1["ey"])]
+                            if other_labels and own_labels and \
+                               set(other_labels) != set(own_labels):
+                                continue  # explicit non-connection
+                            joined = True
+                            break
+                if joined:
+                    union(seg_ids[i], seg_ids[j])
+
+        # name each connected component from the label that lies on it
+        group_net: dict[str, str] = {}
+        for idx, seg in enumerate(segments):
+            gid = find(seg_ids[idx])
+            if group_net.get(gid):
+                continue
+            for name, lx, ly in labels:
+                if _on_segment(lx, ly, seg["sx"], seg["sy"], seg["ex"], seg["ey"]):
+                    group_net[gid] = name
+                    break
+
+        # pins reached by each connected component
+        group_pins: dict[str, list[dict[str, Any]]] = {}
+        for idx, seg in enumerate(segments):
+            gid = find(seg_ids[idx])
+            for pin in pin_list:
+                if _on_segment(pin["x"], pin["y"], seg["sx"], seg["sy"], seg["ex"], seg["ey"]):
+                    group_pins.setdefault(gid, []).append(pin)
+
+        # TWO WAYS a net comes into existence, and both are real:
+        #   1. electrical continuity — wires joined end to end (handled by the
+        #      union-find above), and
+        #   2. the net LABEL — in every schematic editor, two wires carrying
+        #      the SAME net label ARE the same net even when they are drawn
+        #      apart. That is the whole purpose of a net label, and it is
+        #      how "netlist-style" schematics work.
+        # Both are applied here: components that share a label are merged
+        # into one net.
+        label_components: dict[str, list[str]] = {}
+        for gid, name in group_net.items():
+            if name:
+                label_components.setdefault(name, []).append(gid)
+        for name, gids in label_components.items():
+            for g in gids[1:]:
+                union(gids[0], g)
+
+        # rebuild the name/pin maps over the merged components
+        group_net = {}
+        group_pins = {}
+        for idx, seg in enumerate(segments):
+            gid = find(seg_ids[idx])
+            if group_net.get(gid):
+                continue
+            for name, lx, ly in labels:
+                if _on_segment(lx, ly, seg["sx"], seg["sy"], seg["ex"], seg["ey"]):
+                    group_net[gid] = name
+                    break
+        for idx, seg in enumerate(segments):
+            gid = find(seg_ids[idx])
+            for pin in pin_list:
+                if _on_segment(pin["x"], pin["y"], seg["sx"], seg["sy"], seg["ex"], seg["ey"]):
+                    group_pins.setdefault(gid, []).append(pin)
+
+        wire_nets = {gid: net for gid, net in group_net.items()}
+        wire_pins = group_pins
+
+        # Resolve device ref for every contacted pin.
+        #
+        # A name alone is NOT always enough: two resistors of the same series
+        # (RC0603FR-0710KL twice) share a manufacturer part number and only
+        # differ by their designator. So the name lookup is used as a
+        # CANDIDATE SET, and the geometry breaks the tie: each schematic
+        # instance sits at its own COMPONENT position, so the instance
+        # closest to the designator attribute is the right one.
+        designator_pos: list[tuple[str, float, float]] = []
+        for h, pl in recs:
+            if (h.get("type") == "ATTR" and pl.get("key") == "Designator"
+                    and pl.get("value") and pl.get("x") is not None
+                    and pl.get("y") is not None):
+                designator_pos.append((str(pl["value"]), float(pl["x"]), float(pl["y"])))
+
+        # Pins are stored against the SYMBOL (partId), not against a placed
+        # instance. Two identical parts therefore share one partId, and the
+        # pin record alone cannot say which instance it belongs to.
+        # Geometry can: every placed instance has its own COMPONENT origin,
+        # and a pin's global position is origin + local offset. So the
+        # instance whose origin makes the pin land on it is the owner.
+        def resolve_instance(pin: dict[str, Any]) -> dict[str, Any] | None:
+            """The placed instance that this pin belongs to."""
+            cands = instances_of(pin["part_id"])
+            if not cands:
+                return None
+            if len(cands) == 1:
+                return cands[0]
+            # Several instances share the symbol: the pin's own local offset
+            # plus each candidate origin must both land on the pin, and the
+            # instance whose origin is closest to the pin wins.
+            best, best_d = None, None
+            for c in cands:
+                d = math.hypot(c["x"] - pin["origin_x"], c["y"] - pin["origin_y"])
+                if best_d is None or d < best_d:
+                    best, best_d = c, d
+            return best
+
+        def resolve_ref(pin: dict[str, Any]) -> str:
+            base = pin["part_id"]
+            stem = base.rsplit(".", 1)[0]
+            cands = list(dict.fromkeys(by_name.get(base) or by_name.get(stem) or []))
+            if not cands:
+                # `NAME_SUPPLIERID` -> try the bare name and the supplier id
+                m = re.match(r"^(.*)_([A-Za-z]\d+)$", stem)
+                if m:
+                    cands = list(dict.fromkeys(
+                        (by_name.get(m.group(1)) or []) + (by_supplier.get(m.group(2)) or [])))
+            if not cands:
+                return ""
+            if len(cands) == 1:
+                return cands[0]
+            # Ambiguous name: pick the instance whose DESIGNATOR attribute is
+            # nearest to this pin. The editor gives two identical parts the
+            # same partId (they are two instances of one symbol), so the
+            # partId alone cannot separate them — only the drawn position
+            # can, and the designator text sits right next to its part.
+            inst = resolve_instance(pin)
+            anchor_x = inst["x"] if inst else pin["x"]
+            anchor_y = inst["y"] if inst else pin["y"]
+            best, best_d = "", None
+            for cand in cands:
+                for dref, dx, dy in designator_pos:
+                    if dref != cand:
+                        continue
+                    d = math.hypot(dx - anchor_x, dy - anchor_y)
+                    if best_d is None or d < best_d:
+                        best, best_d = cand, d
+            if best:
+                return best
+            ambiguities.append({"part_id": base, "candidates": cands,
+                                "reason": "device name maps to multiple designators "
+                                          "and none could be matched by position"})
+            return ""
+
+        # Every pin of every device gets its name and number recorded, even
+        # the ones no wire touches: a rule may need to know that pin 64 is
+        # called VDD_3 (power pin) while only pin 63 is actually wired.
+        for pin in pin_list:
+            ref = resolve_ref(pin)
+            if not ref:
+                continue
+            for c in netlist_components:
+                if c["ref"] == ref:
+                    c["pin_names"][pin["pin_number"] or pin["pin_name"]] = pin["pin_name"]
+
+        sheet_nets: dict[str, list[str]] = {}
+        for wid, pins in wire_pins.items():
+            net = wire_nets.get(wid) or ""
+            for pin in pins:
+                ref = resolve_ref(pin)
+                if not ref:
+                    continue
+                label = f"{ref}.{pin['pin_number']}" if pin["pin_number"] else ref
+                net_labels_found.append({"ref": ref, "pin": pin["pin_number"],
+                                         "pin_name": pin["pin_name"], "net": net,
+                                         "sheet": sch.stem})
+                if net:
+                    net_members.setdefault(net, set()).add(label)
+                    sheet_nets.setdefault(net, []).append(label)
+                pin_contacts.append({"ref": ref, "pin": pin["pin_number"],
+                                     "pin_name": pin["pin_name"], "net": net,
+                                     "sheet": sch.stem, "x": pin["x"], "y": pin["y"]})
+
+        # attach pin names to the netlist components
+        for pc in pin_contacts:
+            for c in netlist_components:
+                if c["ref"] == pc["ref"]:
+                    c["pin_names"].setdefault(pc["pin"], pc["pin_name"])
+        sheets.append({"name": sch.stem, "path": str(sch),
+                       "nets": {k: sorted(set(v)) for k, v in sheet_nets.items()},
+                       "wire_segments": len(segments),
+                       "net_labels": len(labels)})
+
+    # net -> member refs (dedup from pin labels)
+    net_refs: dict[str, list[str]] = {}
+    for net, members in net_members.items():
+        refs = sorted({m.split(".", 1)[0] for m in members})
+        net_refs[net] = refs
+
+    return {
+        "project": {"name": project.name, "path": str(project)},
+        "components": netlist_components,
+        "sheets": sheets,
+        "nets": net_refs,
+        "net_pins": {net: sorted(members) for net, members in net_members.items()},
+        "pin_contacts": pin_contacts,
+        "ambiguities": ambiguities,
+        "evidence": {
+            "netlist_source": next((str(p) for p in project.glob("**/editor_netlist.json")), None),
+            "components": len(netlist_components),
+            "named_nets": len(net_refs),
+            "pin_contacts": len(pin_contacts),
+        },
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Rebuild pin->net connectivity from real .esch2 geometry")
+    ap.add_argument("project", help="Path to .eprj3 folder project")
+    ap.add_argument("--out", help="Write JSON topology here (default: stdout)")
+    args = ap.parse_args()
+    try:
+        topo = extract_topology(Path(args.project))
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        return 2
+    text = json.dumps(topo, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(json.dumps({"ok": True, "out": args.out,
+                          "evidence": topo["evidence"],
+                          "nets": topo["nets"]}, ensure_ascii=False))
+    else:
+        print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

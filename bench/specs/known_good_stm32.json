@@ -1,0 +1,56 @@
+{
+  "slug": "known_good_stm32",
+  "title": "STM32F103 最小系统 + I2C 上拉（合规样例）",
+  "proves": "R01/R02/R04/R05/R06/R08 在一块完全合规的板上必须全部沉默：去耦齐全、I2C 有上拉、地与 3V3 不短连、网表画法正常。",
+  "why_silent": "C1 是 100nF/X7R/50V 去耦，C2 是 10uF/X5R/25V 体电容，两者都在 3V3 上且耐压余量 >= 7 倍；R1/R2 是 10k 上拉到 3V3；U1 的 VDD/VDDA 全部去耦、VSS/VSSA 全部接地；VCC_3V3 与 GND 之间只有电容耦合，不存在电气直连。",
+  "stub": 40,
+  "parts": [
+    { "ref": "C1", "key": "CL10B104KB8NNNC",  "x": 2400, "y": 2400, "desc": "100nF X7R 50V 去耦" },
+    { "ref": "C2", "key": "CL21A106KAYNNNE",  "x": 3300, "y": 2400, "desc": "10uF  X5R 25V 体电容" },
+    { "ref": "R1", "key": "RC0603FR-0710KL",  "x": 4200, "y": 2400, "desc": "10k SDA 上拉" },
+    { "ref": "R2", "key": "RC0603FR-0710KL",  "x": 2400, "y": 3300, "desc": "10k SCL 上拉" },
+    { "ref": "U1", "key": "STM32F103RET6",    "x": 3300, "y": 3300, "desc": "MCU" }
+  ],
+  "nets": [
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        { "ref": "C1", "pin": "1" },
+        { "ref": "C2", "pin": "1" },
+        { "ref": "R1", "pin": "2" },
+        { "ref": "R2", "pin": "2" },
+        { "ref": "U1", "pin": "19" },
+        { "ref": "U1", "pin": "32" },
+        { "ref": "U1", "pin": "48" },
+        { "ref": "U1", "pin": "64" },
+        { "ref": "U1", "pin": "13" }
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        { "ref": "C1", "pin": "2" },
+        { "ref": "C2", "pin": "2" },
+        { "ref": "U1", "pin": "18" },
+        { "ref": "U1", "pin": "31" },
+        { "ref": "U1", "pin": "47" },
+        { "ref": "U1", "pin": "63" },
+        { "ref": "U1", "pin": "12" }
+      ]
+    },
+    {
+      "net": "SDA",
+      "pins": [
+        { "ref": "R1", "pin": "1" },
+        { "ref": "U1", "pin": "14" }
+      ]
+    },
+    {
+      "net": "SCL",
+      "pins": [
+        { "ref": "R2", "pin": "1" },
+        { "ref": "U1", "pin": "15" }
+      ]
+    }
+  ]
+}

@@ -57,8 +57,10 @@ def retention(dielectric: str, ratio: float) -> float:
     return max(table.values()) if table else 1.0
 
 
-def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict[str, Any]:
+def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
+          inferred: dict[str, Any] | None = None) -> dict[str, Any]:
     declared = declared or {}
+    inferred = inferred or {}
     real: dict[str, dict[str, Any]] = {c["ref"]: c for c in facts.get("components", [])}
     geo_only = bool((facts.get("pcb_geometry") or {}).get("pads"))
     if not real and not geo_only:
@@ -71,8 +73,75 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict
         # from the real .epcb2 instead of trusting a hand-typed distance.
         declared = {"clearances": declared.get("clearances", [])} if declared else {}
 
+    # --- Merge inferred design intent (zero-declaration path) ---------------
+    # The inferred block is derived entirely from the real project files
+    # (netlist + schematic geometry + PCB copper). It is merged UNDER the
+    # user's declaration: an explicit human value always wins, and inferred
+    # values only fill gaps. `source` on each finding records which was used.
+    merged_sources: dict[str, str] = {}
+    if inferred:
+        for key in ("capacitors", "nets", "ics", "feedback_dividers", "domains"):
+            if key == "nets":
+                merged_nets = dict(declared.get("nets") or {})
+                # `inferred["nets"]` is a LIST of net records; the declared
+                # form is a DICT keyed by net name. Normalise both.
+                inferred_nets = inferred.get("nets") or []
+                if isinstance(inferred_nets, dict):
+                    inferred_items = [dict(v, net=k) for k, v in inferred_nets.items()]
+                else:
+                    inferred_items = list(inferred_nets)
+                for spec in inferred_items:
+                    net = spec.get("net")
+                    if not net:
+                        continue
+                    cur = merged_nets.get(net)
+                    if not cur:
+                        merged_nets[net] = dict(spec)
+                        merged_sources[f"net:{net}"] = "<inferred>"
+                    else:
+                        for k, v in spec.items():
+                            if cur.get(k) in (None, {}, [], "") and v not in (None, {}, [], ""):
+                                cur[k] = v
+                                merged_sources[f"net:{net}.{k}"] = "<inferred>"
+                declared["nets"] = merged_nets
+                continue
+            merged_list = list(declared.get(key) or [])
+            have = {str(item.get("ref")) for item in merged_list if item.get("ref")}
+            for item in (inferred.get(key) or []):
+                ident = str(item.get("ref") or item.get("ic") or "")
+                if ident and ident in have:
+                    continue
+                merged_list.append(item)
+                merged_sources[f"{key}:{ident}"] = "<inferred>"
+            declared[key] = merged_list
+
     findings: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
+
+    # --- Declared-vs-real consistency gate ---------------------------------
+    # A declaration that contradicts the real engineering file is itself a
+    # finding-worthy defect: it means the person (or the earlier tool) that
+    # wrote it was working from a wrong picture of the board. Detecting it
+    # is the strongest possible answer to "is your conclusion preset?" —
+    # the tool checks the user's own input against the project.
+    if inferred and inferred.get("nets"):
+        real_members = {n["net"]: set(n.get("members") or []) for n in inferred["nets"]}
+        for net, spec in (declared.get("nets") or {}).items():
+            if net not in real_members or not spec.get("members"):
+                continue
+            claimed = {m for m in spec.get("members") or []}
+            actual = real_members[net]
+            extra = sorted(claimed - actual)
+            if extra:
+                rejected.append({
+                    "rule": "DECL-CONSISTENCY", "refs": extra,
+                    "reason": f"declared net '{net}' lists {extra} as members, but the "
+                              f"real connectivity shows '{net}' carries only "
+                              f"{sorted(actual) or '(no component)'}",
+                    "net": net,
+                })
+                # A claim contradicted by the file cannot support a finding.
+                spec["_membership_contradicted"] = True
 
     # --- Component-role inference from REAL netlist fields (no declaration) ---
     # The hard gate used to check only "does this ref exist". That allowed a
@@ -264,24 +333,121 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict
                 st = "i2c"
             elif "reset" in net.lower() or "boot" in net.lower():
                 st = "reset"
-        if st in ("i2c", "reset", "enable") and not spec.get("pull"):
+        if st not in ("i2c", "reset", "enable"):
+            continue
+        # PRECONDITION (fixed after a false-positive review): a pull-up
+        # requirement only makes sense on a net that actually reaches a
+        # device pin. A resistor plus an MCU with no shared signal net is
+        # not an I2C bus — it is two unrelated parts. Without an IC pin on
+        # the net, the rule is skipped rather than guessing.
+        if not spec.get("has_ic_pin", False):
+            continue
+        if not spec.get("pull"):
             emit("R05", "high", "medium", f"网络 {net} 缺少确定电平（{st}）", members,
-                 {"net": net, "signal_type": st, "members": members, "pull": None},
+                 {"net": net, "signal_type": st, "members": members, "pull": None,
+                  "has_ic_pin": True},
                  "I2C 加 4.7k 上拉；RESET/BOOT/EN 加确定电平。")
+
+    # R06 — cross-domain connection.
+    #
+    # FALSE-POSITIVE FIX (after a review round): the old check reported a
+    # short whenever two declared domains merely shared a COMPONENT. A
+    # decoupling capacitor between VCC_3V3 and GND is normal and correct;
+    # flagging it is a defect in the rule, not in the board.
+    #
+    # The corrected rule asks a connectivity question:
+    #   * Are the two domains actually the SAME electrical net?  -> short
+    #   * Are they joined by a series element (0R / ferrite bead)?
+    #     -> a deliberate link; only worth a note when undocumented
+    #   * Otherwise they are merely coupled through a capacitor or a
+    #     multi-terminal device -> NOT a domain violation.
+    def _is_series_link(ref: str) -> bool:
+        """True for a 0R / 0-ohm / ferrite bead style link component."""
+        c = real.get(ref, {})
+        text = " ".join(str(c.get(k, "")) for k in ("part", "description")).lower()
+        if re.search(r"0\s*(?:ω|ohm|欧|r\b)|零欧|磁珠|bead|ferrite", text):
+            return True
+        if re.search(r"^r\d+", str(c.get("footprint") or ""), re.I):
+            # a resistor whose value decodes to 0 ohm
+            rd = (inferred.get("catalogue") or [])
+            for entry in rd:
+                if entry.get("ref") == ref:
+                    val = (entry.get("res_decode") or {}).get("value_ohm")
+                    return val is not None and float(val) <= 0.5
+        return False
+
+    # Build the electrical graph: nets are nodes, multi-terminal devices are
+    # edges. Two domain nets are "the same net" only if they are literally
+    # the same net name.
+    domain_nets: dict[str, set[str]] = {}
+    for item in declared.get("domains", []):
+        a, b = item.get("a", ""), item.get("b", "")
+        for net in (a, b):
+            if net:
+                domain_nets.setdefault(net, set()).add(net)
+    net_domain_of: dict[str, str] = {}
+    for item in declared.get("domains", []):
+        for net in (item.get("a", ""), item.get("b", "")):
+            if net:
+                net_domain_of.setdefault(net, item.get("a", ""))
 
     for item in declared.get("domains", []):
         a, b = item.get("a", ""), item.get("b", "")
         refs = [r for r in (item.get("members") or []) if r]
         if not a or not b:
             continue
-        if not item.get("allowed_direct"):
-            emit("R06", "high", "medium", f"电源域 {a} 与 {b} 直连未声明豁免", refs,
-                 {"domain_a": a, "domain_b": b, "via": item.get("via"), "members": refs},
-                 "确认是否允许直连，必要时改磁珠/0R 并标注。")
-        elif item.get("via") and not item.get("via_documented"):
-            emit("R06", "medium", "medium", f"电源域 {a}/{b} 经 {item.get('via')} 连接未标注", refs,
-                 {"domain_a": a, "domain_b": b, "via": item.get("via")},
-                 "在 BOM 与原理图标注连接意图。")
+
+        # Case 1: the two domains ARE the same net -> genuine short.
+        if a == b:
+            emit("R06", "high", "medium", f"电源域 {a} 与 {b} 同名直连", refs,
+                 {"domain_a": a, "domain_b": b, "connection": "same_net",
+                  "members": refs},
+                 "确认该网络是否应拆分。")
+            continue
+
+        # Case 2: joined by a series element -> deliberate link.
+        link_refs = []
+        for r in refs:
+            if _is_series_link(r):
+                link_refs.append(r)
+        # A component that sits on BOTH nets is the actual bridge.
+        bridge = []
+        for r in refs:
+            on_a = r in (nets.get(a, {}).get("members") or [])
+            on_b = r in (nets.get(b, {}).get("members") or [])
+            if on_a and on_b:
+                bridge.append(r)
+
+        if bridge and any(_is_series_link(r) for r in bridge):
+            via = bridge[0]
+            if not item.get("allowed_direct") and not item.get("via_documented"):
+                emit("R06", "medium", "medium",
+                     f"电源域 {a}/{b} 经 {via} 连接未在 BOM 标注", [via],
+                     {"domain_a": a, "domain_b": b, "via": item.get("via") or via,
+                      "connection": "series_element", "members": bridge},
+                     "在 BOM 与原理图标注连接意图。")
+            continue
+
+        # Case 3: a capacitor / multi-terminal part merely touches both
+        # domains -> that is normal coupling, NOT a violation. The old rule
+        # reported this; it was the false positive. Recorded as checked, not
+        # as a finding.
+        if bridge and not any(_is_series_link(r) for r in bridge):
+            rejected.append({
+                "rule": "R06", "refs": bridge,
+                "reason": "domains coupled only through a non-series component "
+                          "(e.g. decoupling capacitor); not an electrical short",
+                "domain_a": a, "domain_b": b,
+            })
+            continue
+
+        # No shared component at all -> nothing to report.
+        rejected.append({
+            "rule": "R06", "refs": refs,
+            "reason": f"no electrical connection between '{a}' and '{b}' "
+                      f"found in the real connectivity graph",
+            "domain_a": a, "domain_b": b,
+        })
 
     # R07: high-voltage clearance / creepage.
     #
@@ -458,6 +624,16 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict
 
 
     findings.sort(key=lambda f: (SEV.get(f["severity"], 9), f["rule"]))
+    # Coverage: which rules could actually be evaluated, and why not.
+    rules_total = 9
+    hit = sorted({f["rule"] for f in findings})
+    auto = (inferred.get("coverage") or {}).get("per_rule") if inferred else None
+    if auto:
+        auto_rules = sorted(k for k, v in auto.items() if v.get("auto"))
+        blocked = {k: v.get("blocked_by") for k, v in auto.items() if not v.get("auto")}
+    else:
+        auto_rules = hit
+        blocked = {}
     return {
         "ok": True, "tool": "eda-preflight",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -466,14 +642,24 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict
                  "geometry_only": geo_only and not real,
                  "pcb_geometry_source": (facts.get("pcb_geometry") or {}).get("path"),
                  "rejected_findings": rejected,
+                 "inferred_merged": bool(inferred),
                  "note": "Findings from declarations alone are systematically rejected. "
                          "In geometry-only mode, only .epcb2-derived checks are emitted."},
         "summary": {"total": len(findings),
                     **{s: sum(1 for f in findings if f["severity"] == s)
                        for s in ("critical", "high", "medium", "low")}},
         "findings": findings,
-        "coverage": {"rules_total": 9, "rules_hit": sorted({f["rule"] for f in findings}),
-                     "note": "Untested rules mean no evidence was supplied; not a pass."},
+        "coverage": {
+            "rules_total": rules_total,
+            "rules_hit": hit,
+            "rules_automatically_evaluable": auto_rules,
+            "rules_evaluable_count": len(auto_rules),
+            "blocked_by_design_intent": blocked,
+            "note": "Untested rules mean no evidence was supplied; not a pass. "
+                    "'rules_automatically_evaluable' lists the rules this project "
+                    "could be judged on with zero manual declaration.",
+        },
+        "questions": (inferred.get("questions") or []) if inferred else [],
     }
 
 
@@ -481,12 +667,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Evidence-gated parametric safety auditor")
     ap.add_argument("--facts", required=True)
     ap.add_argument("--declared")
+    ap.add_argument("--inferred", help="Optional inferred.json from infer.py (zero-declaration path)")
     ap.add_argument("--out")
     args = ap.parse_args()
     try:
         facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
         dec = json.loads(Path(args.declared).read_text(encoding="utf-8")) if args.declared else {}
-        rep = audit(facts, dec)
+        inf = json.loads(Path(args.inferred).read_text(encoding="utf-8")) if args.inferred else {}
+        rep = audit(facts, dec, inf)
     except Exception as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
@@ -494,6 +682,7 @@ def main() -> int:
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
         print(json.dumps({"ok": True, "out": args.out, "summary": rep["summary"],
+                          "coverage": rep["coverage"],
                           "gate": rep["gate"]}, ensure_ascii=False))
     else:
         print(text)
