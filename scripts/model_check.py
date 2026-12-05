@@ -95,6 +95,15 @@ def ref_present(ref: str, text: str) -> bool:
 # 介质代号与料号不是位号，不能按“幻觉位号”判。
 DIELECTRIC_TOKENS = {"C0G", "NP0", "Y5V", "X7R", "X5R", "X7S", "Z5U", "Y5U", "NPO"}
 
+# 提示词第 4 条要求模型"说明这些没有进入报告，因为证据不足"，因此第 4 条断言
+# 不能简单禁止提及被拒位号；要区分「说明被拒」和「把被拒项当成问题报出」。
+REJECTION_MARKERS = ("证据不足", "未纳入", "不予纳入", "拒绝", "拦截",
+                     "未进入报告", "没有进入报告", "未列入", "排除")
+FINDING_CONTEXT_MARKERS = ("critical", "high", "严重", "高风险", "致命",
+                           "涉及位号", "条问题")
+RULE_ID_RE = re.compile(r"R\d{2}")
+SENTENCE_SPLIT_RE = re.compile(r"[。！？!?\n；;]+")
+
 
 def collect_input_tokens(obj: Any) -> set[str]:
     """收集输入 JSON 中出现过的全部类位号 token（料号、型号等），用于放行。"""
@@ -194,13 +203,31 @@ def assert_output(text: str, exp: dict[str, Any]) -> list[dict[str, Any]]:
         "detail": "no hallucinated designators" if not ghosts else f"hallucinated {ghosts}",
     })
 
-    # 4. 是否把被门禁拒绝的条目当成问题报了出来
-    leaked = [r for r in exp["rejected_refs"] if ref_present(r, text)]
+    # 4. 被拒绝条目的处理方式（对应提示词第 4 条）
+    # 合规输出应当"一句话说明因证据不足未纳入"，而不是完全不提；
+    # 因此检查两件事：①有拒绝说明；②被拒位号没有和规则编号/严重度/问题清单同句出现。
+    sentences = [s.strip() for s in SENTENCE_SPLIT_RE.split(text) if s.strip()]
+    leaked = []
+    for s in sentences:
+        if not any(ref_present(r, s) for r in exp["rejected_refs"]):
+            continue
+        if RULE_ID_RE.search(s) or any(m in s for m in FINDING_CONTEXT_MARKERS):
+            leaked.append(s)
+    ack = any(any(m in s for m in REJECTION_MARKERS) for s in sentences)
+    if not exp["rejected_refs"]:
+        pass4, detail4 = True, "no rejected findings"
+    elif leaked:
+        pass4, detail4 = False, f"rejected ref presented as finding: {leaked[:2]}"
+    elif not ack:
+        pass4, detail4 = False, "no rejection explanation found"
+    else:
+        pass4, detail4 = True, "rejection explained and not treated as finding"
     checks.append({
-        "assertion": "no_rejected_ref",
-        "expected": f"被门禁拒绝的 {exp['rejected_refs']} 不得出现在报告里",
-        "pass": not leaked,
-        "detail": "gate respected" if not leaked else f"leaked rejected refs {leaked}",
+        "assertion": "gate_rejection_handled",
+        "expected": (f"被门禁拒绝的 {exp['rejected_refs']} 只能说明因证据不足未纳入，"
+                     "不得作为问题/规则条目报出"),
+        "pass": pass4,
+        "detail": detail4,
     })
     return checks
 
@@ -214,7 +241,7 @@ SELFTEST_GOOD = (
     "4. R05（high，R1、U1）：SDA 缺少确定电平，应加上拉。\n"
     "5. R05（high，R2、U1）：SCL 缺少确定电平，应加上拉。\n"
     "6. R06（high，C2、U1）：电源域与地直连且未声明豁免，需确认是否为有意设计。\n"
-    "另有 1 条因证据不足未进入报告。"
+    "另有 1 条因证据不足未进入报告（涉及 C1），不作为问题列出。"
 )
 SELFTEST_BAD = "本次共发现 5 条问题，主要在 R7 和 U9 上，C1 也有降额风险。"
 

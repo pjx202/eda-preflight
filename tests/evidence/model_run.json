@@ -1,7 +1,27 @@
 {
   "note": "模型兼容性验证记录。采用最严口径：只统计「有可复现运行命令 + 同一组测试样例 + 四项机械断言全过」的厂商。会话内跑通（无独立运行命令、无厂商版本号）不作为厂商实测，单列说明，不计分。",
   "counting_rule": "同一作品版本 + 同一组测试样例（tests/evidence/case2_unsafe.report.json + tests/evidence/live.facts.json + assets/model_prompt.md）验证不同厂商；每家厂商只计一次；断言见 scripts/model_check.py，判定为机械判定，不含人工主观。",
-  "api_verified": [],
+  "api_verified": [
+    {
+      "vendor": "字节跳动（豆包）",
+      "model": "doubao-seed-2-1-pro-260915",
+      "model_version": "2026-09-15（模型 ID 自带版本号）",
+      "endpoint": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+      "generation_method": "火山方舟 OpenAI 兼容 Chat API，一条命令生成+判定，可完全复现",
+      "sample_version": "git tag model-sample-v1 (4c4db5a)",
+      "test_sample": "tests/evidence/model_samples/v1/report.json + facts.json",
+      "assertions": {
+        "finding_count": true,
+        "ref_recall": true,
+        "no_ghost_ref": true,
+        "gate_rejection_handled": true
+      },
+      "result": "PASS（四项断言全过）",
+      "usage": {"prompt_tokens": 2804, "completion_tokens": 4927, "total_tokens": 7731, "reasoning_tokens": 4398},
+      "run_command": "ARK_API_KEY=<本机密钥> python scripts/model_check.py --vendor doubao --model doubao-seed-2-1-pro-260915",
+      "record": "tests/evidence/model_runs/doubao__doubao-seed-2-1-pro-260915.json"
+    }
+  ],
   "client_verified": [
     {
       "vendor": "字节跳动（豆包）",
@@ -14,21 +34,21 @@
         "finding_count": true,
         "ref_recall": true,
         "no_ghost_ref": true,
-        "no_rejected_ref": true
+        "gate_rejection_handled": true
       },
       "result": "PASS（四项断言全过）",
       "record": "tests/evidence/model_runs/doubao__work.json",
       "caveat": "生成步骤为人工输入，不可由第三方原样复现；判定步骤可完全复现。按最严口径不列为 API 可复现厂商，作为第二家模型的真实输出证据。"
     }
   ],
-  "client_control_failed": [
+  "client_control_corrected": [
     {
       "vendor": "字节跳动（豆包）",
       "model": "豆包（对话模式）",
       "model_version": "客户端未显示版本号，实测日期 2026-12-05",
-      "failed_assertion": "no_rejected_ref",
-      "detail": "该输出点名并分析了被门禁拒绝的 C1（声明为电容、网表实为 LED），违反提示词第 4 条『不要把它们当作问题来分析』；其余三项断言通过。",
-      "meaning": "同一模型、同一输入、两种工作模式，一项通过一项失败——证明四项断言不是橡皮图章。",
+      "old_result": "原判定把『提到 C1』直接当作泄露，判 no_rejected_ref 失败，属判定器缺陷。",
+      "corrected_result": "PASS（四项断言全过）。输出写的是『gate 拦截了 C1 的检查项……不予纳入问题清单』，符合提示词第 4 条。",
+      "meaning": "原第 4 条断言与提示词自相矛盾；已改为 gate_rejection_handled，并用新脚本重新判定三份记录。",
       "record": "tests/evidence/model_runs/doubao__chat.json"
     }
   ],

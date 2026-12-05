@@ -169,12 +169,12 @@ python scripts/cli_bridge.py --selftest --workdir tests/evidence
 
 | 厂商 | 模型 | 版本 | 运行命令 | 结果 |
 |---|---|---|---|---|
+| 字节跳动（豆包，**火山方舟 API**） | `doubao-seed-2-1-pro-260915` | 2026-09-15 版本 | `ARK_API_KEY=<本机密钥> python scripts/model_check.py --vendor doubao --model doubao-seed-2-1-pro-260915` | 四项断言全过，见 `tests/evidence/model_runs/doubao__doubao-seed-2-1-pro-260915.json` |
 | 字节跳动（豆包，**客户端路径**） | 豆包（工作模式） | 客户端未显示版本号，实测 2026-12-05 | `python scripts/model_check.py --vendor doubao --model "豆包（工作模式）" --slug work --verify-response tests/evidence/model_runs/doubao_work_mode_response.txt` | 四项断言全过，见 `tests/evidence/model_runs/doubao__work.json` |
-| API 可复现厂商 | — | — | — | 暂无（需厂商 API 密钥） |
 
-**豆包客户端路径的边界**：生成步骤是人工粘贴固定提示词（`git tag model-sample-v1` 冻结样例），第三方无法原样复现生成过程；只有判定过程可完全复现。因此按最严口径**不把它列为 API 可复现厂商实测**，只作为"第二家真实模型输出通过同一组断言"的证据。
+**API 路径与客户端路径的区别**：火山方舟 API 一条命令即可复现生成+判定，因此计入 API 可复现厂商实测；客户端路径的生成步骤是人工粘贴固定提示词（`git tag model-sample-v1` 冻结样例），第三方无法原样复现生成过程，只有判定过程可完全复现，故单列展示、不计入 API 兼容分。
 
-**对照失败样例**：同一提示词下，豆包"对话模式"的输出点名并分析了被门禁拒绝的 `C1`，`no_rejected_ref` 断言失败（其余三项通过），见 `tests/evidence/model_runs/doubao__chat.json`。同一模型两种模式一过一挂，说明断言确实在判定，不是橡皮图章。
+**判定器自纠记录**：原第 4 条断言写成了"被拒位号不得出现"，与提示词第 4 条"用一句话说明因证据不足未纳入"自相矛盾，会把合规输出误判为失败。现已改为 `gate_rejection_handled`：必须有拒绝说明，且被拒位号不得与规则编号/严重度同句出现。修正后复判：豆包工作模式、对话模式、方舟 API 三条输出**均通过四项断言**；`tests/evidence/model_runs/` 下三份记录已用新脚本重新生成。`--offline-selftest` 仍可用 `SELFTEST_BAD` 抓出反向样例。
 
 **会话宿主（不计入厂商加分）**：本作品的 Skill 由 WorkBuddy 会话驱动，平台标注该会话运行于 `DeepSeek-V4.1-Flash`，用于生成 `tests/evidence/*.report.json`。它证明作品能在真实 Agent 宿主上跑通，但没有厂商 API 版本号与独立运行命令，按赛事口径不计分。
 
@@ -204,7 +204,7 @@ python scripts/model_check.py --vendor doubao --model "模型名" --slug work \
 | `finding_count` | 报告必须写出正确的问题总数 |
 | `ref_recall` | 必须覆盖全部真实问题位号 |
 | `no_ghost_ref` | 不得出现网表里没有的位号（防幻觉） |
-| `no_rejected_ref` | 不得把门禁拒绝的条目当问题报出 |
+| `gate_rejection_handled` | 有拒绝说明，且被拒位号不得当问题报出 |
 
 ## License
 

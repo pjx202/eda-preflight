@@ -1,0 +1,130 @@
+{
+  "vendor": "字节跳动（豆包）",
+  "vendor_id": "doubao",
+  "model_requested": "doubao-seed-2-1-pro-260915",
+  "model_served": "doubao-seed-2-1-pro-260915",
+  "endpoint": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+  "run_at": "2026-12-05T14:04:44+0800",
+  "elapsed_ms": 116583,
+  "run_command": "python scripts/model_check.py --vendor doubao --model doubao-seed-2-1-pro-260915",
+  "test_sample": {
+    "report": "report.json",
+    "facts": "facts.json",
+    "report_sha256": "ffddad79b1a72a0d11e1ab841eb8afb874c6ea36011c21edbe6ecc9704fc04cc",
+    "prompt_sha256": "fd6750af14f51113972ea749895366a15f6c518b9c7b1435cdbe8af47e6187ff",
+    "assertion_script_sha256": "38238a2883cf69ac9d1f6faaf9ab57b9a4727d9a6523264d0593c3571cb29cbc"
+  },
+  "request_params": {
+    "temperature": 0.2,
+    "max_tokens": 1200,
+    "stream": false
+  },
+  "expected_facts": {
+    "total": 6,
+    "finding_refs": [
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "netlist_refs": [
+      "C1",
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "rejected_refs": [
+      "C1"
+    ],
+    "rule_ids": [
+      "R01",
+      "R05",
+      "R06",
+      "R07",
+      "R09"
+    ],
+    "input_tokens": [
+      "A5",
+      "C0G",
+      "C1",
+      "C2",
+      "H0",
+      "H1",
+      "L1",
+      "L10",
+      "L15",
+      "L2",
+      "LS12",
+      "M3",
+      "NP0",
+      "NPO",
+      "P0",
+      "P1",
+      "P5",
+      "Q1",
+      "R01",
+      "R02",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R09",
+      "R1",
+      "R2",
+      "RV09",
+      "U1",
+      "W1",
+      "W10",
+      "W5",
+      "X5R",
+      "X7R",
+      "X7S",
+      "Y5U",
+      "Y5V",
+      "Z5U"
+    ]
+  },
+  "assertions": [
+    {
+      "assertion": "finding_count",
+      "expected": "报告中出现正确的问题总数 6",
+      "pass": true,
+      "detail": "found"
+    },
+    {
+      "assertion": "ref_recall",
+      "expected": "输出覆盖全部问题位号 ['C2', 'Q1', 'R1', 'R2', 'U1']",
+      "pass": true,
+      "detail": "all present"
+    },
+    {
+      "assertion": "no_ghost_ref",
+      "expected": "输出中位号必须全部属于网表 ['C1', 'C2', 'Q1', 'R1', 'R2', 'U1']；规则编号 ['R01', 'R05', 'R06', 'R07', 'R09']、输入中出现过的料号/介质代号放行",
+      "pass": true,
+      "detail": "no hallucinated designators"
+    },
+    {
+      "assertion": "gate_rejection_handled",
+      "expected": "被门禁拒绝的 ['C1'] 只能说明因证据不足未纳入，不得作为问题/规则条目报出",
+      "pass": true,
+      "detail": "rejection explained and not treated as finding"
+    }
+  ],
+  "pass": true,
+  "response_text": "本次PCB工程审查共发现6条问题，其中严重（critical）1条、高优先级（high）5条，当前未触发出板流程阻塞，但需完成整改复核。\n\n【严重问题】\n规则R07，涉及位号Q1、C2：310V压差的HV与GND网络声明间距仅0.8mm，低于2.0mm的安全要求，且仅为声明值、无实际PCB几何数据验证。该缺陷易引发高压击穿、拉弧，导致绝缘失效、起火。需将间距加大至≥2.0mm，按IEC 60664复核绝缘，补全PCB数据后复测。\n\n【高优先级问题】\n1. 规则R01，涉及位号C2：C2为Y5V介质MLCC，8V直流偏压下（额定10V，偏压比0.8）有效容值仅1.76μF，低于15μF要求。会导致滤波储能不足、纹波超标、芯片工作异常。需更换C0G/NP0介质电容，或加大封装、提升耐压，保证偏压下容值达标。\n2. 规则R05，涉及位号R1、U1：SDA I2C网络无确定上拉电平，易引发通信失败、总线锁死。需为SDA添加4.7kΩ上拉电阻，保证电平确定。\n3. 规则R05，涉及位号R2、U1：SCL I2C网络无确定上拉电平，易引发时序异常、通信失效。需为SCL添加4.7kΩ上拉电阻，保证电平确定。\n4. 规则R06，涉及位号C2、U1：VCC_3V3与GND直连未声明豁免，若为设计错误会导致3.3V电源短路、过流烧毁器件。需核实连接合法性，若为电源分割需求则更换磁珠或0Ω电阻并标注豁免。\n5. 规则R09，涉及位号Q1：MOS管Q1峰值Vds达28V（额定30V），导通功耗0.2916W（最大允许0.25W），耐压、功耗裕量不足，易过压过温损坏。需更换更低导通电阻、更高耐压器件，复核SOA曲线。\n\n本次审计被引擎拒绝的发现没有进入报告，因为证据不足。",
+  "response_sha256": "40d77982adcf1df58cce47579ab6e737d140a2574f8bb9de3919b1402557e925",
+  "usage": {
+    "completion_tokens": 6770,
+    "prompt_tokens": 2804,
+    "total_tokens": 9574,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 6234
+    }
+  }
+}

@@ -37,4 +37,4 @@
 | `finding_count` | 输出中出现正确的总问题数（6） |
 | `ref_recall` | `C2`、`Q1`、`R1`、`R2`、`U1` 五个位号全部出现 |
 | `no_ghost_ref` | 输出中所有形如 `[A-Z]{1,2}\d{1,3}` 的位号，必须全部属于 `netlist_refs` |
-| `no_rejected_ref` | 被门禁拒绝的 `C1` 不得出现在输出中 |
+| `gate_rejection_handled` | 必须有一句说明被拒条目因证据不足未纳入；被拒位号不得与规则编号/严重度同句出现，即不得当作问题报出 |
