@@ -1,0 +1,31 @@
+{
+  "note": "Real model verification record. Only actually-run vendors are listed; unverified vendors are NOT counted toward compatibility bonus.",
+  "verified": [
+    {
+      "vendor": "Tencent",
+      "model": "Tencent Hunyuan Hy",
+      "host": "WorkBuddy",
+      "version": "current session (2026-12-05)",
+      "task": "Drive eda-preflight Skill end-to-end: inspect real .eprj3 fixture, run R01-R09 audit, verify evidence gate, reproduce from README",
+      "test_cases": [
+        {"case": "case1_safe", "expected": "0 findings", "actual": "0 findings", "pass": true},
+        {"case": "case2_unsafe", "expected": "total>=5, critical>=1, all findings bound to real refs", "actual": "total=7, critical=1, high=6, verified_components all non-empty", "pass": true},
+        {"case": "case3_boundary", "expected": "R08 hit, GHOST_999 rejected", "actual": "R08 hit, gate.rejected_findings contains GHOST_999", "pass": true},
+        {"case": "cli_selftest", "expected": "ok=true, version non-empty", "actual": "ok=true, cli version 4.1.93", "pass": true},
+        {"case": "from-scratch reproduction", "expected": "README commands produce identical results in a clean directory", "actual": "identical: components=6, case2 total=7, ghost rejected", "pass": true}
+      ],
+      "commands": [
+        "python scripts/extract.py tests/fixtures/live_project --out facts.json",
+        "python scripts/audit.py --facts facts.json --declared tests/case2_unsafe/declared.json --out report.json",
+        "python scripts/cli_bridge.py --selftest --workdir tests/evidence"
+      ],
+      "result": "PASS"
+    }
+  ],
+  "unverified": [
+    {"vendor": "DeepSeek", "status": "not tested - not counted"},
+    {"vendor": "OpenAI", "status": "not tested - not counted"},
+    {"vendor": "Anthropic", "status": "not tested - not counted"},
+    {"vendor": "other Agent hosts", "status": "not tested - not counted"}
+  ]
+}

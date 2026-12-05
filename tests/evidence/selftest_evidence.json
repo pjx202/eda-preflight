@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "mode": "selftest",
+  "cli": {
+    "path": "D:\\浏览器\\lceda-pro\\lceda-pro.EXE",
+    "doctor": {
+      "endpoint": "JLCEDAPro42d01040",
+      "connected": true,
+      "bridgeVersion": "4.1.93.be2a4d1d",
+      "versionMatch": true,
+      "resultChannel": true
+    },
+    "version": "4.1.93"
+  },
+  "probes": {
+    "version": "4.1.93",
+    "projectCreate": false,
+    "schematicCreate": true,
+    "netlistApi": true,
+    "componentsApi": true,
+    "err": null,
+    "projectUuid": null,
+    "schematicUuid": "ad12737716b7d13c"
+  },
+  "logs": [
+    "doctor: connected=True version=4.1.93.be2a4d1d",
+    "session: 14a18926-c87e-4472-ab9e-4b42800af0a5 reused=True",
+    "probes: project=False schematic=True netlist_api=True components_api=True",
+    "netlist note: ok",
+    "note: project creation failed in this session; stale sessions can cause this — restart the client if needed"
+  ],
+  "session": {
+    "id": "14a18926-c87e-4472-ab9e-4b42800af0a5",
+    "headless": true,
+    "reused": true
+  }
+}

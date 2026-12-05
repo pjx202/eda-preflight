@@ -1,0 +1,39 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "generated_at": "2026-12-05T05:13:37.226010+00:00",
+  "project": {
+    "name": "live_project",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project"
+  },
+  "gate": {
+    "blocked": false,
+    "real_netlist_components": 6,
+    "geometry_only": false,
+    "pcb_geometry_source": null,
+    "rejected_findings": [
+      {
+        "rule": "R01/R02/R04",
+        "refs": [
+          "GHOST_999"
+        ],
+        "context": "declared capacitor",
+        "reason": "declared ref not present in real editor netlist"
+      }
+    ],
+    "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
+  },
+  "summary": {
+    "total": 0,
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "findings": [],
+  "coverage": {
+    "rules_total": 9,
+    "rules_hit": [],
+    "note": "Untested rules mean no evidence was supplied; not a pass."
+  }
+}

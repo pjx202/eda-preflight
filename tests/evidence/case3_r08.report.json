@@ -1,0 +1,59 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "generated_at": "2026-12-05T05:13:37.623354+00:00",
+  "project": {
+    "name": "case3_boundary",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\case3_boundary"
+  },
+  "gate": {
+    "blocked": false,
+    "real_netlist_components": 6,
+    "geometry_only": false,
+    "pcb_geometry_source": null,
+    "rejected_findings": [
+      {
+        "rule": "R01/R02/R04",
+        "refs": [
+          "GHOST_999"
+        ],
+        "context": "declared capacitor",
+        "reason": "declared ref not present in real editor netlist"
+      }
+    ],
+    "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
+  },
+  "summary": {
+    "total": 1,
+    "critical": 0,
+    "high": 0,
+    "medium": 1,
+    "low": 0
+  },
+  "findings": [
+    {
+      "rule": "R08",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "图页 P1 疑似网表画法",
+      "evidence": {
+        "sheet": "P1",
+        "netlabels": 30,
+        "wires": 1,
+        "parts": 1,
+        "labels_per_part": 30.0,
+        "wires_per_part": 1.0
+      },
+      "suggestion": "为关键网络补真实导线。",
+      "source": "<esch2>",
+      "verified_components": []
+    }
+  ],
+  "coverage": {
+    "rules_total": 9,
+    "rules_hit": [
+      "R08"
+    ],
+    "note": "Untested rules mean no evidence was supplied; not a pass."
+  }
+}

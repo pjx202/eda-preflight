@@ -1,0 +1,188 @@
+{
+  "project": {
+    "name": "real_nfc_pcb",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb"
+  },
+  "source_files": [
+    "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb\\sch\\Schematic1\\P1.esch2",
+    "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb\\pcb\\PCB1.epcb2"
+  ],
+  "sheets": [
+    {
+      "name": "P1",
+      "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb\\sch\\Schematic1\\P1.esch2",
+      "counts": {
+        "ATTR": 63,
+        "BLOB": 1,
+        "CANVAS": 1,
+        "COMPONENT": 1,
+        "DOCHEAD": 4,
+        "ELE_PLACEHOLDER": 3,
+        "META": 3,
+        "OBJ": 1,
+        "PART": 1,
+        "TABLE": 1
+      }
+    }
+  ],
+  "components": [],
+  "wires": [],
+  "nets": [],
+  "evidence": {
+    "pcb_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb\\pcb\\PCB1.epcb2",
+    "pcb_pads": 4,
+    "pcb_vias": 3,
+    "min_cross_net_edge_mm": null,
+    "min_pad_to_edge_mm": 0.864,
+    "outline_points": 5,
+    "netlist_components": 0,
+    "schematic_wires": 0,
+    "pins_attached": 0
+  },
+  "pcb_geometry": {
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb\\pcb\\PCB1.epcb2",
+    "bytes": 290136,
+    "pads": [
+      {
+        "net": "",
+        "num": "1",
+        "x": -1028,
+        "y": 832,
+        "width": 30,
+        "height": 22,
+        "layer": 2
+      },
+      {
+        "net": "NFC_ANT",
+        "num": "2",
+        "x": -1028,
+        "y": 868,
+        "width": 30,
+        "height": 22,
+        "layer": 2
+      },
+      {
+        "net": "",
+        "num": "3",
+        "x": -972,
+        "y": 868,
+        "width": 30,
+        "height": 22,
+        "layer": 2
+      },
+      {
+        "net": "NFC_ANT",
+        "num": "4",
+        "x": -972,
+        "y": 832,
+        "width": 30,
+        "height": 22,
+        "layer": 2
+      }
+    ],
+    "vias": [
+      {
+        "net": "",
+        "x": -1185,
+        "y": 850,
+        "diameter": 160
+      },
+      {
+        "net": "NFC_ANT",
+        "x": -60,
+        "y": -780,
+        "diameter": 40
+      },
+      {
+        "net": "NFC_ANT",
+        "x": -150,
+        "y": -605,
+        "diameter": 40
+      }
+    ],
+    "outline_points": 5,
+    "outline_layer": "OUTLINE (layerId=11)",
+    "bbox_mil": {
+      "xmin": -1299.0,
+      "xmax": 1299.0,
+      "ymin": -1004.0,
+      "ymax": 964.0
+    },
+    "edge_distances": [
+      {
+        "kind": "via",
+        "net": "",
+        "num": null,
+        "x": -1185,
+        "y": 850,
+        "edge_mil": 34.0,
+        "edge_mm": 0.864
+      },
+      {
+        "kind": "pad",
+        "net": "NFC_ANT",
+        "num": "2",
+        "x": -1028,
+        "y": 868,
+        "edge_mil": 85.0,
+        "edge_mm": 2.159
+      },
+      {
+        "kind": "pad",
+        "net": "",
+        "num": "3",
+        "x": -972,
+        "y": 868,
+        "edge_mil": 85.0,
+        "edge_mm": 2.159
+      },
+      {
+        "kind": "pad",
+        "net": "",
+        "num": "1",
+        "x": -1028,
+        "y": 832,
+        "edge_mil": 121.0,
+        "edge_mm": 3.073
+      },
+      {
+        "kind": "pad",
+        "net": "NFC_ANT",
+        "num": "4",
+        "x": -972,
+        "y": 832,
+        "edge_mil": 121.0,
+        "edge_mm": 3.073
+      },
+      {
+        "kind": "via",
+        "net": "NFC_ANT",
+        "num": null,
+        "x": -60,
+        "y": -780,
+        "edge_mil": 204.0,
+        "edge_mm": 5.182
+      },
+      {
+        "kind": "via",
+        "net": "NFC_ANT",
+        "num": null,
+        "x": -150,
+        "y": -605,
+        "edge_mil": 379.0,
+        "edge_mm": 9.627
+      }
+    ],
+    "min_pad_to_edge_mm": 0.864,
+    "cross_net_pairs": [],
+    "cross_net_pair_count": 0,
+    "min_cross_net_edge_mm": null
+  },
+  "summary": {
+    "components": 0,
+    "sheets": 1,
+    "wires": 0,
+    "pins": 0,
+    "source_files": 2
+  }
+}

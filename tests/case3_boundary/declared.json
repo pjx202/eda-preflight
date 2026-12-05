@@ -1,0 +1,12 @@
+{
+  "_note": "Boundary + ghost-ref rejection test on the REAL live_project fixture.",
+  "capacitors": [
+    {"ref": "GHOST_999", "net": "VCC_3V3", "value": "10uF", "dielectric": "X5R", "vrated": 6, "vdc": 5, "required": "8uF"}
+  ],
+  "nets": {"SDA": {"signal": "i2c", "pull": "4.7k", "members": ["R1", "U1"]}},
+  "ics": [],
+  "mosfets": [],
+  "feedback_dividers": [],
+  "domains": [],
+  "clearances": []
+}

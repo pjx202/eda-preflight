@@ -1,0 +1,97 @@
+{
+  "name": "深职大NFC",
+  "owner_uuid": "abc72eb6beb04e3c8b306f2d0310380f",
+  "creator_uuid": "abc72eb6beb04e3c8b306f2d0310380f",
+  "created_at": "2026-11-25 23:32:12",
+  "updated_at": "2026-11-25 23:32:12",
+  "modifier_uuid": "abc72eb6beb04e3c8b306f2d0310380f",
+  "content": "",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "52c7f445d956e701",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "config": {
+    "defaultSheet": "52c7f445d956e701",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  },
+  "profile": {
+    "boards": {
+      "810ad0f833472dec": {
+        "uuid": "810ad0f833472dec",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "114e16a7a779b33f": {
+        "uuid": "114e16a7a779b33f",
+        "name": "Schematic1",
+        "board": "810ad0f833472dec",
+        "source": "",
+        "version": "1793886481894",
+        "updateTime": 1793886481894
+      }
+    },
+    "sheets": {
+      "c9bd72301ab931be": {
+        "uuid": "c9bd72301ab931be",
+        "title": "P1",
+        "schematic_uuid": "114e16a7a779b33f",
+        "zIndex": 1,
+        "source": "",
+        "version": "1793703158599",
+        "updateTime": 1793703158599
+      }
+    },
+    "pcbs": {
+      "b6ab4feadb4b1a63": {
+        "uuid": "b6ab4feadb4b1a63",
+        "title": "PCB1",
+        "board": "810ad0f833472dec",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "",
+        "version": "1793892295784",
+        "updateTime": 1793892295784
+      }
+    },
+    "panels": {
+      "004206e1da453361": {
+        "uuid": "004206e1da453361",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "C:\\Users\\vgghj\\Documents\\LCEDA-Pro\\projects",
+      "username": "",
+      "nickname": ""
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "_note": "Unsafe inputs bound to REAL refs from live_project editor netlist. C1/C2/R1/R2/U1/Q1 all verified present.",
+  "capacitors": [
+    {"ref": "C1", "net": "VCC_3V3", "value": "10uF", "dielectric": "X5R", "vrated": 6.3, "vdc": 5, "required": "8uF", "distance_mm": 2.0},
+    {"ref": "C2", "net": "GND", "value": "22uF", "dielectric": "Y5V", "vrated": 10, "vdc": 8, "required": "15uF"}
+  ],
+  "nets": {
+    "SDA": {"signal": "i2c", "pull": null, "members": ["R1", "U1"]},
+    "SCL": {"signal": "i2c", "pull": null, "members": ["R2", "U1"]}
+  },
+  "ics": [
+    {"ref": "U1", "power_net": "VCC_3V3", "decouple": false}
+  ],
+  "mosfets": [
+    {"ref": "Q1", "part_confirm": "HY5204", "i_rms": 1.8, "vds_peak": 28, "vds_rated": 30, "rds_on": 0.09, "package": "sot23"}
+  ],
+  "feedback_dividers": [],
+  "domains": [
+    {"a": "VCC_3V3", "b": "GND", "members": ["C2", "U1"], "allowed_direct": false}
+  ],
+  "clearances": [
+    {"net_hv": "HV", "net_lv": "GND", "vdiff": 310, "clearance_mm": 0.8, "members": ["Q1", "C2"]}
+  ]
+}

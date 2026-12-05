@@ -1,0 +1,4 @@
+{
+  "_note": "R07 geometry check on REAL NFC PCB: 0.864mm pad-to-outline measured from .epcb2.",
+  "clearances": [{"net_hv": "NFC_ANT", "net_lv": "GND", "vdiff": 310, "clearance_mm": 0.864, "members": []}]
+}

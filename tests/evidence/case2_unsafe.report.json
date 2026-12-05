@@ -1,0 +1,245 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "generated_at": "2026-12-05T05:13:36.821106+00:00",
+  "project": {
+    "name": "live_project",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project"
+  },
+  "gate": {
+    "blocked": false,
+    "real_netlist_components": 6,
+    "geometry_only": false,
+    "pcb_geometry_source": null,
+    "rejected_findings": [
+      {
+        "rule": "R01/R02/R04",
+        "refs": [
+          "C1"
+        ],
+        "context": "role gate",
+        "reason": "declared capacitor but real netlist part='1615-TLED-共阴' => inferred 'led', declared 'capacitor'"
+      }
+    ],
+    "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
+  },
+  "summary": {
+    "total": 6,
+    "critical": 1,
+    "high": 5,
+    "medium": 0,
+    "low": 0
+  },
+  "findings": [
+    {
+      "rule": "R07",
+      "severity": "critical",
+      "confidence": "medium",
+      "title": "HV 与 GND 间距不足",
+      "evidence": {
+        "Vdiff": 310,
+        "required_mm": 2.0,
+        "actual_mm": 0.8,
+        "measurement_basis": "declared_only_no_pcb_geometry",
+        "declared_clearance_mm": 0.8,
+        "outline_points": 0,
+        "pcb_bytes": null
+      },
+      "suggestion": "加大间距至 ≥2.0mm，按 IEC 60664 复核。",
+      "source": "<netlist+datasheet>",
+      "verified_components": [
+        {
+          "ref": "Q1",
+          "part": "HY5204",
+          "footprint": "TO-247-3_L15.8-W5.0-P5.44-L-1",
+          "datasheet": "",
+          "supplier_part": "C9900006698",
+          "net_id": "gge6"
+        },
+        {
+          "ref": "C2",
+          "part": "MLCC",
+          "footprint": "C0805",
+          "datasheet": "",
+          "supplier_part": "C9900135918",
+          "net_id": "gge2"
+        }
+      ]
+    },
+    {
+      "rule": "R01",
+      "severity": "high",
+      "confidence": "high",
+      "title": "C2 直流偏压下有效容值不足",
+      "evidence": {
+        "dielectric": "y5v",
+        "Vdc": 8,
+        "Vrated": 10,
+        "bias_ratio": 0.8,
+        "C_nom": 2.2e-05,
+        "retention": 0.08,
+        "C_eff": 1.76e-06,
+        "C_required": 1.4999999999999999e-05
+      },
+      "suggestion": "改用 C0G/NP0、加大封装或提升耐压；目标有效容值达标。",
+      "source": "<netlist+datasheet>",
+      "verified_components": [
+        {
+          "ref": "C2",
+          "part": "MLCC",
+          "footprint": "C0805",
+          "datasheet": "",
+          "supplier_part": "C9900135918",
+          "net_id": "gge2"
+        }
+      ]
+    },
+    {
+      "rule": "R05",
+      "severity": "high",
+      "confidence": "medium",
+      "title": "网络 SDA 缺少确定电平（i2c）",
+      "evidence": {
+        "net": "SDA",
+        "signal_type": "i2c",
+        "members": [
+          "R1",
+          "U1"
+        ],
+        "pull": null
+      },
+      "suggestion": "I2C 加 4.7k 上拉；RESET/BOOT/EN 加确定电平。",
+      "source": "<netlist+datasheet>",
+      "verified_components": [
+        {
+          "ref": "R1",
+          "part": "KRMV0805G350NXT?",
+          "footprint": "R0805",
+          "datasheet": "",
+          "supplier_part": "C9900024222",
+          "net_id": "gge3"
+        },
+        {
+          "ref": "U1",
+          "part": "STM32F103RET6",
+          "footprint": "LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL",
+          "datasheet": "",
+          "supplier_part": "C9900089298",
+          "net_id": "gge5"
+        }
+      ]
+    },
+    {
+      "rule": "R05",
+      "severity": "high",
+      "confidence": "medium",
+      "title": "网络 SCL 缺少确定电平（i2c）",
+      "evidence": {
+        "net": "SCL",
+        "signal_type": "i2c",
+        "members": [
+          "R2",
+          "U1"
+        ],
+        "pull": null
+      },
+      "suggestion": "I2C 加 4.7k 上拉；RESET/BOOT/EN 加确定电平。",
+      "source": "<netlist+datasheet>",
+      "verified_components": [
+        {
+          "ref": "R2",
+          "part": "DIP-VR-3P-2.54MM-RV09",
+          "footprint": "RES-ADJ-TH_DIP-VR-3P-2.54MM-RV09",
+          "datasheet": "",
+          "supplier_part": "C9900014641",
+          "net_id": "gge4"
+        },
+        {
+          "ref": "U1",
+          "part": "STM32F103RET6",
+          "footprint": "LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL",
+          "datasheet": "",
+          "supplier_part": "C9900089298",
+          "net_id": "gge5"
+        }
+      ]
+    },
+    {
+      "rule": "R06",
+      "severity": "high",
+      "confidence": "medium",
+      "title": "电源域 VCC_3V3 与 GND 直连未声明豁免",
+      "evidence": {
+        "domain_a": "VCC_3V3",
+        "domain_b": "GND",
+        "via": null,
+        "members": [
+          "C2",
+          "U1"
+        ]
+      },
+      "suggestion": "确认是否允许直连，必要时改磁珠/0R 并标注。",
+      "source": "<netlist+datasheet>",
+      "verified_components": [
+        {
+          "ref": "C2",
+          "part": "MLCC",
+          "footprint": "C0805",
+          "datasheet": "",
+          "supplier_part": "C9900135918",
+          "net_id": "gge2"
+        },
+        {
+          "ref": "U1",
+          "part": "STM32F103RET6",
+          "footprint": "LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL",
+          "datasheet": "",
+          "supplier_part": "C9900089298",
+          "net_id": "gge5"
+        }
+      ]
+    },
+    {
+      "rule": "R09",
+      "severity": "high",
+      "confidence": "medium",
+      "title": "MOS Q1 功耗或耐压裕量不足",
+      "evidence": {
+        "ref": "Q1",
+        "I_rms": 1.8,
+        "Vds_peak": 28,
+        "Vds_rated": 30,
+        "Rds_on": 0.09,
+        "P_cond": 0.2916,
+        "P_max": 0.25,
+        "issues": [
+          "power",
+          "vds"
+        ]
+      },
+      "suggestion": "选更低 Rds(on)/更高耐压器件；复核 SOA 曲线。",
+      "source": "<netlist+datasheet>",
+      "verified_components": [
+        {
+          "ref": "Q1",
+          "part": "HY5204",
+          "footprint": "TO-247-3_L15.8-W5.0-P5.44-L-1",
+          "datasheet": "",
+          "supplier_part": "C9900006698",
+          "net_id": "gge6"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "rules_total": 9,
+    "rules_hit": [
+      "R01",
+      "R05",
+      "R06",
+      "R07",
+      "R09"
+    ],
+    "note": "Untested rules mean no evidence was supplied; not a pass."
+  }
+}

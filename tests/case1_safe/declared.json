@@ -1,0 +1,14 @@
+{
+  "_note": "External datasheet/design inputs for the REAL live_project fixture. Refs C2/U1 exist in editor_netlist.json.",
+  "capacitors": [
+    {"ref": "C2", "net": "VCC_3V3", "value": "100nF", "dielectric": "X7R", "vrated": 25, "vdc": 3.3, "required": "47nF"}
+  ],
+  "nets": {},
+  "ics": [
+    {"ref": "U1", "power_net": "VCC_3V3", "decouple": false}
+  ],
+  "mosfets": [],
+  "feedback_dividers": [],
+  "domains": [],
+  "clearances": []
+}
