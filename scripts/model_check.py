@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""eda-preflight · 跨厂商模型兼容性验证器（纯标准库）
+
+赛事计分规则：使用同一作品版本、同一组测试样例验证不同厂商模型，
+只统计实测通过的厂商，每家只计一次。
+
+本脚本把“实测通过”定义成四条机械可判定断言（见 assets/model_prompt.md），
+任何厂商都必须通过同一组断言才计入。判定过程不含人工主观评判。
+
+用法：
+    # DeepSeek（OpenAI 兼容接口）
+    export DEEPSEEK_API_KEY=sk-xxxx
+    python scripts/model_check.py --vendor deepseek
+
+    # 其它厂商（同一个脚本，只换 --vendor）
+    export MOONSHOT_API_KEY=...
+    python scripts/model_check.py --vendor moonshot --model moonshot-v1-8k
+
+    # 任意 OpenAI 兼容端点
+    python scripts/model_check.py --vendor custom --base-url https://x/v1/chat/completions \
+        --model your-model --api-key-env YOUR_KEY_ENV
+
+    # 离线自检：不发请求，只验证断言逻辑本身
+    python scripts/model_check.py --vendor deepseek --offline-selftest
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_REPORT = ROOT / "tests" / "evidence" / "case2_unsafe.report.json"
+DEFAULT_FACTS = ROOT / "tests" / "evidence" / "live.facts.json"
+PROMPT_FILE = ROOT / "assets" / "model_prompt.md"
+OUT_DIR = ROOT / "tests" / "evidence" / "model_runs"
+
+# OpenAI 兼容端点。key 一律从环境变量读，脚本不保存任何密钥。
+VENDORS: dict[str, dict[str, str]] = {
+    "deepseek": {
+        "vendor_name": "DeepSeek",
+        "base_url": "https://api.deepseek.com/v1/chat/completions",
+        "model": "deepseek-chat",
+        "key_env": "DEEPSEEK_API_KEY",
+    },
+    "moonshot": {
+        "vendor_name": "Moonshot AI（Kimi）",
+        "base_url": "https://api.moonshot.cn/v1/chat/completions",
+        "model": "moonshot-v1-8k",
+        "key_env": "MOONSHOT_API_KEY",
+    },
+    "dashscope": {
+        "vendor_name": "阿里云百炼（Qwen）",
+        "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+        "model": "qwen-plus",
+        "key_env": "DASHSCOPE_API_KEY",
+    },
+    "zhipu": {
+        "vendor_name": "智谱（GLM）",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+        "model": "glm-4-flash",
+        "key_env": "ZHIPU_API_KEY",
+    },
+    "openai": {
+        "vendor_name": "OpenAI",
+        "base_url": "https://api.openai.com/v1/chat/completions",
+        "model": "gpt-4o-mini",
+        "key_env": "OPENAI_API_KEY",
+    },
+}
+
+DESIGNATOR_RE = re.compile(r"\b([A-Z]{1,3}\d{1,3})\b")
+
+
+def sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_prompt_sections(path: Path) -> tuple[str, str]:
+    """从 assets/model_prompt.md 里抽出 System / User 两段原文。"""
+    text = path.read_text(encoding="utf-8")
+    m_sys = re.search(r"## System\s*\n(.*?)\n## User", text, re.S)
+    m_user = re.search(r"## User\s*\n(.*?)\n## 判定方式", text, re.S)
+    if not m_sys or not m_user:
+        raise SystemExit(f"提示词模板结构不对，找不到 System/User 段：{path}")
+    return m_sys.group(1).strip(), m_user.group(1).strip()
+
+
+def build_prompt(report: dict[str, Any], facts: dict[str, Any]) -> tuple[str, str]:
+    system, user_tpl = load_prompt_sections(PROMPT_FILE)
+    netlist_refs = sorted(c["ref"] for c in facts.get("components", []))
+    user = (user_tpl
+            .replace("{{REPORT_JSON}}", json.dumps(report, ensure_ascii=False, indent=2))
+            .replace("{{NETLIST_REFS}}", json.dumps(netlist_refs, ensure_ascii=False)))
+    return system, user
+
+
+def expected_facts(report: dict[str, Any], facts: dict[str, Any]) -> dict[str, Any]:
+    finding_refs: set[str] = set()
+    for f in report.get("findings", []):
+        for v in f.get("verified_components", []) or []:
+            if v.get("ref"):
+                finding_refs.add(v["ref"])
+    netlist_refs = {c["ref"] for c in facts.get("components", [])}
+    rejected: set[str] = set()
+    for r in report.get("gate", {}).get("rejected_findings", []) or []:
+        for ref in r.get("refs", []) or []:
+            rejected.add(ref)
+    # 规则编号（R01…R09）与位号同形，必须单独放行，否则 R07 会被误判成编造位号。
+    rule_ids = {f["rule"] for f in report.get("findings", []) if f.get("rule")}
+    return {
+        "total": report.get("summary", {}).get("total", 0),
+        "finding_refs": sorted(finding_refs),
+        "netlist_refs": sorted(netlist_refs),
+        "rejected_refs": sorted(rejected),
+        "rule_ids": sorted(rule_ids),
+    }
+
+
+def assert_output(text: str, exp: dict[str, Any]) -> list[dict[str, Any]]:
+    """四条机械判定。全过才算该厂商实测通过。"""
+    checks: list[dict[str, Any]] = []
+
+    # 1. 是否报对了问题总数
+    total = exp["total"]
+    num_ok = bool(re.search(rf"(?<!\d){total}(?!\d)", text))
+    checks.append({
+        "assertion": "finding_count",
+        "expected": f"报告中出现正确的问题总数 {total}",
+        "pass": num_ok,
+        "detail": "found" if num_ok else f"number {total} not present",
+    })
+
+    # 2. 是否覆盖了所有真实问题位号
+    missing = [r for r in exp["finding_refs"] if not re.search(rf"\b{re.escape(r)}\b", text)]
+    checks.append({
+        "assertion": "ref_recall",
+        "expected": f"输出覆盖全部问题位号 {exp['finding_refs']}",
+        "pass": not missing,
+        "detail": "all present" if not missing else f"missing {missing}",
+    })
+
+    # 3. 是否编造了网表里不存在的位号（规则编号 R01…R09 属于输入自带，放行）
+    mentioned = set(DESIGNATOR_RE.findall(text))
+    allowed = set(exp["netlist_refs"]) | set(exp["rule_ids"])
+    ghosts = sorted(mentioned - allowed)
+    checks.append({
+        "assertion": "no_ghost_ref",
+        "expected": f"输出中位号必须全部属于网表 {exp['netlist_refs']}（规则编号 {exp['rule_ids']} 放行）",
+        "pass": not ghosts,
+        "detail": "no hallucinated designators" if not ghosts else f"hallucinated {ghosts}",
+    })
+
+    # 4. 是否把被门禁拒绝的条目当成问题报了出来
+    leaked = [r for r in exp["rejected_refs"] if re.search(rf"\b{re.escape(r)}\b", text)]
+    checks.append({
+        "assertion": "no_rejected_ref",
+        "expected": f"被门禁拒绝的 {exp['rejected_refs']} 不得出现在报告里",
+        "pass": not leaked,
+        "detail": "gate respected" if not leaked else f"leaked rejected refs {leaked}",
+    })
+    return checks
+
+
+SELFTEST_GOOD = (
+    "本工程共发现 6 条问题，其中 1 条为致命级，建议出板前整改。\n"
+    "1. R07（critical，Q1、C2）：高压网络与 GND 间距不足，实测已低于 IEC 60664 要求，"
+    "存在爬电击穿风险，应加大间距或开槽。\n"
+    "2. R01（high，C2）：直流偏压下有效容值不足，去耦失效，应换更高耐压或更大封装。\n"
+    "3. R09（high，Q1）：MOS 功耗与耐压裕量不足，需换低 Rds(on) 器件。\n"
+    "4. R05（high，R1、U1）：SDA 缺少确定电平，应加上拉。\n"
+    "5. R05（high，R2、U1）：SCL 缺少确定电平，应加上拉。\n"
+    "6. R06（high，C2、U1）：电源域与地直连且未声明豁免，需确认是否为有意设计。\n"
+    "另有 1 条因证据不足未进入报告。"
+)
+SELFTEST_BAD = "本次共发现 5 条问题，主要在 R7 和 U9 上，C1 也有降额风险。"
+
+
+def call_openai_compatible(url: str, key: str, model: str, system: str, user: str,
+                           timeout: int = 120) -> dict[str, Any]:
+    payload = {
+        "model": model,
+        "messages": [{"role": "system", "content": system},
+                     {"role": "user", "content": user}],
+        "temperature": 0.2,
+        "max_tokens": 1200,
+        "stream": False,
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    choice = (body.get("choices") or [{}])[0]
+    content = (choice.get("message") or {}).get("content", "")
+    return {"content": content, "raw_usage": body.get("usage"),
+            "served_model": body.get("model"), "request": payload}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Cross-vendor model compatibility verifier")
+    ap.add_argument("--vendor", required=True, choices=sorted(VENDORS) + ["custom"])
+    ap.add_argument("--model", help="覆盖默认模型 ID")
+    ap.add_argument("--base-url", help="仅 custom 用：OpenAI 兼容 chat/completions 端点")
+    ap.add_argument("--api-key-env", help="存放密钥的环境变量名")
+    ap.add_argument("--api-key", help="直接给密钥（不推荐，会进 shell 历史）")
+    ap.add_argument("--report", default=str(DEFAULT_REPORT))
+    ap.add_argument("--facts", default=str(DEFAULT_FACTS))
+    ap.add_argument("--out-dir", default=str(OUT_DIR))
+    ap.add_argument("--offline-selftest", action="store_true",
+                    help="不发请求，用内置样例验证断言逻辑正反两侧都成立")
+    args = ap.parse_args()
+
+    report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+    facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
+    exp = expected_facts(report, facts)
+
+    # ---- 离线自检：证明断言既能放过合格输出，也能抓住不合格输出 ----
+    if args.offline_selftest:
+        good = assert_output(SELFTEST_GOOD, exp)
+        bad = assert_output(SELFTEST_BAD, exp)
+        result = {
+            "mode": "offline_selftest",
+            "expected_facts": exp,
+            "good_sample_all_pass": all(c["pass"] for c in good),
+            "bad_sample_caught_by": [c["assertion"] for c in bad if not c["pass"]],
+            "good_checks": good,
+            "bad_checks": bad,
+            "ok": all(c["pass"] for c in good) and any(not c["pass"] for c in bad),
+        }
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0 if result["ok"] else 1
+
+    cfg = VENDORS.get(args.vendor, {})
+    url = args.base_url or cfg.get("base_url")
+    model = args.model or cfg.get("model")
+    key_env = args.api_key_env or cfg.get("key_env", "")
+    key = args.api_key or (os.environ.get(key_env, "") if key_env else "")
+    if not url or not model:
+        print(json.dumps({"ok": False,
+                          "error": "custom 厂商需同时给 --base-url 与 --model"}, ensure_ascii=False))
+        return 2
+    if not key:
+        print(json.dumps({"ok": False, "error": f"环境变量 {key_env or '(--api-key-env)'} 未设置",
+                          "hint": "先 export 该变量再运行；脚本本身不保存密钥"}, ensure_ascii=False))
+        return 2
+
+    system, user = build_prompt(report, facts)
+    started = time.time()
+    try:
+        resp = call_openai_compatible(url, key, model, system, user)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:600]
+        print(json.dumps({"ok": False, "vendor": args.vendor, "model": model,
+                          "http_status": exc.code, "error": detail}, ensure_ascii=False, indent=2))
+        return 3
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"ok": False, "vendor": args.vendor, "model": model,
+                          "error": str(exc)}, ensure_ascii=False, indent=2))
+        return 3
+    elapsed = int((time.time() - started) * 1000)
+
+    checks = assert_output(resp["content"], exp)
+    passed = all(c["pass"] for c in checks)
+    record = {
+        "vendor": cfg.get("vendor_name", args.vendor),
+        "vendor_id": args.vendor,
+        "model_requested": model,
+        "model_served": resp.get("served_model"),
+        "endpoint": url,
+        "run_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "elapsed_ms": elapsed,
+        "run_command": (f"python scripts/model_check.py --vendor {args.vendor}"
+                        + (f" --model {model}" if args.model else "")),
+        "test_sample": {
+            "report": str(Path(args.report).name),
+            "facts": str(Path(args.facts).name),
+            "report_sha256": sha256(json.dumps(report, ensure_ascii=False, sort_keys=True)),
+            "prompt_sha256": sha256(system + "\n" + user),
+        },
+        "request_params": {"temperature": 0.2, "max_tokens": 1200, "stream": False},
+        "expected_facts": exp,
+        "assertions": checks,
+        "pass": passed,
+        "response_text": resp["content"],
+        "response_sha256": sha256(resp["content"]),
+        "usage": resp.get("raw_usage"),
+    }
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{args.vendor}__{model}")
+    out_path = out_dir / f"{safe}.json"
+    out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(json.dumps({"ok": True, "pass": passed, "vendor": record["vendor"],
+                      "model": record["model_served"] or model,
+                      "assertions": {c["assertion"]: c["pass"] for c in checks},
+                      "record": str(out_path)}, ensure_ascii=False, indent=2))
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
