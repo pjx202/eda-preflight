@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-05T05:13:36.821106+00:00",
+  "generated_at": "2026-12-05T05:38:30.819375+00:00",
   "project": {
     "name": "live_project",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project"
@@ -211,9 +211,13 @@
         "Vds_rated": 30,
         "Rds_on": 0.09,
         "P_cond": 0.2916,
-        "P_max": 0.25,
+        "P_max": 50.0,
+        "package_declared": "sot23",
+        "package_from_netlist": "to247",
+        "netlist_footprint": "TO-247-3_L15.8-W5.0-P5.44-L-1",
+        "package_conflict": true,
+        "P_max_basis": "netlist_footprint",
         "issues": [
-          "power",
           "vds"
         ]
       },

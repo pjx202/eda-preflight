@@ -1,14 +1,14 @@
 {
   "vendor": "字节跳动（豆包）",
   "vendor_id": "doubao",
-  "model": "豆包（对话模式）",
-  "model_version": "客户端未显示版本号，实测日期 2026-12-05",
+  "model": "(未注明)",
+  "model_version": "(未注明)",
   "endpoint": "(桌面客户端手动输入，无 API 端点)",
   "generation_method": "豆包桌面客户端粘贴固定提示词，人工复制回答原文",
   "verification_is_reproducible": true,
   "api_call_is_reproducible": false,
-  "run_at": "2026-12-05T13:38:03+0800",
-  "run_command": "python scripts/model_check.py --vendor doubao --model \"豆包（对话模式）\" --verify-response doubao_chat_mode_response.txt",
+  "run_at": "2026-12-05T13:39:18+0800",
+  "run_command": "python scripts/model_check.py --vendor doubao --model \"(未注明)\" --verify-response doubao_chat_mode_response.txt",
   "test_sample": {
     "report": "report.json",
     "facts": "facts.json",

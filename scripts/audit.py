@@ -336,6 +336,24 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict
                   "parts": parts, "labels_per_part": round(lpc, 2), "wires_per_part": round(wpc, 2)},
                  "为关键网络补真实导线。", source="<esch2>")
 
+    def footprint_package(fp: str) -> str | None:
+        """Derive a package class from the REAL netlist footprint string."""
+        s = fp.lower()
+        if "to247" in s or "to-247" in s:
+            return "to247"
+        if "to252" in s or "to-252" in s:
+            return "to252"
+        if "to220" in s or "to-220" in s:
+            return "to220"
+        if "sot23" in s or "sot-23" in s:
+            return "sot23"
+        if "sop8" in s or "so8" in s or "so-8" in s:
+            return "sop8"
+        return None
+
+    pmax_table = {"sot23": 0.25, "sop8": 0.5, "so8": 0.5,
+                  "to252": 1.5, "to220": 2.0, "to247": 50.0}
+
     for mos in declared.get("mosfets", []):
         ref = mos.get("ref")
         if not ref or ref not in real:
@@ -346,8 +364,14 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict
         if not i or not rds or not vr:
             continue
         p = float(i) ** 2 * float(rds)
-        pk = str(mos.get("package", "sot23")).lower()
-        pm = {"sot23": 0.25, "sop8": 0.5, "so8": 0.5, "to252": 1.5, "to220": 2.0}.get(pk, 0.25)
+        declared_pk = str(mos.get("package") or "").lower() or None
+        fp = str(real[ref].get("footprint") or "")
+        net_pk = footprint_package(fp)
+        # 真实网表封装优先；声明只作对照。豆包在跨模型测试中抓到过
+        # 声明 sot23 / 网表 TO-247 导致 P_max 算错 200 倍的真 bug。
+        pk = net_pk or declared_pk or "sot23"
+        conflict = bool(declared_pk and net_pk and declared_pk != net_pk)
+        pm = pmax_table.get(pk, 0.25)
         issues = []
         if p > 0.6 * pm:
             issues.append("power")
@@ -356,8 +380,13 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict
         if issues:
             emit("R09", "high", "medium", f"MOS {ref} 功耗或耐压裕量不足", [ref],
                  {"ref": ref, "I_rms": i, "Vds_peak": vds, "Vds_rated": vr, "Rds_on": rds,
-                  "P_cond": round(p, 4), "P_max": pm, "issues": issues},
+                  "P_cond": round(p, 4), "P_max": pm,
+                  "package_declared": declared_pk, "package_from_netlist": net_pk,
+                  "netlist_footprint": fp, "package_conflict": conflict,
+                  "P_max_basis": "netlist_footprint" if net_pk else "declared",
+                  "issues": issues},
                  "选更低 Rds(on)/更高耐压器件；复核 SOA 曲线。")
+
 
     findings.sort(key=lambda f: (SEV.get(f["severity"], 9), f["rule"]))
     return {

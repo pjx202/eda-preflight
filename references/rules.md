@@ -182,15 +182,20 @@ if label_per_component > 3 且 wire_per_component < 0.5 → HIGH: 疑似网表�
 
 **工程问题**：MOS 用于开关大电流时，Rds(on)×I² 功耗或 Vds 峰值超出 SOA，手册没细看就选型，上来就烧。DRC 不查功率。
 
-**输入**：器件型号（可查库）、流经电流、Vds、封装、导通电阻（用户声明或库数据）。
+**输入**：器件型号（可查库）、流经电流、Vds、导通电阻（用户声明或库数据）；**封装取自真实网表的 `FootprintName`，声明里的 `package` 只作对照**。
 **判定**：
 ```
 P_cond = I_rms² × Rds_on
-P_max_pkg = 封装热阻推算（SOT23≈0.25W, SO8≈0.5W, TO252≈1.5W, 需散热条件）
+pk = 从网表 FootprintName 识别的封装类；识别不到才退回声明的 package
+P_max_pkg = 封装热阻推算（SOT23≈0.25W, SO8≈0.5W, TO252≈1.5W,
+            TO220≈2.0W, TO247≈50W（需散热条件），其余保守取 0.25W）
 if P_cond > 0.6 × P_max_pkg → HIGH
 if Vds_peak > 0.8 × Vds_rated → HIGH
+if 声明 package ≠ 网表封装类 → 在证据中记 package_conflict=true，结论仍以网表为准
 ```
-**证据**：`{ref, part, I_rms, Vds_peak, Rds_on, P_cond, P_max, Vds_rated, verdict}`
+**为什么要以网表为准**：跨模型验证时豆包发现过一个真 bug——夹具声明写 `sot23`，网表实际是 `TO-247-3`，按 SOT23 的 0.25W 上限会把 0.29W 误判成"功耗超标"，而真实 TO-247 的 50W 上限下这一项根本不成立。声明值与工程文件冲突时，以工程文件为准；冲突本身作为证据保留，不悄悄抹掉。
+
+**证据**：`{ref, part, I_rms, Vds_peak, Rds_on, P_cond, P_max, P_max_basis, package_declared, package_from_netlist, netlist_footprint, package_conflict, Vds_rated, issues}`
 **严重度**：high
 **置信度**：中（依赖准确的工作点）
 

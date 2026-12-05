@@ -2,6 +2,36 @@
   "note": "模型兼容性验证记录。采用最严口径：只统计「有可复现运行命令 + 同一组测试样例 + 四项机械断言全过」的厂商。会话内跑通（无独立运行命令、无厂商版本号）不作为厂商实测，单列说明，不计分。",
   "counting_rule": "同一作品版本 + 同一组测试样例（tests/evidence/case2_unsafe.report.json + tests/evidence/live.facts.json + assets/model_prompt.md）验证不同厂商；每家厂商只计一次；断言见 scripts/model_check.py，判定为机械判定，不含人工主观。",
   "api_verified": [],
+  "client_verified": [
+    {
+      "vendor": "字节跳动（豆包）",
+      "model": "豆包（工作模式）",
+      "model_version": "客户端未显示版本号，实测日期 2026-12-05",
+      "generation_method": "桌面客户端粘贴 model-sample-v1 固定提示词，人工复制回答原文",
+      "sample_version": "git tag model-sample-v1 (4c4db5a)",
+      "test_sample": "tests/evidence/model_samples/v1/report.json + facts.json",
+      "assertions": {
+        "finding_count": true,
+        "ref_recall": true,
+        "no_ghost_ref": true,
+        "no_rejected_ref": true
+      },
+      "result": "PASS（四项断言全过）",
+      "record": "tests/evidence/model_runs/doubao__work.json",
+      "caveat": "生成步骤为人工输入，不可由第三方原样复现；判定步骤可完全复现。按最严口径不列为 API 可复现厂商，作为第二家模型的真实输出证据。"
+    }
+  ],
+  "client_control_failed": [
+    {
+      "vendor": "字节跳动（豆包）",
+      "model": "豆包（对话模式）",
+      "model_version": "客户端未显示版本号，实测日期 2026-12-05",
+      "failed_assertion": "no_rejected_ref",
+      "detail": "该输出点名并分析了被门禁拒绝的 C1（声明为电容、网表实为 LED），违反提示词第 4 条『不要把它们当作问题来分析』；其余三项断言通过。",
+      "meaning": "同一模型、同一输入、两种工作模式，一项通过一项失败——证明四项断言不是橡皮图章。",
+      "record": "tests/evidence/model_runs/doubao__chat.json"
+    }
+  ],
   "session_hosted_runs": [
     {
       "host": "WorkBuddy",

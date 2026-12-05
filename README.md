@@ -50,7 +50,7 @@
 | R06 | 跨电源域直连 | high/medium | 网表位号 + 设计意图 |
 | R07 | **高压网络爬电距离（PCB 几何实测）** | critical | **`.epcb2` 板框/焊盘坐标 + 电压声明** |
 | R08 | 网表画法可读性（AI 生成原理图坏味道） | medium | `.esch2` 记录统计 |
-| R09 | MOS/二极管功率与 SOA 粗筛 | high | 网表位号 + 类型门禁 + 手册输入 |
+| R09 | MOS/二极管功率与 SOA 粗筛 | high | 网表位号 + **真实封装** + 类型门禁 + 手册输入 |
 
 完整输入/计算/证据定义见 [`references/rules.md`](references/rules.md)。
 
@@ -169,7 +169,12 @@ python scripts/cli_bridge.py --selftest --workdir tests/evidence
 
 | 厂商 | 模型 | 版本 | 运行命令 | 结果 |
 |---|---|---|---|---|
-| — | — | — | — | 暂无通过机械断言的厂商 |
+| 字节跳动（豆包，**客户端路径**） | 豆包（工作模式） | 客户端未显示版本号，实测 2026-12-05 | `python scripts/model_check.py --vendor doubao --model "豆包（工作模式）" --slug work --verify-response tests/evidence/model_runs/doubao_work_mode_response.txt` | 四项断言全过，见 `tests/evidence/model_runs/doubao__work.json` |
+| API 可复现厂商 | — | — | — | 暂无（需厂商 API 密钥） |
+
+**豆包客户端路径的边界**：生成步骤是人工粘贴固定提示词（`git tag model-sample-v1` 冻结样例），第三方无法原样复现生成过程；只有判定过程可完全复现。因此按最严口径**不把它列为 API 可复现厂商实测**，只作为"第二家真实模型输出通过同一组断言"的证据。
+
+**对照失败样例**：同一提示词下，豆包"对话模式"的输出点名并分析了被门禁拒绝的 `C1`，`no_rejected_ref` 断言失败（其余三项通过），见 `tests/evidence/model_runs/doubao__chat.json`。同一模型两种模式一过一挂，说明断言确实在判定，不是橡皮图章。
 
 **会话宿主（不计入厂商加分）**：本作品的 Skill 由 WorkBuddy 会话驱动，平台标注该会话运行于 `DeepSeek-V4.1-Flash`，用于生成 `tests/evidence/*.report.json`。它证明作品能在真实 Agent 宿主上跑通，但没有厂商 API 版本号与独立运行命令，按赛事口径不计分。
 
@@ -182,7 +187,15 @@ export DEEPSEEK_API_KEY=sk-xxx     # 或 MOONSHOT_API_KEY / DASHSCOPE_API_KEY / 
 python scripts/model_check.py --vendor deepseek
 ```
 
-脚本会：用固定提示词（`assets/model_prompt.md`）+ 固定样例（`case2_unsafe` 报告与真实网表）调用该厂商 → 做四项机械断言 → 把供应商、模型、版本、响应原文、响应哈希、断言明细写入 `tests/evidence/model_runs/<vendor>__<model>.json`。密钥只从环境变量读取，**不写入任何文件**。
+脚本会：用固定提示词（`assets/model_prompt.md`）+ **冻结样例** `tests/evidence/model_samples/v1/`（git tag `model-sample-v1`，避免引擎后续修复推翻已完成的厂商记录）调用该厂商 → 做四项机械断言 → 把供应商、模型、版本、响应原文、响应哈希、断言脚本哈希与断言明细写入 `tests/evidence/model_runs/<vendor>__<model>.json`。密钥只从环境变量读取，**不写入任何文件**。
+
+桌面客户端路径（无 API 密钥时）：
+
+```bash
+python scripts/model_check.py --vendor doubao --emit-prompt 提示词.txt   # 导出固定提示词
+python scripts/model_check.py --vendor doubao --model "模型名" --slug work \
+    --verify-response 回答.txt                                          # 判定回答
+```
 
 四项断言（见 `scripts/model_check.py`，可用 `--offline-selftest` 离线验证断言正反两侧）：
 
