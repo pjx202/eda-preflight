@@ -7,14 +7,16 @@
   "generation_method": "豆包桌面客户端粘贴固定提示词，人工复制回答原文",
   "verification_is_reproducible": true,
   "api_call_is_reproducible": false,
-  "run_at": "2026-12-05T14:02:46+0800",
-  "run_command": "python scripts/model_check.py --vendor doubao --model \"豆包（对话模式）\" --verify-response doubao_chat_mode_response.txt",
+  "run_at": "2026-12-05T14:32:01+0800",
+  "prompt_file": "model_prompt_v1.md",
+  "prompt_version": "v1",
+  "run_command": "python scripts/model_check.py --vendor doubao --model \"豆包（对话模式）\" --prompt model_prompt_v1.md --verify-response doubao_chat_mode_response.txt",
   "test_sample": {
     "report": "report.json",
     "facts": "facts.json",
     "report_sha256": "ffddad79b1a72a0d11e1ab841eb8afb874c6ea36011c21edbe6ecc9704fc04cc",
     "prompt_sha256": "fd6750af14f51113972ea749895366a15f6c518b9c7b1435cdbe8af47e6187ff",
-    "assertion_script_sha256": "38238a2883cf69ac9d1f6faaf9ab57b9a4727d9a6523264d0593c3571cb29cbc"
+    "assertion_script_sha256": "66df78fad0f9163901db55331c18df21641ec916098e96bf37137e4c431774be"
   },
   "expected_facts": {
     "total": 6,

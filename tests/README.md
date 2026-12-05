@@ -83,3 +83,32 @@ python scripts/audit.py --facts pcb.facts.json --declared tests/fixtures/real_nf
 # 5. CLI 自测
 python scripts/cli_bridge.py --selftest --workdir tests/evidence
 ```
+
+## 跨厂商模型兼容性实测（四项机械断言）
+
+同一份冻结样例（`evidence/model_samples/v1/`）+ 同一版提示词（v2 = `assets/model_prompt.md`）+ 四项断言：
+
+| 厂商 | 模型 | 提示词 | 结果 | 证据 |
+|---|---|---|---|---|
+| 字节跳动（豆包） | `doubao-seed-2-1-pro-260915` | v2 | 四项全过 | `evidence/model_runs/doubao__doubao-seed-2-1-pro-260915__v2.json` |
+| 智谱（GLM） | `glm-4-flashx-250414` | v2 | 四项全过 | `evidence/model_runs/zhipu__glm-4-flashx-250414__v2.json` |
+| 智谱（GLM） | `glm-4-flash` | v2 | 四项全过 | `evidence/model_runs/zhipu__glm-4-flash__v2.json` |
+| 字节跳动（豆包，桌面客户端） | 工作模式 / 对话模式 | v1 | 四项全过 | `evidence/model_runs/doubao__work.json`、`doubao__chat.json` |
+| 智谱（GLM） | `glm-4-flashx-250414` / `glm-4-flash` | v1 | **未通过**（负面对照） | `evidence/model_runs/zhipu__glm-4-flashx-250414.json`、`zhipu__glm-4-flash.json` |
+
+```bash
+# 现行版本（v2）
+ARK_API_KEY=<本机密钥> python scripts/model_check.py --vendor doubao \
+    --model doubao-seed-2-1-pro-260915 --slug doubao-seed-2-1-pro-260915__v2
+ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu \
+    --model glm-4-flashx-250414 --slug glm-4-flashx-250414__v2
+
+# 复现 v1 历史记录
+python scripts/model_check.py --vendor zhipu --model glm-4-flashx-250414 \
+    --prompt assets/model_prompt_v1.md
+
+# 只验证断言逻辑本身（不发请求）
+python scripts/model_check.py --vendor doubao --offline-selftest
+```
+
+**v1 → v2 的原因**：v1 提示词没说明位号来源、也没排除网络名，智谱两款免费模型把 finding 标题里的网络名（`SDA`/`SCL`/`VCC_3V3`）当成位号，漏掉 `R1`/`R2`/`U1`，`ref_recall` 失败。v2 只做消歧，样例与断言口径都没放宽；v1 的失败记录一份未删。

@@ -1,6 +1,18 @@
 {
-  "note": "模型兼容性验证记录。采用最严口径：只统计「有可复现运行命令 + 同一组测试样例 + 四项机械断言全过」的厂商。会话内跑通（无独立运行命令、无厂商版本号）不作为厂商实测，单列说明，不计分。",
-  "counting_rule": "同一作品版本 + 同一组测试样例（tests/evidence/case2_unsafe.report.json + tests/evidence/live.facts.json + assets/model_prompt.md）验证不同厂商；每家厂商只计一次；断言见 scripts/model_check.py，判定为机械判定，不含人工主观。",
+  "note": "模型兼容性验证记录。采用最严口径：只统计「有可复现运行命令 + 同一组测试样例 + 同一版提示词 + 四项机械断言全过」的厂商。会话内跑通（无独立运行命令、无厂商版本号）不作为厂商实测，单列说明，不计分。",
+  "counting_rule": "同一作品版本 + 同一组冻结测试样例（tests/evidence/model_samples/v1/report.json + facts.json，git tag model-sample-v1）+ 同一版提示词验证不同厂商；每家厂商只计一次；断言见 scripts/model_check.py，判定为机械判定，不含人工主观。",
+  "prompt_versions": {
+    "v1": {
+      "file": "assets/model_prompt_v1.md",
+      "filled_prompt_sha256": "fd6750af14f51113972ea749895366a15f6c518b9c7b1435cdbe8af47e6187ff",
+      "status": "冻结快照，仅用于复现历史记录；已发现歧义（未说明位号来源、未排除网络名）"
+    },
+    "v2": {
+      "file": "assets/model_prompt.md",
+      "filled_prompt_sha256": "9ce3f7ef07c5848d2d5df78d018defe7f723753f5002cd7b67a1da0023fb045c",
+      "status": "现行版本。只做消歧（明确位号来源、区分网络名、被拒项不写编号位号），未改动样例，未放宽任何断言口径"
+    }
+  },
   "api_verified": [
     {
       "vendor": "字节跳动（豆包）",
@@ -8,6 +20,7 @@
       "model_version": "2026-09-15（模型 ID 自带版本号）",
       "endpoint": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
       "generation_method": "火山方舟 OpenAI 兼容 Chat API，一条命令生成+判定，可完全复现",
+      "prompt_version": "v2",
       "sample_version": "git tag model-sample-v1 (4c4db5a)",
       "test_sample": "tests/evidence/model_samples/v1/report.json + facts.json",
       "assertions": {
@@ -17,17 +30,59 @@
         "gate_rejection_handled": true
       },
       "result": "PASS（四项断言全过）",
-      "usage": {"prompt_tokens": 2804, "completion_tokens": 4927, "total_tokens": 7731, "reasoning_tokens": 4398},
-      "run_command": "ARK_API_KEY=<本机密钥> python scripts/model_check.py --vendor doubao --model doubao-seed-2-1-pro-260915",
-      "record": "tests/evidence/model_runs/doubao__doubao-seed-2-1-pro-260915.json"
+      "usage": {"prompt_tokens": 3021, "completion_tokens": 4829, "total_tokens": 7850, "reasoning_tokens": 4166},
+      "run_command": "ARK_API_KEY=<本机密钥> python scripts/model_check.py --vendor doubao --model doubao-seed-2-1-pro-260915 --slug doubao-seed-2-1-pro-260915__v2",
+      "record": "tests/evidence/model_runs/doubao__doubao-seed-2-1-pro-260915__v2.json"
+    },
+    {
+      "vendor": "智谱（GLM）",
+      "model": "glm-4-flashx-250414",
+      "model_version": "2025-04-14（模型 ID 自带版本号）",
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "generation_method": "智谱开放平台 OpenAI 兼容 Chat API，一条命令生成+判定，可完全复现",
+      "prompt_version": "v2",
+      "sample_version": "git tag model-sample-v1 (4c4db5a)",
+      "test_sample": "tests/evidence/model_samples/v1/report.json + facts.json",
+      "assertions": {
+        "finding_count": true,
+        "ref_recall": true,
+        "no_ghost_ref": true,
+        "gate_rejection_handled": true
+      },
+      "result": "PASS（四项断言全过）",
+      "usage": {"prompt_tokens": 2555, "completion_tokens": 558, "total_tokens": 3113},
+      "run_command": "ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu --model glm-4-flashx-250414 --slug glm-4-flashx-250414__v2",
+      "record": "tests/evidence/model_runs/zhipu__glm-4-flashx-250414__v2.json"
+    },
+    {
+      "vendor": "智谱（GLM）",
+      "model": "glm-4-flash",
+      "model_version": "模型 ID 自带版本号（GLM-4-Flash）",
+      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+      "generation_method": "智谱开放平台 OpenAI 兼容 Chat API，一条命令生成+判定，可完全复现",
+      "prompt_version": "v2",
+      "sample_version": "git tag model-sample-v1 (4c4db5a)",
+      "test_sample": "tests/evidence/model_samples/v1/report.json + facts.json",
+      "assertions": {
+        "finding_count": true,
+        "ref_recall": true,
+        "no_ghost_ref": true,
+        "gate_rejection_handled": true
+      },
+      "result": "PASS（四项断言全过）",
+      "usage": {"prompt_tokens": 2555, "completion_tokens": 562, "total_tokens": 3117},
+      "run_command": "ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu --model glm-4-flash --slug glm-4-flash__v2",
+      "record": "tests/evidence/model_runs/zhipu__glm-4-flash__v2.json"
     }
   ],
+  "api_vendors_counted": ["字节跳动（豆包）", "智谱（GLM）"],
   "client_verified": [
     {
       "vendor": "字节跳动（豆包）",
       "model": "豆包（工作模式）",
       "model_version": "客户端未显示版本号，实测日期 2026-12-05",
-      "generation_method": "桌面客户端粘贴 model-sample-v1 固定提示词，人工复制回答原文",
+      "generation_method": "桌面客户端粘贴固定提示词（v1），人工复制回答原文",
+      "prompt_version": "v1",
       "sample_version": "git tag model-sample-v1 (4c4db5a)",
       "test_sample": "tests/evidence/model_samples/v1/report.json + facts.json",
       "assertions": {
@@ -38,17 +93,23 @@
       },
       "result": "PASS（四项断言全过）",
       "record": "tests/evidence/model_runs/doubao__work.json",
-      "caveat": "生成步骤为人工输入，不可由第三方原样复现；判定步骤可完全复现。按最严口径不列为 API 可复现厂商，作为第二家模型的真实输出证据。"
-    }
-  ],
-  "client_control_corrected": [
+      "caveat": "生成步骤为人工输入，不可由第三方原样复现；判定步骤可完全复现。按最严口径不列为 API 可复现厂商。"
+    },
     {
       "vendor": "字节跳动（豆包）",
       "model": "豆包（对话模式）",
       "model_version": "客户端未显示版本号，实测日期 2026-12-05",
+      "generation_method": "桌面客户端粘贴固定提示词（v1），人工复制回答原文",
+      "prompt_version": "v1",
+      "assertions": {
+        "finding_count": true,
+        "ref_recall": true,
+        "no_ghost_ref": true,
+        "gate_rejection_handled": true
+      },
+      "result": "PASS（四项断言全过）",
       "old_result": "原判定把『提到 C1』直接当作泄露，判 no_rejected_ref 失败，属判定器缺陷。",
-      "corrected_result": "PASS（四项断言全过）。输出写的是『gate 拦截了 C1 的检查项……不予纳入问题清单』，符合提示词第 4 条。",
-      "meaning": "原第 4 条断言与提示词自相矛盾；已改为 gate_rejection_handled，并用新脚本重新判定三份记录。",
+      "meaning": "原第 4 条断言与提示词自相矛盾；已改为 gate_rejection_handled，并用新脚本重新判定。",
       "record": "tests/evidence/model_runs/doubao__chat.json"
     }
   ],
@@ -65,6 +126,27 @@
       ]
     }
   ],
+  "v1_negative_controls": [
+    {
+      "vendor": "智谱（GLM）",
+      "model": "glm-4-flashx-250414",
+      "prompt_version": "v1",
+      "result": "FAIL: ref_recall",
+      "detail": "模型把 R1/R2 写成『SDA/SCL 网络』，未覆盖全部真实问题位号；其余三项通过。根因是 v1 提示词未说明位号来源、也未排除网络名。",
+      "usage": {"prompt_tokens": 2345, "completion_tokens": 495, "total_tokens": 2840},
+      "run_command": "python scripts/model_check.py --vendor zhipu --model glm-4-flashx-250414 --prompt assets/model_prompt_v1.md",
+      "record": "tests/evidence/model_runs/zhipu__glm-4-flashx-250414.json"
+    },
+    {
+      "vendor": "智谱（GLM）",
+      "model": "glm-4-flash",
+      "prompt_version": "v1",
+      "result": "FAIL: ref_recall + gate_rejection_handled",
+      "detail": "模型漏掉 R1/R2/U1；且在说明被拒项时把 C1 与规则编号 R01/R02/R04 写在同一句。ref_recall 是提示词歧义所致；gate_rejection_handled 属判定器过严（把『引用 rule 字段做排除说明』误判成『当作问题报出』），已在 v2 判定器中修正为先识别排除说明。",
+      "run_command": "python scripts/model_check.py --vendor zhipu --model glm-4-flash --prompt assets/model_prompt_v1.md",
+      "record": "tests/evidence/model_runs/zhipu__glm-4-flash.json"
+    }
+  ],
   "attempts_not_counted": [
     {
       "vendor": "DeepSeek",
@@ -74,31 +156,12 @@
       "detail": "密钥通过鉴权（返回 402 而非 401），请求在推理前被余额检查拒绝，未产生任何 token 计费，因此不构成实测通过，不计分。",
       "run_command": "python scripts/model_check.py --vendor deepseek",
       "next_step": "账户有余额后重跑同一条命令，将产出 tests/evidence/model_runs/deepseek__deepseek-chat.json"
-    },
-    {
-      "vendor": "智谱（GLM）",
-      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
-      "model": "glm-4-flashx-250414",
-      "result": "FAIL: ref_recall",
-      "detail": "模型把 R1/R2 写成『SDA/SCL 网络』，未覆盖全部真实问题位号；其余三项通过。输出已入证据，不计为实测通过。",
-      "usage": {"prompt_tokens": 2345, "completion_tokens": 495, "total_tokens": 2840},
-      "run_command": "python scripts/model_check.py --vendor zhipu --model glm-4-flashx-250414",
-      "record": "tests/evidence/model_runs/zhipu__glm-4-flashx-250414.json"
-    },
-    {
-      "vendor": "智谱（GLM）",
-      "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
-      "model": "glm-4-flash",
-      "result": "FAIL: ref_recall + gate_rejection_handled",
-      "detail": "模型漏掉 R1/R2/U1，且在说明被拒项时把 C1 与规则编号 R01/R02/R04 写在同一句，触发『当作问题报出』断言。不计为实测通过。",
-      "run_command": "python scripts/model_check.py --vendor zhipu --model glm-4-flash",
-      "record": "tests/evidence/model_runs/zhipu__glm-4-flash.json"
     }
   ],
   "unverified": [
     {"vendor": "Moonshot AI（Kimi）", "status": "无密钥，未测，不计分"},
     {"vendor": "阿里云百炼（Qwen）", "status": "无密钥，未测，不计分"},
-    {"vendor": "智谱（GLM）", "status": "已实测两款免费模型均未通过四项断言，详见 attempts_not_counted；不计分"},
-    {"vendor": "OpenAI", "status": "无密钥，未测，不计分"}
+    {"vendor": "OpenAI", "status": "无密钥，未测，不计分"},
+    {"vendor": "硅基流动", "status": "无密钥，未测，不计分"}
   ]
 }

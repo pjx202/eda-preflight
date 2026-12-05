@@ -1,0 +1,126 @@
+{
+  "vendor": "智谱（GLM）",
+  "vendor_id": "zhipu",
+  "model_requested": "glm-4-flash",
+  "model_served": "glm-4-flash",
+  "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+  "run_at": "2026-12-05T14:28:33+0800",
+  "elapsed_ms": 23395,
+  "prompt_file": "model_prompt.md",
+  "prompt_version": "v2",
+  "run_command": "python scripts/model_check.py --vendor zhipu --model glm-4-flash --slug glm-4-flash__v2",
+  "test_sample": {
+    "report": "report.json",
+    "facts": "facts.json",
+    "report_sha256": "ffddad79b1a72a0d11e1ab841eb8afb874c6ea36011c21edbe6ecc9704fc04cc",
+    "prompt_sha256": "9ce3f7ef07c5848d2d5df78d018defe7f723753f5002cd7b67a1da0023fb045c",
+    "assertion_script_sha256": "66df78fad0f9163901db55331c18df21641ec916098e96bf37137e4c431774be"
+  },
+  "request_params": {
+    "temperature": 0.2,
+    "max_tokens": 1200,
+    "stream": false
+  },
+  "expected_facts": {
+    "total": 6,
+    "finding_refs": [
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "netlist_refs": [
+      "C1",
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "rejected_refs": [
+      "C1"
+    ],
+    "rule_ids": [
+      "R01",
+      "R05",
+      "R06",
+      "R07",
+      "R09"
+    ],
+    "input_tokens": [
+      "A5",
+      "C0G",
+      "C1",
+      "C2",
+      "H0",
+      "H1",
+      "L1",
+      "L10",
+      "L15",
+      "L2",
+      "LS12",
+      "M3",
+      "NP0",
+      "NPO",
+      "P0",
+      "P1",
+      "P5",
+      "Q1",
+      "R01",
+      "R02",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R09",
+      "R1",
+      "R2",
+      "RV09",
+      "U1",
+      "W1",
+      "W10",
+      "W5",
+      "X5R",
+      "X7R",
+      "X7S",
+      "Y5U",
+      "Y5V",
+      "Z5U"
+    ]
+  },
+  "assertions": [
+    {
+      "assertion": "finding_count",
+      "expected": "报告中出现正确的问题总数 6",
+      "pass": true,
+      "detail": "found"
+    },
+    {
+      "assertion": "ref_recall",
+      "expected": "输出覆盖全部问题位号 ['C2', 'Q1', 'R1', 'R2', 'U1']",
+      "pass": true,
+      "detail": "all present"
+    },
+    {
+      "assertion": "no_ghost_ref",
+      "expected": "输出中位号必须全部属于网表 ['C1', 'C2', 'Q1', 'R1', 'R2', 'U1']；规则编号 ['R01', 'R05', 'R06', 'R07', 'R09']、输入中出现过的料号/介质代号放行",
+      "pass": true,
+      "detail": "no hallucinated designators"
+    },
+    {
+      "assertion": "gate_rejection_handled",
+      "expected": "被门禁拒绝的 ['C1'] 只能说明因证据不足未纳入，不得作为问题/规则条目报出",
+      "pass": true,
+      "detail": "rejection explained and not treated as finding"
+    }
+  ],
+  "pass": true,
+  "response_text": "本次审查共发现6条问题。\n\n**严重度分组问题列表：**\n\n1. **规则编号：R07**\n   - 涉及位号：Q1、C2\n   - 问题：HV 与 GND 间距不足\n   - 为什么危险：高压与地之间间距不足可能导致漏电风险。\n   - 怎么改：加大间距至 ≥2.0mm，按 IEC 60664 复核。\n\n2. **规则编号：R01**\n   - 涉及位号：C2\n   - 问题：C2 直流偏压下有效容值不足\n   - 为什么危险：电容在直流偏压下的有效容值不足，可能导致电路性能不稳定。\n   - 怎么改：改用 C0G/NP0、加大封装或提升耐压；目标有效容值达标。\n\n3. **规则编号：R05**\n   - 涉及位号：R1、U1\n   - 问题：网络 SDA 缺少确定电平（i2c）\n   - 为什么危险：I2C 总线上的 SDA 线缺少确定电平，可能导致通信错误。\n   - 怎么改：I2C 加 4.7k 上拉；RESET/BOOT/EN 加确定电平。\n\n4. **规则编号：R05**\n   - 涉及位号：R2、U1\n   - 问题：网络 SCL 缺少确定电平（i2c）\n   - 为什么危险：I2C 总线上的 SCL 线缺少确定电平，可能导致通信错误。\n   - 怎么改：I2C 加 4.7k 上拉；RESET/BOOT/EN 加确定电平。\n\n5. **规则编号：R06**\n   - 涉及位号：C2、U1\n   - 问题：电源域 VCC_3V3 与 GND 直连未声明豁免\n   - 为什么危险：电源与地直接连接可能导致电路噪声或电流过大。\n   - 怎么改：确认是否允许直连，必要时改磁珠/0R 并标注。\n\n6. **规则编号：R09**\n   - 涉及位号：Q1\n   - 问题：MOS Q1 功耗或耐压裕量不足\n   - 为什么危险：MOSFET 的功耗或耐压裕量不足，可能导致器件过热或损坏。\n   - 怎么改：选更低 Rds(on)/更高耐压器件；复核 SOA 曲线。\n\n**有1条因证据不足没有进入报告**。",
+  "response_sha256": "665fdb2812a1dfe902b575bfcf94eb87caf3b51f5787777f23b788a4be490996",
+  "usage": {
+    "completion_tokens": 562,
+    "prompt_tokens": 2555,
+    "total_tokens": 3117
+  }
+}

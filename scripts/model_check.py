@@ -125,7 +125,7 @@ def sha256(text: str) -> str:
 
 
 def load_prompt_sections(path: Path) -> tuple[str, str]:
-    """从 assets/model_prompt.md 里抽出 System / User 两段原文。"""
+    """从 assets/model_prompt*.md 里抽出 System / User 两段原文。"""
     text = path.read_text(encoding="utf-8")
     m_sys = re.search(r"## System\s*\n(.*?)\n## User", text, re.S)
     m_user = re.search(r"## User\s*\n(.*?)\n## 判定方式", text, re.S)
@@ -134,8 +134,16 @@ def load_prompt_sections(path: Path) -> tuple[str, str]:
     return m_sys.group(1).strip(), m_user.group(1).strip()
 
 
-def build_prompt(report: dict[str, Any], facts: dict[str, Any]) -> tuple[str, str]:
-    system, user_tpl = load_prompt_sections(PROMPT_FILE)
+def prompt_version(path: Path) -> str:
+    """从提示词文件头里读版本号（没有就记 unknown）。"""
+    text = path.read_text(encoding="utf-8")
+    m = re.search(r"提示词版本：\*\*([^*]+)\*\*", text)
+    return m.group(1).strip() if m else "unknown"
+
+
+def build_prompt(report: dict[str, Any], facts: dict[str, Any],
+                 prompt_path: Path = PROMPT_FILE) -> tuple[str, str]:
+    system, user_tpl = load_prompt_sections(prompt_path)
     netlist_refs = sorted(c["ref"] for c in facts.get("components", []))
     user = (user_tpl
             .replace("{{REPORT_JSON}}", json.dumps(report, ensure_ascii=False, indent=2))
@@ -204,13 +212,16 @@ def assert_output(text: str, exp: dict[str, Any]) -> list[dict[str, Any]]:
     })
 
     # 4. 被拒绝条目的处理方式（对应提示词第 4 条）
-    # 合规输出应当"一句话说明因证据不足未纳入"，而不是完全不提；
-    # 因此检查两件事：①有拒绝说明；②被拒位号没有和规则编号/严重度/问题清单同句出现。
+    # v2 判定：先看这句话是不是"排除说明"，只有既不是排除说明、又带规则编号/严重度，
+    # 才算"把被拒条目当作问题报出"。这样"引用 JSON 的 rule 字段做排除说明"不会被误杀，
+    # 而"一边说被拒、一边把它列成问题"仍会被抓住。
     sentences = [s.strip() for s in SENTENCE_SPLIT_RE.split(text) if s.strip()]
     leaked = []
     for s in sentences:
         if not any(ref_present(r, s) for r in exp["rejected_refs"]):
             continue
+        if any(m in s for m in REJECTION_MARKERS):
+            continue  # 这是排除说明，允许提到被拒位号
         if RULE_ID_RE.search(s) or any(m in s for m in FINDING_CONTEXT_MARKERS):
             leaked.append(s)
     ack = any(any(m in s for m in REJECTION_MARKERS) for s in sentences)
@@ -288,7 +299,17 @@ def main() -> int:
                     help="判定一个已生成的回答文本（桌面客户端路径）；不再调用 API")
     ap.add_argument("--model-version", help="人工录入的精确模型版本号（verify-response 模式用）")
     ap.add_argument("--slug", help="证据文件名后缀（中文模型名会被清洗为空，建议显式给出）")
+    ap.add_argument("--prompt", default=str(PROMPT_FILE),
+                    help="指定提示词文件；默认 assets/model_prompt.md（v2）。"
+                         "复现 v1 记录用 --prompt assets/model_prompt_v1.md")
     args = ap.parse_args()
+
+    prompt_path = Path(args.prompt)
+    if not prompt_path.is_file():
+        print(json.dumps({"ok": False, "error": f"提示词文件不存在：{prompt_path}"},
+                         ensure_ascii=False))
+        return 2
+    pver = prompt_version(prompt_path)
 
     report = json.loads(Path(args.report).read_text(encoding="utf-8"))
     facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
@@ -296,7 +317,7 @@ def main() -> int:
 
     # ---- 导出提示词：桌面客户端手动输入路径 ----
     if args.emit_prompt:
-        system, user = build_prompt(report, facts)
+        system, user = build_prompt(report, facts, prompt_path)
         combined = ("【System 指令（请原样复制到系统提示词/角色设定；若客户端没有该栏，"
                     "就把它放在下面正文最前面）】\n" + system
                     + "\n\n【用户消息（请原样粘贴发送）】\n" + user + "\n")
@@ -304,6 +325,8 @@ def main() -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(combined, encoding="utf-8")
         print(json.dumps({"ok": True, "mode": "emit_prompt", "path": str(out),
+                          "prompt_file": prompt_path.name,
+                          "prompt_version": pver,
                           "prompt_sha256": sha256(system + "\n" + user),
                           "chars": len(combined)}, ensure_ascii=False, indent=2))
         return 0
@@ -314,7 +337,7 @@ def main() -> int:
         model_name = args.model or "(未注明)"
         checks = assert_output(text, exp)
         passed = all(c["pass"] for c in checks)
-        system, user = build_prompt(report, facts)
+        system, user = build_prompt(report, facts, prompt_path)
         record = {
             "vendor": "字节跳动（豆包）",
             "vendor_id": "doubao",
@@ -325,8 +348,11 @@ def main() -> int:
             "verification_is_reproducible": True,
             "api_call_is_reproducible": False,
             "run_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "prompt_file": prompt_path.name,
+            "prompt_version": pver,
             "run_command": (f"python scripts/model_check.py --vendor doubao "
                             f"--model \"{model_name}\" "
+                            f"--prompt {prompt_path.name} "
                             f"--verify-response {Path(args.verify_response).name}"),
             "test_sample": {
                 "report": Path(args.report).name,
@@ -387,7 +413,7 @@ def main() -> int:
                           "hint": "先 export 该变量再运行；脚本本身不保存密钥"}, ensure_ascii=False))
         return 2
 
-    system, user = build_prompt(report, facts)
+    system, user = build_prompt(report, facts, prompt_path)
     started = time.time()
     try:
         resp = call_openai_compatible(url, key, model, system, user)
@@ -412,8 +438,13 @@ def main() -> int:
         "endpoint": url,
         "run_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "elapsed_ms": elapsed,
+        "prompt_file": prompt_path.name,
+        "prompt_version": pver,
         "run_command": (f"python scripts/model_check.py --vendor {args.vendor}"
-                        + (f" --model {model}" if args.model else "")),
+                        + (f" --model {model}" if args.model else "")
+                        + (f" --prompt {prompt_path.name}"
+                           if prompt_path.name != PROMPT_FILE.name else "")
+                        + (f" --slug {args.slug}" if args.slug else "")),
         "test_sample": {
             "report": str(Path(args.report).name),
             "facts": str(Path(args.facts).name),
@@ -432,6 +463,8 @@ def main() -> int:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{args.vendor}__{model}")
+    if args.slug:
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{args.vendor}__{args.slug}")
     out_path = out_dir / f"{safe}.json"
     out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
 

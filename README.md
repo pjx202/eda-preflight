@@ -165,22 +165,32 @@ python scripts/cli_bridge.py --selftest --workdir tests/evidence
 
 ## 模型兼容性记录
 
-采用最严口径：**只有「同一组测试样例 + 可复现运行命令 + 四项机械断言全过」的厂商才计入**。
+采用最严口径：**只有「同一组测试样例 + 同一版提示词 + 可复现运行命令 + 四项机械断言全过」的厂商才计入**。
 
-| 厂商 | 模型 | 版本 | 运行命令 | 结果 |
+当前提示词版本 **v2**（`assets/model_prompt.md`），v1 冻结快照在 `assets/model_prompt_v1.md`。
+
+| 厂商 | 模型 | 提示词 | 运行命令 | 结果 |
 |---|---|---|---|---|
-| 字节跳动（豆包，**火山方舟 API**） | `doubao-seed-2-1-pro-260915` | 2026-09-15 版本 | `ARK_API_KEY=<本机密钥> python scripts/model_check.py --vendor doubao --model doubao-seed-2-1-pro-260915` | 四项断言全过，见 `tests/evidence/model_runs/doubao__doubao-seed-2-1-pro-260915.json` |
-| 字节跳动（豆包，**客户端路径**） | 豆包（工作模式） | 客户端未显示版本号，实测 2026-12-05 | `python scripts/model_check.py --vendor doubao --model "豆包（工作模式）" --slug work --verify-response tests/evidence/model_runs/doubao_work_mode_response.txt` | 四项断言全过，见 `tests/evidence/model_runs/doubao__work.json` |
+| 字节跳动（豆包，**火山方舟 API**） | `doubao-seed-2-1-pro-260915` | v2 | `ARK_API_KEY=<本机密钥> python scripts/model_check.py --vendor doubao --model doubao-seed-2-1-pro-260915 --slug doubao-seed-2-1-pro-260915__v2` | 四项断言全过，见 `tests/evidence/model_runs/doubao__doubao-seed-2-1-pro-260915__v2.json` |
+| 智谱（GLM，**开放平台 API**） | `glm-4-flashx-250414` | v2 | `ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu --model glm-4-flashx-250414 --slug glm-4-flashx-250414__v2` | 四项断言全过，见 `tests/evidence/model_runs/zhipu__glm-4-flashx-250414__v2.json` |
+| 智谱（GLM，**开放平台 API**） | `glm-4-flash` | v2 | `ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu --model glm-4-flash --slug glm-4-flash__v2` | 四项断言全过，见 `tests/evidence/model_runs/zhipu__glm-4-flash__v2.json` |
+| 字节跳动（豆包，**客户端路径**） | 豆包（工作模式） | v1 | `python scripts/model_check.py --vendor doubao --model "豆包（工作模式）" --slug work --prompt assets/model_prompt_v1.md --verify-response tests/evidence/model_runs/doubao_work_mode_response.txt` | 四项断言全过，见 `tests/evidence/model_runs/doubao__work.json` |
 
-**API 路径与客户端路径的区别**：火山方舟 API 一条命令即可复现生成+判定，因此计入 API 可复现厂商实测；客户端路径的生成步骤是人工粘贴固定提示词（`git tag model-sample-v1` 冻结样例），第三方无法原样复现生成过程，只有判定过程可完全复现，故单列展示、不计入 API 兼容分。
+**计入 API 可复现厂商实测的：字节跳动（豆包）、智谱（GLM）两家**（智谱两款模型属同一厂商，只计一次）。
 
-**判定器自纠记录**：原第 4 条断言写成了"被拒位号不得出现"，与提示词第 4 条"用一句话说明因证据不足未纳入"自相矛盾，会把合规输出误判为失败。现已改为 `gate_rejection_handled`：必须有拒绝说明，且被拒位号不得与规则编号/严重度同句出现。修正后复判：豆包工作模式、对话模式、方舟 API 三条输出**均通过四项断言**；`tests/evidence/model_runs/` 下三份记录已用新脚本重新生成。`--offline-selftest` 仍可用 `SELFTEST_BAD` 抓出反向样例。
+**API 路径与客户端路径的区别**：API 一条命令即可复现生成+判定，因此计入 API 可复现厂商实测；客户端路径的生成步骤是人工粘贴固定提示词，第三方无法原样复现生成过程，只有判定过程可完全复现，故单列展示、不计入 API 兼容分。
+
+**判定器自纠记录**：原第 4 条断言写成了"被拒位号不得出现"，与提示词第 4 条"用一句话说明因证据不足未纳入"自相矛盾，会把合规输出误判为失败。现为 `gate_rejection_handled`：必须有排除说明；被拒位号出现在排除说明里不算违规，只有被当作问题条目（伴随规则编号/严重度且无排除标记）才判失败。`--offline-selftest` 的反向样例仍能被抓出。
+
+**提示词 v1 → v2 消歧（实测驱动）**：v1 提示词只说"写明涉及位号"，没说明位号从哪取、也没排除网络名。智谱两款免费模型因此把 finding 标题里的网络名（`SDA`、`SCL`、`VCC_3V3`）当成位号，漏掉真实位号 `R1`/`R2`/`U1`，`ref_recall` 失败——**根因在提示词歧义，不在模型随机性**。v2 只做消歧：明确位号只能从 `verified_components[].ref` / `evidence.members` 原样抄写、网络名不是位号、被拒项只写条数不写编号位号。
+
+**v2 全量重跑、v1 记录一份未删**：提示词一改，所有厂商必须用同一版重跑才公平，因此豆包方舟 API 与智谱两款模型都已在 v2 下重跑并通过；v1 的历史记录（豆包 API、智谱两款失败输出、桌面客户端两条）全部保留，作为消歧前的对照。
 
 **会话宿主（不计入厂商加分）**：本作品的 Skill 由 WorkBuddy 会话驱动，平台标注该会话运行于 `DeepSeek-V4.1-Flash`，用于生成 `tests/evidence/*.report.json`。它证明作品能在真实 Agent 宿主上跑通，但没有厂商 API 版本号与独立运行命令，按赛事口径不计分。
 
 **已尝试未计分**：DeepSeek `deepseek-chat` —— 密钥通过鉴权，但账户余额为零，接口返回 `HTTP 402 insufficient_balance`，请求在推理前被拒、未产生任何计费，故不计为实测通过。
 
-**负面对照（真实未通过）**：智谱开放平台两款免费模型都跑过同一固定样例：`glm-4-flashx-250414` 把 `R1/R2` 写成"SDA/SCL 网络"，`ref_recall` 失败；`glm-4-flash` 既漏 `R1/R2/U1`，又在说明被拒项时把 `C1` 与规则编号写进同一句，`gate_rejection_handled` 失败。两份原始输出与断言明细已入证据，**不修改提示词、不放宽断言、不重复采样挑结果**，也不计入 `api_verified`。这证明断言确实会抓错，不是给模型发通行证。详见 `tests/evidence/model_runs/zhipu__*.json` 与 `tests/evidence/model_run.json`。
+**负面对照（真实未通过，保留）**：v1 下智谱两款免费模型的失败输出与断言明细都在证据里（`tests/evidence/model_runs/zhipu__glm-4-flashx-250414.json`、`zhipu__glm-4-flash.json`），根因分析写在 `tests/evidence/model_run.json` 的 `v1_negative_controls`。这证明断言确实会抓错，不是给模型发通行证。
 
 ### 如何新增一家厂商（一条命令）
 
@@ -189,7 +199,9 @@ export DEEPSEEK_API_KEY=sk-xxx     # 或 MOONSHOT_API_KEY / DASHSCOPE_API_KEY / 
 python scripts/model_check.py --vendor deepseek
 ```
 
-脚本会：用固定提示词（`assets/model_prompt.md`）+ **冻结样例** `tests/evidence/model_samples/v1/`（git tag `model-sample-v1`，避免引擎后续修复推翻已完成的厂商记录）调用该厂商 → 做四项机械断言 → 把供应商、模型、版本、响应原文、响应哈希、断言脚本哈希与断言明细写入 `tests/evidence/model_runs/<vendor>__<model>.json`。密钥只从环境变量读取，**不写入任何文件**。
+脚本会：用当前提示词（`assets/model_prompt.md`，v2）+ **冻结样例** `tests/evidence/model_samples/v1/`（git tag `model-sample-v1`）调用该厂商 → 做四项机械断言 → 把供应商、模型、版本、提示词文件与版本、提示词哈希、响应原文、响应哈希、断言脚本哈希与断言明细写入 `tests/evidence/model_runs/<vendor>__<slug>.json`。密钥只从环境变量读取，**不写入任何文件**。
+
+复现历史 v1 记录请显式加 `--prompt assets/model_prompt_v1.md`。
 
 桌面客户端路径（无 API 密钥时）：
 

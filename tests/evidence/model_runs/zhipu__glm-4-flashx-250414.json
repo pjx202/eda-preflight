@@ -120,5 +120,8 @@
     "completion_tokens": 495,
     "prompt_tokens": 2345,
     "total_tokens": 2840
-  }
+  },
+  "prompt_file": "model_prompt_v1.md",
+  "prompt_version": "v1",
+  "meta_note": "本记录生成时脚本尚未记录 prompt_file/prompt_version 字段，此处按记录内 prompt_sha256 回填；该哈希与 assets/model_prompt_v1.md 填充后的提示词完全一致，可复核。"
 }
