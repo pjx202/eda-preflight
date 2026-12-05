@@ -1,0 +1,115 @@
+{
+  "slug": "known_good_ldo",
+  "title": "5V→3.3V LDO 电源板（合规样例）",
+  "proves": "多电源域板上的 R01/R02/R04/R06：XC6206-3.3 有输入输出电容与高频去耦；VIN_5V、VCC_3V3、GND 三个域互不直连，跨越域的是 LDO 与电容这种多端器件——按连通性判定它们是「耦合」而不是「短路」。",
+  "why_silent": "C1 10uF/25V 在 5V 输入轨（偏压比 0.2，X5R 保留 85%），C2 10uF/25V 与 C3 100nF/50V 在 3V3 输出轨；U2 的 VIN/VOUT/VSS 分别接到 VIN_5V/VCC_3V3/GND；R1 是 10k 负载电阻。三个域之间没有直接连通，只有电容与 LDO 的正常耦合。",
+  "built_in": "EasyEDA Pro 4.1.93 (real editor, real library parts)",
+  "project_name": "preflight_bench_known_good_ldo_1796457705848",
+  "parts": [
+    {
+      "ref": "C1",
+      "device": "CL21A106KAYNNNE",
+      "supplier": "C2980800",
+      "description": "",
+      "footprint": "C0805"
+    },
+    {
+      "ref": "C2",
+      "device": "CL21A106KAYNNNE",
+      "supplier": "C2980800",
+      "description": "",
+      "footprint": "C0805"
+    },
+    {
+      "ref": "C3",
+      "device": "CL10B104KB8NNNC",
+      "supplier": "C1591",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "footprint": "C0603"
+    },
+    {
+      "ref": "R1",
+      "device": "RC0603FR-0710KL",
+      "supplier": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "footprint": "R0603"
+    },
+    {
+      "ref": "U2",
+      "device": "XC6206P332MR",
+      "supplier": "C2897477",
+      "description": "输出极性:正极;工作电压:6V;输出电压:3.3V;输出电压:3.3V;输出电流:300mA;电源纹波抑制比(PSRR):-;输出类型:固定;",
+      "footprint": "SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR"
+    }
+  ],
+  "nets": [
+    {
+      "net": "VIN_5V",
+      "pins": [
+        "C1.1"
+      ]
+    },
+    {
+      "net": "VIN_5V",
+      "pins": [
+        "U2.VIN"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "C2.1"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "C3.1"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "R1.1"
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        "U2.VOUT"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "C1.2"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "C2.2"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "C3.2"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "R1.2"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "U2.VSS"
+      ]
+    }
+  ],
+  "self_check": "editor netlist matched the spec pin-by-pin",
+  "source_project": "C:\\Users\\vgghj\\Documents\\LCEDA-Pro\\projects\\preflight_bench_known_good_ldo_1796457705848"
+}

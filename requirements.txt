@@ -1,0 +1,10 @@
+# eda-preflight runs on the Python standard library only.
+#
+# There is deliberately no third-party dependency: the tool has to run inside
+# somebody else's build, on somebody else's machine, without asking them to
+# set up an environment first.
+#
+#   python >= 3.9
+#
+# Optional, only needed for the device-library lookup:
+#   the EasyEDA Pro CLI (lceda-pro) with a signed-in account

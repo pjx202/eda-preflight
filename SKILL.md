@@ -26,11 +26,22 @@ agent_created: true
 
 ### Step 1 — 确认输入
 
-需要两样东西：
+需要一样必需的东西：
 - `.eprj3` 工程路径（文件夹或索引文件），或 `.esch2` 图页源文件。
-- 可选：用户声明文件 `declared.json`（电容介质/耐压/偏压、反馈分压参数、电源域映射、间距、MOS 工作点）。没有声明时，只能跑 R08 这类可从文件直接推断的规则，并在报告中说明覆盖受限。
+
+可选：用户声明文件 `declared.json`（设计意图：反馈分压参数、电源域映射、高压场景电压、MOS 工作点）。
+**没有声明也能审** —— 这是本 Skill 的默认路径：`connectivity.py` 从 `.esch2` 几何重建 pin→net，`infer.py` 从网表字段 + 重建连通性 + 料号解码三源交叉取参，自动得出介质/耐压/封装/阻值/电源域/IC 引脚归属。声明只用于补足**文件里读不出来的设计意图**（R03 / R07 电压 / R09 工作点）。
 
 向用户索取声明时，只问规则真正需要的字段，不要一次问一大堆。参见 `references/rules.md` 的"输入"小节。
+
+### Step 1.5 — 一条命令（推荐路径）
+
+```bash
+python scripts/preflight.py "<path>.eprj3" --html --fix --apply
+# extract → connectivity → infer → audit → HTML 报告 → 改参数 → 自动复跑 → 再出一次 HTML
+```
+
+退出码：0 = 无问题，1 = 有 finding（可直接用于 CI 门禁）。
 
 ### Step 2 — 真实接入并取数
 
@@ -56,18 +67,46 @@ python scripts/audit.py --facts facts.json \
   --declared declared.json --out report.json
 ```
 
+零声明路径（推荐）：
+
+```bash
+python scripts/connectivity.py "<path>.eprj3" --out topology.json
+python scripts/infer.py --facts facts.json --topology topology.json --out inferred.json
+python scripts/audit.py --facts facts.json --inferred inferred.json --out report.json
+```
+
 若 Step 2 用了 CLI 桥接，把 `bridge_evidence.json` 中的组件/网表信息并入 `facts.json` 再审查。
 
 审查引擎按 `references/rules.md` 逐条执行 R01–R09，输出结构化 findings（rule / severity / confidence / title / evidence / suggestion / source）。
 
+**覆盖率必须基于实际可评估性判定**，不得照模板写死：每条规则声明自己依赖 `netlist` / `library` / `design_intent` / `geometry`，报告开头写「本板可自动评估 N/9 条，其余需设计意图」。
+
 ### Step 4 — 生成人读报告
 
-把 `report.json` 转成 Markdown 报告，必须包含：
+优先出**单文件 HTML + SVG**（可自包含、可直接发出去）：
+
+```bash
+python scripts/report_html.py --facts facts.json --report report.json \
+  --inferred inferred.json --topology topology.json --out report.html
+```
+
+若只需 Markdown，把 `report.json` 转成 Markdown 报告，必须包含：
 - 项目路径、运行时间、CLI 版本（若用了 CLI）、证据来源说明。
 - 按严重度排序的 findings 表：规则号、严重度、标题、关键证据、建议。
 - 每条 finding 展开"计算过程"（例如 `C_eff = C_nom × retention(bias_ratio)` 的代入值）。
 - coverage 段：列出本次未覆盖的规则及原因（"输入未提供证据"）。
 - 明确声明：本报告不替代 ERC/DRC，仍需在嘉立创EDA中跑一遍 DRC。
+
+### Step 4.5 — 给出可执行的改法（可选但推荐）
+
+```bash
+python scripts/fix.py --report report.json --facts facts.json \
+  --inferred inferred.json --out fixes.json --md fixes.md   # 建议
+python scripts/fix.py ... --apply                              # 应用参数级修复并复跑
+```
+
+每条建议必须带 `current` / `target` / `arithmetic` / `also_consider`，不能只写"建议加大耐压"。
+**需要改板的（几何、封装、画法）如实列入 `board_edits_needed`，不计入"已修"。**
 
 ### Step 5 — 交付与留证
 
@@ -80,9 +119,23 @@ python scripts/audit.py --facts facts.json \
 ### scripts/
 - `cli_bridge.py` — 通过 `lceda-pro` headless 会话在真实编辑器内 `invoke` eda.* API，导出网表与器件事实。**真实接入层**。
 - `extract.py` — 只读解析编辑器原生网表 `editor_netlist.json`、`.esch2`（PART / ATTR / PIN / WIRE）与 `.epcb2`（OUTLINE 板框 / PAD / VIA / LINE 走线 / FILL 覆铜；按 `netName` 分组计算跨网络铜箔边缘间距与铜箔到板边距离）。
-- `build_live_fixture.js` / `wire_live_fixture.js` — 在真实编辑器内建工程、放库器件、按真实引脚坐标连线、导出原生网表。
-- `build_hv_fixture.js` — 在真实编辑器内建多网络铜板（三个网络各自带铜）并保存 `.epcb2`，用于 R07 跨网络实测的夹具。
+- `connectivity.py` — 从 `.esch2` **几何**离线重建 pin→net（共享端点=连接；T 型=连接；交叉=不连接；同名网络标签=同一网络）。允许通过 0R/磁珠/同名网络串联元件传播连通性。
+- `infer.py` — 零声明路径的核心：从网表字段 + 重建连通性 + 料号解码**三源交叉验证**（库 > 网表 description > 料号），产出介质/耐压/封装/阻值/电源域/IC 引脚归属，以及**基于证据**的规则覆盖率。
+- `library_lookup.py` — 真实库器件 API 查询与参数解析（介质/耐压/容值/阻值/功率/MOS 字段）。
 - `audit.py` — 双门禁规则引擎，执行 R01–R09 + R07 跨网络铜箔实测，输出带证据来源与器件角色的 findings；测不出来的量输出 `unmeasured` 而非编造数值。
+- `fix.py` — `--suggest-fix` / `--apply`：把 finding 转成可执行改版清单，参数级修复自动回灌并复审。
+- `report_html.py` — 单文件自包含 HTML + SVG 报告（板框/铜箔/实测标注线/比例尺/findings 表）。
+- `preflight.py` — 一条命令跑完整条链路（extract → connectivity → infer → audit → HTML → fix → 复跑）。
+- `bench_board.js` / `build_bench_board.py` — 规格驱动的**已知合规板**构建器：在真实编辑器内建板，用编辑器自身网表逐脚自检。
+- `bench.py` — 假阳性回归台：任何一条报出来就是 FP，回归时卡住。
+- `decoder_check.py` — 料号解码器与真实器件库逐项比对。
+- `run_tests.py` — 11 条机械断言（真实夹具、真实数字）。
+- `make_evidence.py` — 一条命令重生成 `tests/evidence/` 全部证据。
+- `model_check.py` / `model_check_all.py` — 跨厂商实测与记分板。
+
+### bench/
+- `specs/*.json` — 已知合规板的**规格文件**（源）：器件、网络、每个引脚接哪条网。
+- `cases/*/` — 编辑器内建出的真实 `.esch2` / `.epcb2` / `editor_netlist.json`。
 
 ### references/
 - `rules.md` — 规则库全文（每条的输入/计算/证据/严重度/置信度）。执行审查前必须读取。
@@ -96,5 +149,8 @@ python scripts/audit.py --facts facts.json \
 
 - CLI 不支持直接跑 SPICE 仿真；本 Skill 不做仿真。
 - 本 Skill 不做几何 DRC、不做布局布线、不生成工程。
-- 声明值（介质、偏压、目标电压、工作点）由用户提供；未提供时相关规则不执行，不会猜测。
+- 介质/耐压/封装/阻值/功率已能自动取参（三源交叉验证）；但 **R03 / R07 的电压场景 / R09 工作点**属设计意图，文件里读不出来，需用户提供；未提供时这些规则不执行，报告里明确列为「需设计意图」，**不会当成"已通过"**。
+- R06 只对**真的直连**（同名直连、经 0R/磁珠串联）判定；经 LDO/电容等多端器件的**耦合**判 FP。
+- R05 只对**含 IC 引脚**的网络判浮空。
 - 保留率查表是保守下限，精确分析需厂家 DC-Bias 曲线。
+- R07 只在声明的两个网络都真有铜箔时给数值，否则输出 `unmeasured`。

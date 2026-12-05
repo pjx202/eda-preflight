@@ -1,0 +1,42 @@
+{
+  "slug": "known_good_ldo",
+  "title": "5V→3.3V LDO 电源板（合规样例）",
+  "proves": "多电源域板上的 R01/R02/R04/R06：XC6206-3.3 有输入输出电容与高频去耦；VIN_5V、VCC_3V3、GND 三个域互不直连，跨越域的是 LDO 与电容这种多端器件——按连通性判定它们是「耦合」而不是「短路」。",
+  "why_silent": "C1 10uF/25V 在 5V 输入轨（偏压比 0.2，X5R 保留 85%），C2 10uF/25V 与 C3 100nF/50V 在 3V3 输出轨；U2 的 VIN/VOUT/VSS 分别接到 VIN_5V/VCC_3V3/GND；R1 是 10k 负载电阻。三个域之间没有直接连通，只有电容与 LDO 的正常耦合。",
+  "stub": 40,
+  "parts": [
+    { "ref": "C1", "key": "CL21A106KAYNNNE", "x": 2400, "y": 2400, "desc": "10uF X5R 25V 输入电容" },
+    { "ref": "C2", "key": "CL21A106KAYNNNE", "x": 3300, "y": 2400, "desc": "10uF X5R 25V 输出电容" },
+    { "ref": "C3", "key": "CL10B104KB8NNNC", "x": 4200, "y": 2400, "desc": "100nF X7R 50V 高频去耦" },
+    { "ref": "R1", "key": "RC0603FR-0710KL",  "x": 2400, "y": 3300, "desc": "10k 负载电阻" },
+    { "ref": "U2", "key": "XC6206P332MR",     "x": 3300, "y": 3300, "desc": "3.3V LDO SOT-23" }
+  ],
+  "nets": [
+    {
+      "net": "VIN_5V",
+      "pins": [
+        { "ref": "C1", "pin": "1" },
+        { "ref": "U2", "pin": "3" }
+      ]
+    },
+    {
+      "net": "VCC_3V3",
+      "pins": [
+        { "ref": "C2", "pin": "1" },
+        { "ref": "C3", "pin": "1" },
+        { "ref": "R1", "pin": "1" },
+        { "ref": "U2", "pin": "2" }
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        { "ref": "C1", "pin": "2" },
+        { "ref": "C2", "pin": "2" },
+        { "ref": "C3", "pin": "2" },
+        { "ref": "R1", "pin": "2" },
+        { "ref": "U2", "pin": "1" }
+      ]
+    }
+  ]
+}

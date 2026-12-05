@@ -1,0 +1,64 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "generated_at": "2026-12-05T08:04:22.688420+00:00",
+  "project": {
+    "name": "known_good_stm32",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_stm32"
+  },
+  "gate": {
+    "blocked": false,
+    "real_netlist_components": 5,
+    "geometry_only": false,
+    "pcb_geometry_source": null,
+    "rejected_findings": [
+      {
+        "rule": "R06",
+        "refs": [
+          "C1",
+          "C2",
+          "U1"
+        ],
+        "reason": "domains coupled only through a non-series component (e.g. decoupling capacitor); not an electrical short",
+        "domain_a": "GND",
+        "domain_b": "VCC_3V3"
+      }
+    ],
+    "inferred_merged": true,
+    "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
+  },
+  "summary": {
+    "total": 0,
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "findings": [],
+  "coverage": {
+    "rules_total": 9,
+    "rules_hit": [],
+    "rules_automatically_evaluable": [
+      "R01",
+      "R02",
+      "R04",
+      "R05",
+      "R06",
+      "R08"
+    ],
+    "rules_evaluable_count": 6,
+    "blocked_by_design_intent": {
+      "R03": [
+        "Vref and target Vout (design intent)"
+      ],
+      "R07": [
+        "a high-voltage rail (>60V) and real PCB copper geometry"
+      ],
+      "R09": [
+        "I_rms / Vds / Rds(on) working point"
+      ]
+    },
+    "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
+  },
+  "questions": []
+}

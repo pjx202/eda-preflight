@@ -1,0 +1,71 @@
+{
+  "ok": true,
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "cases": [
+    {
+      "case": "known_good_ldo",
+      "title": "5V→3.3V LDO 电源板（合规样例）",
+      "proves": "多电源域板上的 R01/R02/R04/R06：XC6206-3.3 有输入输出电容与高频去耦；VIN_5V、VCC_3V3、GND 三个域互不直连，跨越域的是 LDO 与电容这种多端器件——按连通性判定它们是「耦合」而不是「短路」。",
+      "why_silent": "C1 10uF/25V 在 5V 输入轨（偏压比 0.2，X5R 保留 85%），C2 10uF/25V 与 C3 100nF/50V 在 3V3 输出轨；U2 的 VIN/VOUT/VSS 分别接到 VIN_5V/VCC_3V3/GND；R1 是 10k 负载电阻。三个域之间没有直接连通，只有电容与 LDO 的正常耦合。",
+      "ok": true,
+      "findings": [],
+      "summary": {
+        "total": 0,
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "coverage": [
+        "R01",
+        "R06",
+        "R08"
+      ]
+    },
+    {
+      "case": "known_good_mos",
+      "title": "N-MOS 负载开关（合规样例）",
+      "proves": "含 MOSFET 的板：R01/R04/R06/R09 不得误报。Q1 的栅极有 100k 下拉到地、串 10k 信号电阻，源极接地，漏极接负载；C1 是负载端去耦。R09 需要工作点，文件里读不到就不下结论——这是「无证据不下结论」的回归。",
+      "why_silent": "R1 100k 从 GATE_Q1 到 GND，保证上电默认关断；R2 10k 从 EN_SW 到 GATE_Q1 隔离驱动源；C1 100nF/50V 在 LOAD_OUT 去耦；Q1 源极接地，漏极接负载。跨域的只有电阻与电容这类常规耦合，没有直接短接。",
+      "ok": true,
+      "findings": [],
+      "summary": {
+        "total": 0,
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "coverage": [
+        "R01",
+        "R08"
+      ]
+    },
+    {
+      "case": "known_good_stm32",
+      "title": "STM32F103 最小系统 + I2C 上拉（合规样例）",
+      "proves": "R01/R02/R04/R05/R06/R08 在一块完全合规的板上必须全部沉默：去耦齐全、I2C 有上拉、地与 3V3 不短连、网表画法正常。",
+      "why_silent": "C1 是 100nF/X7R/50V 去耦，C2 是 10uF/X5R/25V 体电容，两者都在 3V3 上且耐压余量 >= 7 倍；R1/R2 是 10k 上拉到 3V3；U1 的 VDD/VDDA 全部去耦、VSS/VSSA 全部接地；VCC_3V3 与 GND 之间只有电容耦合，不存在电气直连。",
+      "ok": true,
+      "findings": [],
+      "summary": {
+        "total": 0,
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0
+      },
+      "coverage": [
+        "R01",
+        "R02",
+        "R04",
+        "R05",
+        "R06",
+        "R08"
+      ]
+    }
+  ],
+  "principle": "Every bench case is a known-correct board. Any finding on a known-correct board is a false positive and fails the bench."
+}

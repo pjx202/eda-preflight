@@ -1,0 +1,426 @@
+{
+  "project": {
+    "name": "known_good_stm32",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_stm32"
+  },
+  "components": [
+    {
+      "ref": "C1",
+      "part": "CL10B104KB8NNNC",
+      "device_name": "CL10B104KB8NNNC",
+      "footprint": "C0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/CL10B104KB8NNNC/1943.html",
+      "supplier_part": "C1591",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "net_id": "gge1",
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    {
+      "ref": "C2",
+      "part": "CL21A106KAYNNNE",
+      "device_name": "CL21A106KAYNNNE",
+      "footprint": "C0805",
+      "datasheet": "",
+      "supplier_part": "C2980800",
+      "description": "",
+      "net_id": "gge2",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      }
+    },
+    {
+      "ref": "R1",
+      "part": "RC0603FR-0710KL",
+      "device_name": "RC0603FR-0710KL",
+      "footprint": "R0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-0710KL/99429.html",
+      "supplier_part": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "net_id": "gge3",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      }
+    },
+    {
+      "ref": "R2",
+      "part": "RC0603FR-0710KL",
+      "device_name": "RC0603FR-0710KL",
+      "footprint": "R0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-0710KL/99429.html",
+      "supplier_part": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "net_id": "gge4",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      }
+    },
+    {
+      "ref": "U1",
+      "part": "STM32F103RET6",
+      "device_name": "STM32F103RET6",
+      "footprint": "LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL",
+      "datasheet": "https://item.szlcsc.com/datasheet/STM32F103RET6/8814.html",
+      "supplier_part": "C8322",
+      "description": "CPU内核:ARM Cortex-M3;CPU最大主频:72MHz;CPU位数:32 Bit;",
+      "net_id": "gge5",
+      "pin_names": {
+        "13": "VDDA",
+        "48": "VDD",
+        "64": "VDD",
+        "19": "VDD",
+        "32": "VDD",
+        "1": "VBAT",
+        "60": "BOOT0",
+        "14": "PA0-WKUP",
+        "15": "PA1",
+        "16": "PA2",
+        "17": "PA3",
+        "20": "PA4",
+        "21": "PA5",
+        "22": "PA6",
+        "23": "PA7",
+        "41": "PA8",
+        "42": "PA9",
+        "43": "PA10",
+        "44": "PA11",
+        "45": "PA12",
+        "46": "PA13",
+        "49": "PA14",
+        "50": "PA15",
+        "26": "PB0",
+        "28": "PB2",
+        "27": "PB1",
+        "55": "PB3",
+        "56": "PB4",
+        "57": "PB5",
+        "58": "PB6",
+        "59": "PB7",
+        "61": "PB8",
+        "62": "PB9",
+        "29": "PB10",
+        "30": "PB11",
+        "33": "PB12",
+        "34": "PB13",
+        "35": "PB14",
+        "36": "PB15",
+        "31": "VSS",
+        "18": "VSS",
+        "12": "VSSA",
+        "47": "VSS",
+        "63": "VSS",
+        "7": "NRST",
+        "5": "PD0/OSC/IN",
+        "6": "PD1/OSC/OUT",
+        "54": "PD2",
+        "8": "PC0",
+        "9": "PC1",
+        "10": "PC2",
+        "11": "PC3",
+        "24": "PC4",
+        "25": "PC5",
+        "37": "PC6",
+        "38": "PC7",
+        "39": "PC8",
+        "40": "PC9",
+        "51": "PC10",
+        "52": "PC11",
+        "53": "PC12",
+        "2": "PC13-TAMPER-RTC",
+        "3": "PC14-OSC32/IN",
+        "4": "PC15-OSC32/OUT"
+      }
+    }
+  ],
+  "sheets": [
+    {
+      "name": "P1",
+      "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_stm32\\sch\\Schematic1\\P1.esch2",
+      "nets": {
+        "VCC_3V3": [
+          "C1.1",
+          "C2.1",
+          "R1.2",
+          "R2.2",
+          "U1.13",
+          "U1.19",
+          "U1.32",
+          "U1.48",
+          "U1.64"
+        ],
+        "GND": [
+          "C1.2",
+          "C2.2",
+          "U1.12",
+          "U1.18",
+          "U1.31",
+          "U1.47",
+          "U1.63"
+        ],
+        "SDA": [
+          "R1.1",
+          "U1.14"
+        ],
+        "SCL": [
+          "R2.1",
+          "U1.15"
+        ]
+      },
+      "wire_segments": 20,
+      "net_labels": 20
+    },
+    {
+      "name": "P1",
+      "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_stm32\\sch\\Schematic1_1\\P1.esch2",
+      "nets": {},
+      "wire_segments": 0,
+      "net_labels": 0
+    }
+  ],
+  "nets": {
+    "VCC_3V3": [
+      "C1",
+      "C2",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "GND": [
+      "C1",
+      "C2",
+      "U1"
+    ],
+    "SDA": [
+      "R1",
+      "U1"
+    ],
+    "SCL": [
+      "R2",
+      "U1"
+    ]
+  },
+  "net_pins": {
+    "VCC_3V3": [
+      "C1.1",
+      "C2.1",
+      "R1.2",
+      "R2.2",
+      "U1.13",
+      "U1.19",
+      "U1.32",
+      "U1.48",
+      "U1.64"
+    ],
+    "GND": [
+      "C1.2",
+      "C2.2",
+      "U1.12",
+      "U1.18",
+      "U1.31",
+      "U1.47",
+      "U1.63"
+    ],
+    "SDA": [
+      "R1.1",
+      "U1.14"
+    ],
+    "SCL": [
+      "R2.1",
+      "U1.15"
+    ]
+  },
+  "pin_contacts": [
+    {
+      "ref": "C1",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 2380.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "C2",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 3300.0,
+      "y": 2380.0
+    },
+    {
+      "ref": "R1",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 4220.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "R2",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 2420.0,
+      "y": 3300.0
+    },
+    {
+      "ref": "U1",
+      "pin": "19",
+      "pin_name": "VDD",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3505.0
+    },
+    {
+      "ref": "U1",
+      "pin": "32",
+      "pin_name": "VDD",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3495.0
+    },
+    {
+      "ref": "U1",
+      "pin": "48",
+      "pin_name": "VDD",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3525.0
+    },
+    {
+      "ref": "U1",
+      "pin": "64",
+      "pin_name": "VDD",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3515.0
+    },
+    {
+      "ref": "U1",
+      "pin": "13",
+      "pin_name": "VDDA",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3535.0
+    },
+    {
+      "ref": "C1",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 2420.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "C2",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3300.0,
+      "y": 2420.0
+    },
+    {
+      "ref": "U1",
+      "pin": "18",
+      "pin_name": "VSS",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3095.0
+    },
+    {
+      "ref": "U1",
+      "pin": "31",
+      "pin_name": "VSS",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3105.0
+    },
+    {
+      "ref": "U1",
+      "pin": "47",
+      "pin_name": "VSS",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3075.0
+    },
+    {
+      "ref": "U1",
+      "pin": "63",
+      "pin_name": "VSS",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3065.0
+    },
+    {
+      "ref": "U1",
+      "pin": "12",
+      "pin_name": "VSSA",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3085.0
+    },
+    {
+      "ref": "R1",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "SDA",
+      "sheet": "P1",
+      "x": 4180.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "U1",
+      "pin": "14",
+      "pin_name": "PA0-WKUP",
+      "net": "SDA",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3445.0
+    },
+    {
+      "ref": "R2",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "SCL",
+      "sheet": "P1",
+      "x": 2380.0,
+      "y": 3300.0
+    },
+    {
+      "ref": "U1",
+      "pin": "15",
+      "pin_name": "PA1",
+      "net": "SCL",
+      "sheet": "P1",
+      "x": 3180.0,
+      "y": 3435.0
+    }
+  ],
+  "ambiguities": [],
+  "evidence": {
+    "netlist_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_stm32\\editor_netlist.json",
+    "components": 5,
+    "named_nets": 4,
+    "pin_contacts": 20
+  }
+}

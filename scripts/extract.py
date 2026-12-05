@@ -99,6 +99,58 @@ def _seg_seg_dist(a: tuple[float, float, float, float],
     )
 
 
+def _seg_closest(a: tuple[float, float, float, float],
+                 b: tuple[float, float, float, float]
+                 ) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Closest point PAIR between two 2D segments (Ericson, RTCD 5.1.9)."""
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    d1x, d1y = ax2 - ax1, ay2 - ay1
+    d2x, d2y = bx2 - bx1, by2 - by1
+    rx, ry = ax1 - bx1, ay1 - by1
+    a_ = d1x * d1x + d1y * d1y
+    e_ = d2x * d2x + d2y * d2y
+    f = d2x * rx + d2y * ry
+
+    def clamp(v: float) -> float:
+        return 0.0 if v < 0.0 else (1.0 if v > 1.0 else v)
+
+    if a_ <= 1e-12 and e_ <= 1e-12:
+        return (ax1, ay1), (bx1, by1)
+    if a_ <= 1e-12:
+        s = 0.0
+        t = clamp(f / e_) if e_ > 0 else 0.0
+    else:
+        c = d1x * rx + d1y * ry
+        if e_ <= 1e-12:
+            t = 0.0
+            s = clamp(-c / a_)
+        else:
+            b_ = d1x * d2x + d1y * d2y
+            denom = a_ * e_ - b_ * b_
+            s = clamp((b_ * f - c * e_) / denom) if denom != 0 else 0.0
+            t = (b_ * s + f) / e_
+            if t < 0.0:
+                t = 0.0
+                s = clamp(-c / a_)
+            elif t > 1.0:
+                t = 1.0
+                s = clamp((b_ - c) / a_)
+    return (ax1 + d1x * s, ay1 + d1y * s), (bx1 + d2x * t, by1 + d2y * t)
+
+
+def _closest_on_seg(px: float, py: float,
+                    x1: float, y1: float, x2: float, y2: float
+                    ) -> tuple[float, float]:
+    """Projection of point P onto segment AB."""
+    dx, dy = x2 - x1, y2 - y1
+    L = dx * dx + dy * dy
+    if L == 0:
+        return x1, y1
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / L))
+    return x1 + t * dx, y1 + t * dy
+
+
 def _point_in_poly(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
     """Ray-casting point-in-polygon test."""
     inside = False
@@ -337,36 +389,48 @@ def extract_pcb(path: Path) -> dict[str, Any]:
                            "segs": segs, "polys": [poly]})
 
     # Copper-to-copper distance between two items, edge to edge.
-    def _gap(a: dict[str, Any], b: dict[str, Any]) -> float | None:
-        """Conservative minimum copper-edge distance in mil (None if unknown)."""
+    def _gap(a: dict[str, Any], b: dict[str, Any]
+             ) -> tuple[float | None, tuple[float, float] | None,
+                        tuple[float, float] | None]:
+        """Conservative minimum copper-edge distance in mil.
+
+        Returns (distance_mil, point_on_a, point_on_b) so a report can DRAW
+        the measurement instead of only quoting the number.
+        """
         if a["kind"] == "pour" and b["kind"] == "pour":
             best = None
+            pa = pb = None
             for poly in b["polys"]:
                 for p in a["polys"][0]:
                     d = _poly_point_dist(p[0], p[1], poly)
                     if best is None or d < best:
                         best = d
-            return best
+                        pa, pb = (p[0], p[1]), (p[0], p[1])
+            return best, pa, pb
         if a["kind"] == "pour" or b["kind"] == "pour":
             pour, other = (a, b) if a["kind"] == "pour" else (b, a)
             best = None
+            pa = pb = None
             for poly in pour["polys"]:
                 for seg in other["segs"]:
-                    # sample both segment endpoints against the polygon
                     for pt in ((seg[0], seg[1]), (seg[2], seg[3])):
                         d = _poly_point_dist(pt[0], pt[1], poly)
                         if d is not None and (best is None or d < best):
                             best = d
-            return best
+                            pa, pb = pt, pt
+            return best, pa, pb
         best = None
+        pa = pb = None
         for s1 in a["segs"]:
             for s2 in b["segs"]:
                 d = _seg_seg_dist(s1, s2)
                 if best is None or d < best:
                     best = d
+                    p1, p2 = _seg_closest(s1, s2)
+                    pa, pb = p1, p2
         if best is None:
-            return None
-        return best - a["half_width"] - b["half_width"]
+            return None, None, None
+        return best - a["half_width"] - b["half_width"], pa, pb
 
     # ---- Cross-network clearance, measured BETWEEN two named nets ----------
     pairs: list[dict[str, Any]] = []
@@ -375,13 +439,15 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             a, b = copper[i], copper[j]
             if not a["net"] or not b["net"] or a["net"] == b["net"]:
                 continue
-            edge_mil = _gap(a, b)
+            edge_mil, pa, pb = _gap(a, b)
             if edge_mil is None:
                 continue
             pairs.append({"a": {"kind": a["kind"], "net": a["net"], "num": a.get("num")},
                           "b": {"kind": b["kind"], "net": b["net"], "num": b.get("num")},
                           "edge_mil": round(edge_mil, 2),
-                          "edge_mm": round(edge_mil * 0.0254, 3)})
+                          "edge_mm": round(edge_mil * 0.0254, 3),
+                          "pa": [round(pa[0], 2), round(pa[1], 2)] if pa else None,
+                          "pb": [round(pb[0], 2), round(pb[1], 2)] if pb else None})
     pairs.sort(key=lambda p: p["edge_mil"])
 
     # Per-net-pair minimum, so a rule can ask "how far is net A from net B?"
@@ -418,6 +484,8 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             "pads": pads, "vias": vias,
             "traces": traces, "pours": pours,
             "outline_points": len(outline_pts), "outline_layer": "OUTLINE (layerId=11)",
+            # the actual board polygon, so a report can DRAW the board
+            "outline_polygon": [[float(x), float(y)] for x, y in outline_pts],
             "bbox_mil": bbox, "edge_distances": edge_distances[:20],
             "min_pad_to_edge_mm": edge_distances[0]["edge_mm"] if edge_distances else None,
             "min_pad_to_edge_owner": ({"kind": edge_distances[0]["kind"],

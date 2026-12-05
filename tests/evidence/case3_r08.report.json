@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-05T06:59:00.441499+00:00",
+  "generated_at": "2026-12-05T08:04:21.443809+00:00",
   "project": {
     "name": "case3_boundary",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\case3_boundary"
@@ -21,6 +21,7 @@
         "reason": "declared ref not present in real editor netlist"
       }
     ],
+    "inferred_merged": false,
     "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
   },
   "summary": {
@@ -54,6 +55,12 @@
     "rules_hit": [
       "R08"
     ],
-    "note": "Untested rules mean no evidence was supplied; not a pass."
-  }
+    "rules_automatically_evaluable": [
+      "R08"
+    ],
+    "rules_evaluable_count": 1,
+    "blocked_by_design_intent": {},
+    "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
+  },
+  "questions": []
 }

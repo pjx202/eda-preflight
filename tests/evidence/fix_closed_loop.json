@@ -1,0 +1,176 @@
+{
+  "ok": true,
+  "fixes": [
+    {
+      "rule": "R07",
+      "severity": "critical",
+      "title": "HV 与 GND 间距不足",
+      "refs": [
+        "C2",
+        "Q1"
+      ],
+      "source_finding": "HV 与 GND 间距不足",
+      "action": "把 HV 的铜箔相对 GND 再拉开 1.2 mm（实测 0.8 mm，要求 ≥ 2.0 mm）",
+      "current": {
+        "actual_mm": 0.8,
+        "required_mm": 2.0,
+        "basis": "declared_only_no_pcb_geometry"
+      },
+      "target": {
+        "actual_mm": 2.0
+      },
+      "arithmetic": "实测 0.8 mm（铜箔边缘对边缘，来自 .epcb2），安规要求 2.0 mm，差 1.2 mm",
+      "apply_kind": "board",
+      "apply_target": {
+        "kind": "move_copper"
+      }
+    },
+    {
+      "rule": "R01",
+      "severity": "high",
+      "title": "C2 直流偏压下有效容值不足",
+      "refs": [
+        "C2"
+      ],
+      "source_finding": "C2 直流偏压下有效容值不足",
+      "action": "把 C2 换成 22uF / X7R / 16 V",
+      "current": {
+        "vrated": 10,
+        "dielectric": "Y5V",
+        "value": "22uF"
+      },
+      "target": {
+        "vrated": 16,
+        "dielectric": "X7R"
+      },
+      "arithmetic": "介质 X7R、耐压 16 V 时偏压比 0.50，有效容值 1.54e-05 F ≥ 目标 1.5e-05 F",
+      "also_consider": "介质为 Y5V 时只提耐压没有意义：Y5V 在 80% 偏压下有效容值只剩 8%，必须换介质",
+      "apply_kind": "parameter",
+      "apply_target": {
+        "kind": "cap_vrated",
+        "ref": "C2",
+        "vrated": 16,
+        "dielectric": "X7R"
+      }
+    },
+    {
+      "rule": "R09",
+      "severity": "high",
+      "title": "MOS Q1 功耗或耐压裕量不足",
+      "refs": [
+        "Q1"
+      ],
+      "source_finding": "MOS Q1 功耗或耐压裕量不足",
+      "action": "按 SOA 重选 Q1：提高封装耗散能力或改用更低 Rds(on) 的型号",
+      "current": {
+        "ref": "Q1",
+        "I_rms": 1.8,
+        "Vds_peak": 28,
+        "Vds_rated": 30,
+        "Rds_on": 0.09,
+        "P_cond": 0.2916,
+        "P_max": 50.0,
+        "package_declared": "sot23",
+        "package_from_netlist": "to247",
+        "netlist_footprint": "TO-247-3_L15.8-W5.0-P5.44-L-1",
+        "package_conflict": true,
+        "P_max_basis": "netlist_footprint",
+        "issues": [
+          "vds"
+        ]
+      },
+      "target": {
+        "P_max": 50.0
+      },
+      "arithmetic": "P_cond = 0.2916 W，封装上限 50.0 W（netlist_footprint）",
+      "apply_kind": "board",
+      "apply_target": {
+        "kind": "reselect_mosfet"
+      }
+    }
+  ],
+  "applied": [
+    "C2 耐压改为 16 V（介质改为 X7R）"
+  ],
+  "before": 3,
+  "after": 2,
+  "remaining_findings": [
+    {
+      "rule": "R07",
+      "severity": "critical",
+      "confidence": "medium",
+      "title": "HV 与 GND 间距不足",
+      "evidence": {
+        "Vdiff": 310,
+        "required_mm": 2.0,
+        "actual_mm": 0.8,
+        "measurement_basis": "declared_only_no_pcb_geometry",
+        "declared_clearance_mm": 0.8,
+        "outline_points": 0,
+        "pcb_bytes": null,
+        "net_hv": "HV",
+        "net_lv": "GND"
+      },
+      "suggestion": "加大间距至 ≥2.0mm，按 IEC 60664 复核。",
+      "source": "<netlist+datasheet>",
+      "verified_components": [
+        {
+          "ref": "Q1",
+          "part": "HY5204",
+          "footprint": "TO-247-3_L15.8-W5.0-P5.44-L-1",
+          "datasheet": "",
+          "supplier_part": "C9900006698",
+          "net_id": "gge6"
+        },
+        {
+          "ref": "C2",
+          "part": "MLCC",
+          "footprint": "C0805",
+          "datasheet": "",
+          "supplier_part": "C9900135918",
+          "net_id": "gge2"
+        }
+      ]
+    },
+    {
+      "rule": "R09",
+      "severity": "high",
+      "confidence": "medium",
+      "title": "MOS Q1 功耗或耐压裕量不足",
+      "evidence": {
+        "ref": "Q1",
+        "I_rms": 1.8,
+        "Vds_peak": 28,
+        "Vds_rated": 30,
+        "Rds_on": 0.09,
+        "P_cond": 0.2916,
+        "P_max": 50.0,
+        "package_declared": "sot23",
+        "package_from_netlist": "to247",
+        "netlist_footprint": "TO-247-3_L15.8-W5.0-P5.44-L-1",
+        "package_conflict": true,
+        "P_max_basis": "netlist_footprint",
+        "issues": [
+          "vds"
+        ]
+      },
+      "suggestion": "选更低 Rds(on)/更高耐压器件；复核 SOA 曲线。",
+      "source": "<netlist+datasheet>",
+      "verified_components": [
+        {
+          "ref": "Q1",
+          "part": "HY5204",
+          "footprint": "TO-247-3_L15.8-W5.0-P5.44-L-1",
+          "datasheet": "",
+          "supplier_part": "C9900006698",
+          "net_id": "gge6"
+        }
+      ]
+    }
+  ],
+  "board_edits_needed": [
+    "R07",
+    "R09"
+  ],
+  "principle": "Parameter-level fixes are applied and the board is re-audited. Findings that need the board itself changed (copper, footprint, schematic style) are listed and NOT counted as fixed."
+}

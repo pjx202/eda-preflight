@@ -1,0 +1,67 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "generated_at": "2026-12-05T08:04:24.058708+00:00",
+  "project": {
+    "name": "known_good_mos",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_mos"
+  },
+  "gate": {
+    "blocked": false,
+    "real_netlist_components": 4,
+    "geometry_only": false,
+    "pcb_geometry_source": null,
+    "rejected_findings": [],
+    "inferred_merged": true,
+    "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
+  },
+  "summary": {
+    "total": 0,
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "findings": [],
+  "coverage": {
+    "rules_total": 9,
+    "rules_hit": [],
+    "rules_automatically_evaluable": [
+      "R01",
+      "R08"
+    ],
+    "rules_evaluable_count": 2,
+    "blocked_by_design_intent": {
+      "R02": [
+        "capacitor rated voltage / steady rail voltage"
+      ],
+      "R03": [
+        "Vref and target Vout (design intent)"
+      ],
+      "R04": [
+        "IC power net (a pin named VDD/VCC/... must be wired)"
+      ],
+      "R05": [
+        "a net that actually reaches a device pin"
+      ],
+      "R06": [
+        "two named domains to compare"
+      ],
+      "R07": [
+        "a high-voltage rail (>60V) and real PCB copper geometry"
+      ],
+      "R09": [
+        "I_rms / Vds / Rds(on) working point"
+      ]
+    },
+    "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
+  },
+  "questions": [
+    {
+      "rule": "R01/R02",
+      "ref": "C1",
+      "question": "C1 所在网络 'LOAD_OUT' 未标出直流电压，请补充 vdc",
+      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "tool": "eda-preflight",
+  "board": "known_good_stm32",
+  "what": "离线几何重建的连通性 vs 编辑器自己导出的网表，逐网络比对",
+  "identical": true,
+  "rebuilt": {
+    "VCC_3V3": [
+      "C1",
+      "C2",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "GND": [
+      "C1",
+      "C2",
+      "U1"
+    ],
+    "SDA": [
+      "R1",
+      "U1"
+    ],
+    "SCL": [
+      "R2",
+      "U1"
+    ]
+  },
+  "editor_netlist": {
+    "VCC_3V3": [
+      "C1",
+      "C2",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "GND": [
+      "C1",
+      "C2",
+      "U1"
+    ],
+    "SDA": [
+      "R1",
+      "U1"
+    ],
+    "SCL": [
+      "R2",
+      "U1"
+    ]
+  },
+  "pin_contacts": 20,
+  "ambiguities": 0
+}

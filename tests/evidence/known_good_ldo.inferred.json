@@ -1,0 +1,414 @@
+{
+  "tool": "eda-preflight",
+  "kind": "inferred",
+  "principle": "Everything here is derived from the real project files. Nothing is assumed. Items that need a human are listed in 'questions', never guessed.",
+  "catalogue": [
+    {
+      "ref": "C1",
+      "part": "CL21A106KAYNNNE",
+      "role": "capacitor",
+      "role_basis": "footprint 'C0805' matches capacitor",
+      "footprint": "C0805",
+      "datasheet": "",
+      "supplier_part": "C2980800",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      },
+      "source": "<netlist>",
+      "cap_decode": {
+        "value_f": 9.999999999999999e-06,
+        "dielectric": "X5R",
+        "vrated": 25,
+        "package": "0805",
+        "code": "Samsung CL-series ordering code",
+        "read_from": "size=21 dielectric=A value=106 voltage=A",
+        "verified": true
+      },
+      "netlist_description": null,
+      "library": null
+    },
+    {
+      "ref": "C2",
+      "part": "CL21A106KAYNNNE",
+      "role": "capacitor",
+      "role_basis": "footprint 'C0805' matches capacitor",
+      "footprint": "C0805",
+      "datasheet": "",
+      "supplier_part": "C2980800",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      },
+      "source": "<netlist>",
+      "cap_decode": {
+        "value_f": 9.999999999999999e-06,
+        "dielectric": "X5R",
+        "vrated": 25,
+        "package": "0805",
+        "code": "Samsung CL-series ordering code",
+        "read_from": "size=21 dielectric=A value=106 voltage=A",
+        "verified": true
+      },
+      "netlist_description": null,
+      "library": null
+    },
+    {
+      "ref": "C3",
+      "part": "CL10B104KB8NNNC",
+      "role": "capacitor",
+      "role_basis": "footprint 'C0603' matches capacitor",
+      "footprint": "C0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/CL10B104KB8NNNC/1943.html",
+      "supplier_part": "C1591",
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      },
+      "source": "<netlist>",
+      "cap_decode": {
+        "value_f": 1e-07,
+        "dielectric": "X7R",
+        "vrated": 50,
+        "package": "0603",
+        "code": "Samsung CL-series ordering code",
+        "read_from": "size=10 dielectric=B value=104 voltage=B",
+        "verified": true
+      },
+      "netlist_description": {
+        "value": 1.0000000000000001e-07,
+        "value_text": "100nF",
+        "vrated": 50.0,
+        "dielectric": "X7R",
+        "tolerance": "±10%"
+      },
+      "library": null
+    },
+    {
+      "ref": "R1",
+      "part": "RC0603FR-0710KL",
+      "role": "resistor",
+      "role_basis": "footprint 'R0603' matches resistor",
+      "footprint": "R0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-0710KL/99429.html",
+      "supplier_part": "C98220",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      },
+      "source": "<netlist>",
+      "res_decode": {
+        "value_ohm": 10000.0,
+        "code": "explicit resistance in the part string",
+        "read_from": "value=10K"
+      },
+      "netlist_description": {
+        "tolerance": "±1%",
+        "resistance": 10000.0,
+        "resistance_text": "10kΩ"
+      },
+      "library": null
+    },
+    {
+      "ref": "U2",
+      "part": "XC6206P332MR",
+      "role": "mosfet",
+      "role_basis": "footprint 'SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR' matches mosfet",
+      "footprint": "SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR",
+      "datasheet": "https://item.szlcsc.com/datasheet/XC6206P332MR/3142814.html",
+      "supplier_part": "C2897477",
+      "pin_names": {
+        "1": "VSS",
+        "2": "VOUT",
+        "3": "VIN"
+      },
+      "source": "<netlist>",
+      "netlist_description": null,
+      "library": null
+    }
+  ],
+  "roles": {
+    "C1": "capacitor",
+    "C2": "capacitor",
+    "C3": "capacitor",
+    "R1": "resistor",
+    "U2": "mosfet"
+  },
+  "nets": [
+    {
+      "net": "VIN_5V",
+      "members": [
+        "C1",
+        "U2"
+      ],
+      "source": "<netlist+net-name>",
+      "kind": "signal",
+      "domain": null,
+      "voltage": null,
+      "has_ic_pin": false,
+      "pull": null
+    },
+    {
+      "net": "VCC_3V3",
+      "members": [
+        "C2",
+        "C3",
+        "R1",
+        "U2"
+      ],
+      "source": "<netlist+net-name>",
+      "kind": "dc_rail",
+      "domain": "supply",
+      "voltage": 3.3,
+      "has_ic_pin": false,
+      "pull": {
+        "type": "pulldown",
+        "ref": "R1",
+        "to_net": "GND",
+        "basis": "R1 connects 'VCC_3V3' to 'GND'"
+      }
+    },
+    {
+      "net": "GND",
+      "members": [
+        "C1",
+        "C2",
+        "C3",
+        "R1",
+        "U2"
+      ],
+      "source": "<netlist+net-name>",
+      "kind": "ground",
+      "domain": "ground",
+      "voltage": 0.0,
+      "has_ic_pin": false,
+      "pull": {
+        "type": "pullup",
+        "ref": "R1",
+        "to_net": "VCC_3V3",
+        "basis": "R1 connects 'GND' to 'VCC_3V3'"
+      }
+    }
+  ],
+  "capacitors": [
+    {
+      "ref": "C1",
+      "net": "VIN_5V",
+      "role": "capacitor",
+      "source": "<netlist+part-code>",
+      "value": "10uF",
+      "value_f": 9.999999999999999e-06,
+      "value_basis": "part-number code",
+      "dielectric": "X5R",
+      "dielectric_basis": "part-number code",
+      "vrated": 25,
+      "vrated_basis": "part-number code",
+      "package": "C0805",
+      "package_basis": "netlist FootprintName",
+      "decode_read_from": "size=21 dielectric=A value=106 voltage=A",
+      "decode_code": "Samsung CL-series ordering code"
+    },
+    {
+      "ref": "C2",
+      "net": "VCC_3V3",
+      "role": "capacitor",
+      "source": "<netlist+part-code>",
+      "value": "10uF",
+      "value_f": 9.999999999999999e-06,
+      "value_basis": "part-number code",
+      "dielectric": "X5R",
+      "dielectric_basis": "part-number code",
+      "vrated": 25,
+      "vrated_basis": "part-number code",
+      "package": "C0805",
+      "package_basis": "netlist FootprintName",
+      "decode_read_from": "size=21 dielectric=A value=106 voltage=A",
+      "decode_code": "Samsung CL-series ordering code",
+      "vdc": 3.3,
+      "vdc_basis": "net name 'VCC_3V3' states 3.3V"
+    },
+    {
+      "ref": "C3",
+      "net": "VCC_3V3",
+      "role": "capacitor",
+      "source": "<netlist+part-code>",
+      "value": "100nF",
+      "value_f": 1.0000000000000001e-07,
+      "value_basis": "netlist description",
+      "dielectric": "X7R",
+      "dielectric_basis": "netlist description",
+      "vrated": 50.0,
+      "vrated_basis": "netlist description",
+      "package": "C0603",
+      "package_basis": "netlist FootprintName",
+      "netlist_description": {
+        "value": 1.0000000000000001e-07,
+        "value_text": "100nF",
+        "vrated": 50.0,
+        "dielectric": "X7R",
+        "tolerance": "±10%"
+      },
+      "decode_read_from": "size=10 dielectric=B value=104 voltage=B",
+      "decode_code": "Samsung CL-series ordering code",
+      "vdc": 3.3,
+      "vdc_basis": "net name 'VCC_3V3' states 3.3V"
+    }
+  ],
+  "ics": [],
+  "feedback_dividers": [],
+  "domains": [
+    {
+      "a": "GND",
+      "b": "VCC_3V3",
+      "domain_a": "ground",
+      "domain_b": "supply@3.3V",
+      "members": [
+        "C1",
+        "C2",
+        "C3",
+        "R1",
+        "U2"
+      ],
+      "source": "<net-name-convention+real-connectivity>"
+    }
+  ],
+  "questions": [
+    {
+      "rule": "R01/R02",
+      "ref": "C1",
+      "question": "C1 所在网络 'VIN_5V' 未标出直流电压，请补充 vdc",
+      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
+    }
+  ],
+  "coverage": {
+    "rules_total": 9,
+    "rules_automatically_evaluable": 3,
+    "rules_automatically_evaluable_list": [
+      "R01",
+      "R06",
+      "R08"
+    ],
+    "per_rule": {
+      "R01": {
+        "needs": [
+          "netlist",
+          "library"
+        ],
+        "auto": true,
+        "blocked_by": [],
+        "evidence": {
+          "capacitors": 3,
+          "capacitors_with_full_parameters": 2
+        }
+      },
+      "R02": {
+        "needs": [
+          "netlist",
+          "library"
+        ],
+        "auto": false,
+        "blocked_by": [
+          "capacitor rated voltage / steady rail voltage"
+        ],
+        "evidence": {
+          "capacitors_on_known_rails": 2
+        }
+      },
+      "R03": {
+        "needs": [
+          "netlist",
+          "design_intent"
+        ],
+        "auto": false,
+        "blocked_by": [
+          "Vref and target Vout (design intent)"
+        ],
+        "evidence": {
+          "dividers_found": 0
+        }
+      },
+      "R04": {
+        "needs": [
+          "netlist",
+          "geometry"
+        ],
+        "auto": false,
+        "blocked_by": [
+          "IC power net (a pin named VDD/VCC/... must be wired)"
+        ],
+        "evidence": {
+          "ics": 0,
+          "ics_with_power_net": 0
+        }
+      },
+      "R05": {
+        "needs": [
+          "netlist"
+        ],
+        "auto": false,
+        "blocked_by": [
+          "a net that actually reaches a device pin"
+        ],
+        "evidence": {
+          "nets_with_ic_pin": 0
+        }
+      },
+      "R06": {
+        "needs": [
+          "netlist",
+          "design_intent"
+        ],
+        "auto": true,
+        "blocked_by": [],
+        "evidence": {
+          "cross_domain_pairs": 1
+        }
+      },
+      "R07": {
+        "needs": [
+          "geometry",
+          "design_intent"
+        ],
+        "auto": false,
+        "blocked_by": [
+          "a high-voltage rail (>60V) and real PCB copper geometry"
+        ],
+        "evidence": {
+          "hv_nets": [],
+          "pcb_geometry": false
+        }
+      },
+      "R08": {
+        "needs": [
+          "netlist"
+        ],
+        "auto": true,
+        "blocked_by": [],
+        "evidence": {
+          "sheets": 2
+        }
+      },
+      "R09": {
+        "needs": [
+          "netlist",
+          "design_intent"
+        ],
+        "auto": false,
+        "blocked_by": [
+          "I_rms / Vds / Rds(on) working point"
+        ],
+        "evidence": {
+          "mosfets_in_netlist": 1
+        }
+      }
+    },
+    "note": "A rule is 'auto' only when the evidence needed to JUDGE it is present in the project files. 'blocked_by' lists what is still missing. An untested rule is never reported as a pass."
+  },
+  "evidence": {
+    "components": 5,
+    "nets_rebuilt": 3,
+    "pin_contacts": 11,
+    "netlist_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_ldo\\editor_netlist.json",
+    "decoder_disagreements": []
+  }
+}

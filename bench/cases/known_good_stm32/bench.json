@@ -4,7 +4,7 @@
   "proves": "R01/R02/R04/R05/R06/R08 在一块完全合规的板上必须全部沉默：去耦齐全、I2C 有上拉、地与 3V3 不短连、网表画法正常。",
   "why_silent": "C1 是 100nF/X7R/50V 去耦，C2 是 10uF/X5R/25V 体电容，两者都在 3V3 上且耐压余量 >= 7 倍；R1/R2 是 10k 上拉到 3V3；U1 的 VDD/VDDA 全部去耦、VSS/VSSA 全部接地；VCC_3V3 与 GND 之间只有电容耦合，不存在电气直连。",
   "built_in": "EasyEDA Pro 4.1.93 (real editor, real library parts)",
-  "project_name": "preflight_bench_known_good_stm32_1796456598198",
+  "project_name": "preflight_bench_known_good_stm32_1796457772173",
   "parts": [
     {
       "ref": "C1",
@@ -165,5 +165,5 @@
     }
   ],
   "self_check": "editor netlist matched the spec pin-by-pin",
-  "source_project": "C:\\Users\\vgghj\\Documents\\LCEDA-Pro\\projects\\preflight_bench_known_good_stm32_1796456598198"
+  "source_project": "C:\\Users\\vgghj\\Documents\\LCEDA-Pro\\projects\\preflight_bench_known_good_stm32_1796457772173"
 }

@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-05T06:58:59.495034+00:00",
+  "generated_at": "2026-12-05T08:04:20.916605+00:00",
   "project": {
     "name": "live_project",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project"
@@ -12,6 +12,7 @@
     "geometry_only": false,
     "pcb_geometry_source": null,
     "rejected_findings": [],
+    "inferred_merged": false,
     "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
   },
   "summary": {
@@ -25,6 +26,10 @@
   "coverage": {
     "rules_total": 9,
     "rules_hit": [],
-    "note": "Untested rules mean no evidence was supplied; not a pass."
-  }
+    "rules_automatically_evaluable": [],
+    "rules_evaluable_count": 0,
+    "blocked_by_design_intent": {},
+    "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
+  },
+  "questions": []
 }

@@ -1,0 +1,44 @@
+{
+  "slug": "known_good_mos",
+  "title": "N-MOS 负载开关（合规样例）",
+  "proves": "含 MOSFET 的板：R01/R04/R06/R09 不得误报。Q1 的栅极有 100k 下拉到地、串 10k 信号电阻，源极接地，漏极接负载；C1 是负载端去耦。R09 需要工作点，文件里读不到就不下结论——这是「无证据不下结论」的回归。",
+  "why_silent": "R1 100k 从 GATE_Q1 到 GND，保证上电默认关断；R2 10k 从 EN_SW 到 GATE_Q1 隔离驱动源；C1 100nF/50V 在 LOAD_OUT 去耦；Q1 源极接地，漏极接负载。跨域的只有电阻与电容这类常规耦合，没有直接短接。",
+  "stub": 40,
+  "parts": [
+    { "ref": "Q1", "key": "AO3400A",          "x": 2400, "y": 2400, "desc": "N-MOS 30V 27mΩ" },
+    { "ref": "R1", "key": "RC0603FR-07100KL", "x": 3300, "y": 2400, "desc": "100k 栅极下拉" },
+    { "ref": "R2", "key": "RC0603FR-0710KL",  "x": 4200, "y": 2400, "desc": "10k 栅极串联电阻" },
+    { "ref": "C1", "key": "CL10B104KB8NNNC",  "x": 2400, "y": 3300, "desc": "100nF X7R 50V 负载去耦" }
+  ],
+  "nets": [
+    {
+      "net": "EN_SW",
+      "pins": [
+        { "ref": "R2", "pin": "1" }
+      ]
+    },
+    {
+      "net": "GATE_Q1",
+      "pins": [
+        { "ref": "R1", "pin": "1" },
+        { "ref": "R2", "pin": "2" },
+        { "ref": "Q1", "pin": "1" }
+      ]
+    },
+    {
+      "net": "LOAD_OUT",
+      "pins": [
+        { "ref": "Q1", "pin": "3" },
+        { "ref": "C1", "pin": "1" }
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        { "ref": "R1", "pin": "2" },
+        { "ref": "Q1", "pin": "2" },
+        { "ref": "C1", "pin": "2" }
+      ]
+    }
+  ]
+}

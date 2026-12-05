@@ -1,0 +1,85 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "kind": "decoder_crosscheck",
+  "principle": "The part-number decoder is only allowed to speak about parts whose code has been verified against the vendor's own library description. Anything it cannot decode is asked for, never guessed.",
+  "checked": 5,
+  "rows": [
+    {
+      "part": "CL10B104KB8NNNC",
+      "library": {
+        "value": "100nF",
+        "vrated": 50,
+        "dielectric": "X7R",
+        "footprint": "C0603"
+      },
+      "decoded": {
+        "value": "100nF",
+        "vrated": 50,
+        "dielectric": "X7R",
+        "package": "0603"
+      }
+    },
+    {
+      "part": "CL10A105KP8NNNC",
+      "library": {
+        "value": "1uF",
+        "vrated": 10,
+        "dielectric": "X5R",
+        "footprint": "C0603"
+      },
+      "decoded": {
+        "value": "1uF",
+        "vrated": 10,
+        "dielectric": "X5R",
+        "package": "0603"
+      }
+    },
+    {
+      "part": "CL10B102KB8NNNC",
+      "library": {
+        "value": "1nF",
+        "vrated": 50,
+        "dielectric": "X7R",
+        "footprint": "C0603"
+      },
+      "decoded": {
+        "value": "1nF",
+        "vrated": 50,
+        "dielectric": "X7R",
+        "package": "0603"
+      }
+    },
+    {
+      "part": "CL10C102JB8NNNC",
+      "library": {
+        "value": "1nF",
+        "vrated": 50,
+        "dielectric": "C0G",
+        "footprint": "C0603"
+      },
+      "decoded": {
+        "value": "1nF",
+        "vrated": 50,
+        "dielectric": "C0G",
+        "package": "0603"
+      }
+    },
+    {
+      "part": "CL21A106KAYNNNE",
+      "library": {
+        "value": "10uF",
+        "vrated": 25,
+        "dielectric": "X5R",
+        "footprint": "C0805"
+      },
+      "decoded": {
+        "value": "10uF",
+        "vrated": 25,
+        "dielectric": "X5R",
+        "package": "0805"
+      }
+    }
+  ],
+  "failures": []
+}

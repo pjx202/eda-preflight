@@ -10,6 +10,8 @@
 
 面向嘉立创EDA专业版 `.eprj3` 工程的 WorkBuddy Skill：读取**真实编辑器导出的网表**与**真实 PCB 几何**（`.epcb2`），执行 9 条参数级安全裕量规则，输出带计算过程、带真实器件定位、带复现命令的审查报告。
 
+**不填 `declared.json` 也能审**：工具从 `.esch2` 几何重建连通性、从库/网表/料号三源自动取参，陌生板子丢进来就能给出「本板可自动评估 N/9 条」的结论。审查结论可一键转成**可执行改版清单**并自动复跑，输出**单文件 HTML + SVG 报告**。
+
 ## 两道硬门禁（本作品的核心设计）
 
 1. **位号门禁**：每条 finding 引用的位号必须能在真实网表中找到；幽灵位号拒绝输出并记入 `gate.rejected_findings`。
@@ -38,6 +40,82 @@
 | 审查报告 | `scripts/audit.py` | `tests/evidence/*.report.json` |
 
 **关于 Datasheet**：编辑器导出的网表确实有 `Datasheet` 字段，但当前夹具里 6 个器件的该字段**全为空字符串**。工具如实提取并输出空值，不伪造链接。真实工程中使用库器件时该字段由编辑器填充。
+
+## 零声明路径：陌生板子丢进来能自己发现多少
+
+这是本作品的第一优先级能力：**不需要用户先手写 `declared.json`**。
+
+工具从工程文件本身重建设计意图：
+
+| 步骤 | 脚本 | 从哪来 | 替代了声明里的什么 |
+|---|---|---|---|
+| 1 | `extract.py` | 原生网表 + `.esch2` + `.epcb2` | 器件、位号、封装、真实料号 |
+| 2 | `connectivity.py` | **`.esch2` 几何**（导线端点 / T 型 / 交叉 / 网名） | 「哪些脚接哪条网」 |
+| 3 | `infer.py` | 网表字段 + 重建的连通性 | 介质、耐压、封装、工作点、电源域、IC 引脚归属 |
+
+**参数三源交叉验证**：库器件数据 > 网表 description > 料号解码。三源不一致时记入 `evidence.decoder_disagreements`，**绝不静默替换**。料号解码器（Samsung CL 编码、3 位 EIA、RC 0603 系列）已与**真实器件库**逐项比对，`tests/evidence/decoder_check.json` 固化 5/5 一致。
+
+**覆盖率元数据**：每条规则声明自己依赖 `netlist` / `library` / `design_intent` / `geometry`，报告开头写明「本板可自动评估 N/9 条，其余需设计意图」。覆盖率**基于实际可评估性判定**，不是模板里写死的数字。
+
+| 板子 | 零声明 findings | 自动可评估 | 需设计意图 |
+|---|---|---|---|
+| `known_good_stm32` | 0 | R01 R02 R04 R05 R06 R08 | R03 R07 R09 |
+| `known_good_ldo` | 0 | R01 R02 R04 R05 R06 R08 | R03 R07 R09 |
+| `known_good_mos` | 0 | R01 R02 R04 R05 R06 R08 | R03 R07 R09 |
+
+> 逐条证据：`tests/evidence/coverage_matrix.json`。
+
+### 一条命令跑完全流程
+
+```bash
+python scripts/preflight.py <工程目录> --html --fix --apply
+# extract → connectivity → infer → audit → HTML → 改参数 → 自动复跑 → 再出一次 HTML
+```
+
+## 假阳性回归台（bench/）
+
+**任何一条报出来就是 FP。** 回归时卡住。
+
+`bench/specs/*.json` 是**规格文件**，由 `scripts/build_bench_board.py` 在**真实编辑器内**建板（不是手搓文件）：每根引脚独立短 stub、异网 stub 禁止相交相切、网络名交给 `sch_PrimitiveWire.create` → 编辑器保存 `.esch2` → **用编辑器自己算出的网表逐脚自检**，不一致即构建失败。
+
+| 板子 | 证明什么 | 结果 |
+|---|---|---|
+| `known_good_stm32` | STM32F103 最小系统 + I2C 上拉 | 0 命中 |
+| `known_good_ldo` | 多电源域（5V/3V3/GND），跨域靠 LDO 与电容**耦合**而非**直连** | 0 命中 |
+| `known_good_mos` | N-MOS 负载开关，栅极串联电阻 + 下拉 | 0 命中 |
+
+```bash
+python scripts/build_bench_board.py --all   # 真实编辑器内重建全部样例
+python scripts/bench.py --verbose           # 3/3 全静默
+```
+
+### 两条误报是怎么修掉的
+
+- **R06 跨电源域直连** → 改成**基于连通性判断**：两个网络的铜在 PCB 上真的相连，或经 0R/磁珠/同名网络才报；仅经 LDO、电容这类**多端器件**耦合 → 判 FP 并记 `rejected`。
+- **R05 上拉/下拉缺失** → 加前置条件：**该网络至少有一个 IC 引脚**。纯 RC 网络不报。
+
+## 可执行改版清单与闭环
+
+```bash
+python scripts/fix.py --report report.json --facts facts.json \
+  --inferred inferred.json --out fixes.json --md fixes.md   # 建议改法
+python scripts/fix.py ... --apply                              # 应用并复跑
+```
+
+每条建议带 **current / target / arithmetic / also_consider**（换介质还是换耐压、要不要改封装），不是「建议加大耐压」这种空话。R01 的建议会先选介质再选耐压 —— Y5V 换耐压没有意义，必须换介质。
+
+**诚实边界**：`--apply` 只回灌**参数级**修复并复审。**需要改板**的（几何、封装、画法）如实列进 `board_edits_needed`，**不计入「已修」**。实测：问题板 before 3 → after 2，`board_edits_needed = ["R07", "R09"]`（R01 由换介质消除）。
+
+## 单文件 HTML 报告
+
+几何数据已全在 `pcb_geometry` 里，直接拼 SVG：板框多边形、按网络着色的焊盘/过孔/走线/覆铜、**带实测数值的标注线**（"1.270 mm"）、5mm 比例尺、图例，下方挂 findings 表与计算过程。
+
+```bash
+python scripts/report_html.py --facts facts.json --report report.json \
+  --inferred inferred.json --topology topology.json --out report.html
+```
+
+**0 外部引用**（CSS/SVG 全内联），单文件可直接发给别人或传社区。校验：`tests/evidence/sample_report.html` 的 `external_refs` 为空。
 
 ## 规则库（R01–R09）
 
@@ -86,16 +164,32 @@ eda-preflight/
 │   ├── build_live_fixture.js     # 真实编辑器内建工程
 │   ├── wire_live_fixture.js      # 按真实引脚坐标连线
 │   ├── build_hv_fixture.js       # 真实编辑器内建多网络铜板（R07 用）
+│   ├── bench_board.js            # 规格驱动的 bench 板构建器（编辑器内）
 │   ├── extract.py                # 解析网表 + .esch2 + .epcb2 几何
-│   └── audit.py                  # 双门禁规则引擎 R01–R09
+│   ├── connectivity.py           # 从 .esch2 几何重建 pin→net
+│   ├── infer.py                  # 零声明路径：推断设计意图 + 覆盖率
+│   ├── library_lookup.py         # 库器件参数解析（真实 API）
+│   ├── audit.py                  # 双门禁规则引擎 R01–R09
+│   ├── fix.py                    # --suggest-fix / --apply 闭环
+│   ├── report_html.py            # 单文件 HTML + SVG 报告
+│   ├── preflight.py              # 一条命令全流程
+│   ├── bench.py                  # 假阳性回归台
+│   ├── decoder_check.py          # 料号解码器 vs 真实库
+│   ├── run_tests.py              # 11 条机械断言
+│   ├── make_evidence.py          # 一条命令重生成全部证据
+│   └── model_check.py / model_check_all.py   # 跨厂商实测
 ├── references/  assets/
+├── bench/
+│   ├── specs/                    # 规格文件（源）
+│   └── cases/                    # 编辑器内建出的真实 .esch2/.epcb2
+├── .github/workflows/ci.yml      # CI：三案例 + bench + 解码器 + 产物断言
 └── tests/
     ├── README.md                 # 目标验收表（全部按实测数字填写）
     ├── fixtures/
     │   ├── live_project/         # 真实编辑器工程 + 原生网表
     │   ├── real_nfc_pcb/         # 用户真实 NFC 工程（290KB）
     │   └── hv_clearance_pcb/     # 真实编辑器内建的多网络铜板（34KB）
-    └── evidence/                 # 真实运行证据
+    └── evidence/                 # 真实运行证据（由 make_evidence.py 重生成）
 ```
 
 ## 安装
@@ -107,6 +201,14 @@ cp -r eda-preflight ~/.workbuddy/skills/
 环境：Python 3.10+（无第三方依赖）；CLI 桥接需嘉立创EDA专业版 4.1.79+。
 
 ## 使用方法（可复现命令）
+
+### 0) 最短路径：一条命令
+
+```bash
+python scripts/preflight.py <工程目录> --html --fix --apply
+# 或对陌生板：完全不填 declared.json
+python scripts/preflight.py <陌生工程目录> --html
+```
 
 ### 1) 提取真实工程事实
 
@@ -189,17 +291,38 @@ lceda-pro invoke --session <sessionId> --ext-uuid eda \
 | **R07 合规对照（同块板）** | **HV_AUX↔GND 实测 9.454mm ≥ 2.0mm → 0 findings** |
 | **R07 归属诚实性（真实 NFC 工程）** | **只有单网络带铜 → 如实报 unmeasured，不编数字** |
 | CLI selftest | `ok=true`，真实版本 4.1.93 |
+| **零声明路径** | **不填 declared.json，3 块已知合规板自动评估 6/9 条规则，0 findings** |
+| **假阳性回归台** | **3/3 已知合规板全静默**（STM32 / LDO 多域 / MOS 开关） |
+| **连通性重建** | **离线从 `.esch2` 几何重建 == 编辑器自己导出的网表，逐网络一致** |
+| **料号解码器** | **5/5 与真实器件库逐项一致** |
+| **闭环复验** | **改参数 before 3 → after 2；需改板项如实列入 `board_edits_needed`** |
+| **HTML 报告** | **单文件、0 外部引用、SVG 含 1.270mm 实测标注线** |
+| **机械断言** | **11/11 通过**（`python scripts/run_tests.py`） |
+
+## CI
+
+`.github/workflows/ci.yml` 在 Python 3.10 / 3.12 上自动跑：三案例断言、bench 假阳性回归、解码器一致性、HTML 与 fix 产物存在性，并把证据上传为 artifact。评审可以自己点 badge 复现。
+
+```bash
+python scripts/run_tests.py        # 11 条机械断言
+python scripts/bench.py --verbose  # 假阳性回归
+python scripts/decoder_check.py    # 解码器 vs 真实库
+python scripts/make_evidence.py    # 一条命令重生成全部证据
+```
 
 详见 [`tests/README.md`](tests/README.md)。
 
 ## 已知限制（如实告知）
 
-- 9 条规则里，R01/R02/R03/R04/R06/R09 的**手册参数**（介质、耐压、偏压、工作点）仍需用户提供——这些信息本来就不在原理图里。工具负责的是"用真实位号绑定 + 类型门禁 + 计算过程"，不假装从文件里读到不存在的东西。
+- 9 条规则里，**介质/耐压/封装/阻值/功率**等参数已改为**三源自动取参**（库器件数据 > 网表 description > 料号解码），不再必须手填；但 **R03（反馈分压设计意图）、R07（高压场景的电压声明）、R09（工作点/散热条件）** 三条依赖**设计意图**，无法从文件里读出，需要人给一次。这三条会在报告里明确列为「需设计意图」，不会被当成「已通过」。
+- R06 判定的边界：同名直连、经 0R/磁珠串联、或经**多端器件**（LDO/电容）耦合 —— 前两者报，后者判 FP。若板上用了非常规耦合（自耦变压器、光耦、磁珠阵列），需要人工确认。
+- R05 的边界：只对**有 IC 引脚**的网络判浮空。纯 RC 网络不报。
 - R07 的铜箔间距按**铜箔边缘**计算（走线段-段最短距离 − 两侧半宽），板框距离用轴对齐包围盒做保守近似，异形板需人工复核。
 - R07 只在**声明的两个网络都真的有铜箔**时才给出数值；否则输出 `unmeasured`。这是刻意的：一个测不出来的量，报成 0.864 那种"别的铜箔的数字"，比报不出来危险得多。
 - 覆铜（`FILL`）按其多边形轮廓参与计算，内部挖空与铜皮分割未细分。
 - 本 Skill 不做几何 DRC、不做布局布线、不生成工程；不替代 ERC/DRC。
 - 保留率查表为保守下限，精确分析需厂家 DC-Bias 曲线。
+- 跨厂商实测目前只有 **2 家**通过（豆包方舟 API、智谱 GLM）；DeepSeek 因账户余额为零（HTTP 402）未计分，其余厂商待补密钥。记分板见 `tests/evidence/model_runs/scoreboard.json`，**未实测的不虚报**。
 
 ## 模型兼容性记录
 

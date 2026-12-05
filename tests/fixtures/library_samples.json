@@ -1,0 +1,46 @@
+{
+  "_source": "EasyEDA Pro 4.1.93 device library, queried through eda.lib_Device.search / getByLcscIds on 2026-12-05. These are the vendor's own structured descriptions, recorded so the part-number decoder can be checked against them offline.",
+  "_note": "C2980800 and C15840/C15850 both map to CL21A106KAYNNNE; the record with a description is the one used as the sample.",
+  "parts": {
+    "CL10B104KB8NNNC": {
+      "supplier": "C1591",
+      "library_description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "value": 1e-07,
+      "vrated": 50,
+      "dielectric": "X7R",
+      "footprint": "C0603"
+    },
+    "CL10A105KP8NNNC": {
+      "supplier": "C26413",
+      "library_description": "容值:1uF;精度:±10%;额定电压:10V;温度系数:X5R;",
+      "value": 1e-06,
+      "vrated": 10,
+      "dielectric": "X5R",
+      "footprint": "C0603"
+    },
+    "CL10B102KB8NNNC": {
+      "supplier": "C1588",
+      "library_description": "容值:1nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "value": 1e-09,
+      "vrated": 50,
+      "dielectric": "X7R",
+      "footprint": "C0603"
+    },
+    "CL10C102JB8NNNC": {
+      "supplier": "C163508",
+      "library_description": "容值:1nF;精度:±5%;额定电压:50V;温度系数:C0G;",
+      "value": 1e-09,
+      "vrated": 50,
+      "dielectric": "C0G",
+      "footprint": "C0603"
+    },
+    "CL21A106KAYNNNE": {
+      "supplier": "C15850",
+      "library_description": "容值:10uF;精度:±10%;额定电压:25V;温度系数:X5R;",
+      "value": 1e-05,
+      "vrated": 25,
+      "dielectric": "X5R",
+      "footprint": "C0805"
+    }
+  }
+}

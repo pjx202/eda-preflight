@@ -1,0 +1,96 @@
+{
+  "slug": "known_good_mos",
+  "title": "N-MOS 负载开关（合规样例）",
+  "proves": "含 MOSFET 的板：R01/R04/R06/R09 不得误报。Q1 的栅极有 100k 下拉到地、串 10k 信号电阻，源极接地，漏极接负载；C1 是负载端去耦。R09 需要工作点，文件里读不到就不下结论——这是「无证据不下结论」的回归。",
+  "why_silent": "R1 100k 从 GATE_Q1 到 GND，保证上电默认关断；R2 10k 从 EN_SW 到 GATE_Q1 隔离驱动源；C1 100nF/50V 在 LOAD_OUT 去耦；Q1 源极接地，漏极接负载。跨域的只有电阻与电容这类常规耦合，没有直接短接。",
+  "built_in": "EasyEDA Pro 4.1.93 (real editor, real library parts)",
+  "project_name": "preflight_bench_known_good_mos_1796457739366",
+  "parts": [
+    {
+      "ref": "Q1",
+      "device": "AO3400A",
+      "supplier": "C700953",
+      "description": "数量:1个N沟道;漏源电压(Vdss):30V;连续漏极电流(Id):5.2A;导通电阻(RDS(on)):27mΩ@4.5V;耗散功率(Pd):1W;阈值电压(Vgs(th)):850mV;",
+      "footprint": "SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR"
+    },
+    {
+      "ref": "R1",
+      "device": "RC0603FR-07100KL",
+      "supplier": "C14675",
+      "description": "电阻类型:厚膜电阻;阻值:100kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "footprint": "R0603"
+    },
+    {
+      "ref": "R2",
+      "device": "RC0603FR-0710KL",
+      "supplier": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "footprint": "R0603"
+    },
+    {
+      "ref": "C1",
+      "device": "CL10B104KB8NNNC",
+      "supplier": "C1591",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "footprint": "C0603"
+    }
+  ],
+  "nets": [
+    {
+      "net": "EN_SW",
+      "pins": [
+        "R2.1"
+      ]
+    },
+    {
+      "net": "GATE_Q1",
+      "pins": [
+        "R1.1"
+      ]
+    },
+    {
+      "net": "GATE_Q1",
+      "pins": [
+        "R2.2"
+      ]
+    },
+    {
+      "net": "GATE_Q1",
+      "pins": [
+        "Q1.G"
+      ]
+    },
+    {
+      "net": "LOAD_OUT",
+      "pins": [
+        "Q1.D"
+      ]
+    },
+    {
+      "net": "LOAD_OUT",
+      "pins": [
+        "C1.1"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "R1.2"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "Q1.S"
+      ]
+    },
+    {
+      "net": "GND",
+      "pins": [
+        "C1.2"
+      ]
+    }
+  ],
+  "self_check": "editor netlist matched the spec pin-by-pin",
+  "source_project": "C:\\Users\\vgghj\\Documents\\LCEDA-Pro\\projects\\preflight_bench_known_good_mos_1796457739366"
+}

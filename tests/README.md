@@ -1,10 +1,16 @@
 # 测试案例与运行证据（真实工程版）
 
-所有数字均来自 `evidence/` 下已落盘的 JSON，不是手算或预估。本目录含**三套真实夹具**：
+所有数字均来自 `evidence/` 下已落盘的 JSON，不是手算或预估。
+
+> **本目录全部证据由 `python scripts/make_evidence.py` 一条命令重生成。**
+> 任何一个数字都不是手写的：脚本跑真实夹具、真实解码器、真实 bench、真实闭环，然后把产物写进 `evidence/`。CI 也会跑这条命令。
+
+本目录含**三套真实夹具 + 三块真实编辑器内建的 bench 板**：
 
 1. `fixtures/live_project/` — `lceda-pro` 在真实编辑器内创建的工程，含 6 个真实库器件、10 条真实 WIRE、36KB 原生网表。
 2. `fixtures/real_nfc_pcb/` — 用户在嘉立创EDA画的 NFC 工程，含 290KB 真实 PCB（板框 5 点、4 焊盘、3 过孔、3 条铜走线）。
 3. `fixtures/hv_clearance_pcb/` — 在**真实编辑器内**用 `eda.pcb_Primitive*` 建的多网络铜板（34KB），三个网络各自带真实铜箔：HV_BUS / GND / HV_AUX。由 `scripts/build_hv_fixture.js` 生成。
+4. `../bench/cases/` — **3 块已知合规板**，由 `scripts/build_bench_board.py` 在真实编辑器内按规格文件建出，编辑器自身网表逐脚自检通过。
 
 ## 目标验收表
 
@@ -21,8 +27,15 @@
 | **R07 跨网络实测（多网络铜板）** | 从 PCB 文件自测两个网络之间的铜箔间距 | 命中且来源=epcb2 | **HV_BUS↔GND 实测 1.27mm < 2.0mm，critical** ✅ | `evidence/hv_clearance.report.json` |
 | **R07 合规对照（同块板）** | 同一块板上的合规网络对不应误报 | total = 0 | **0（HV_AUX↔GND 实测 9.454mm）** ✅ | `evidence/hv_clearance_safe.report.json` |
 | **R07 归属诚实性（真实 NFC 工程）** | 测不出来的量不得编数字 | total=0 且报 unmeasured | **0 / unmeasured** ✅ | `evidence/real_nfc_pcb.report.json` |
+| **零声明路径（3 块板）** | 不填 declared.json 也能审 | total=0 且 auto ≥ 5 | **0 / 0 / 0，auto=6** ✅ | `evidence/*_ldo.stm32.mos.zero_decl.report.json`、`evidence/coverage_matrix.json` |
+| **连通性重建 = 编辑器网表** | 离线几何重建不得与编辑器打架 | 逐网络完全一致 | **一致，pin_contacts=20，ambiguities=0** ✅ | `evidence/connectivity_vs_editor.json` |
+| **假阳性回归台** | 已知合规板任何一条报出来就是 FP | 0 命中 | **3/3 全静默** ✅ | `evidence/bench.json` |
+| **料号解码器 vs 真实库** | 解码不得靠猜 | 逐项一致 | **5/5** ✅ | `evidence/decoder_check.json` |
+| **闭环复验** | 改参数后要真的清掉问题 | after < before | **before 3 → after 2，board_edits_needed=[R07,R09]** ✅ | `evidence/fix_closed_loop.json` |
+| **单文件 HTML 报告** | 报告要能直接发出去 | 0 外部引用 | **0 外部引用，含 1.270mm 实测标注线** ✅ | `evidence/sample_report.html` |
 | CLI 真实接入 | 编辑器内建工程+导出网表 | ok=true, 6 器件 | **通过** ✅ | `evidence/live_build_raw.txt` |
 | CLI selftest | 连通性与 API 可调用 | ok=true, 版本非空 | **4.1.93** ✅ | `evidence/selftest_evidence.json` |
+| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **11/11** ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）
 
@@ -100,6 +113,15 @@ CLI selftest 在复用会话上部分业务 API 可能返回错误（多次 `ope
 ## 运行命令
 
 ```bash
+# 0) 一条命令重生成全部证据（本目录所有数字的来源）
+python scripts/make_evidence.py
+
+# 0b) 11 条机械断言（CI 跑的就是它）
+python scripts/run_tests.py
+
+# 0c) 假阳性回归台
+python scripts/bench.py --verbose
+
 # 1. 提取三套夹具
 python scripts/extract.py tests/fixtures/live_project --out facts.json
 python scripts/extract.py tests/fixtures/real_nfc_pcb --out pcb.facts.json
@@ -119,7 +141,15 @@ python scripts/audit.py --facts hv.facts.json --declared tests/fixtures/hv_clear
 python scripts/audit.py --facts hv.facts.json --declared tests/fixtures/hv_clearance_pcb/declared_hv_safe.json --out hv_safe.json
 python scripts/audit.py --facts pcb.facts.json --declared tests/fixtures/real_nfc_pcb/declared_pcb.json --out pcb.json
 
-# 5. CLI 自测
+# 5. 零声明路径（不填 declared.json）
+python scripts/preflight.py bench/cases/known_good_ldo --html --out /tmp/ldo
+python scripts/preflight.py bench/cases/known_good_mos --html --out /tmp/mos
+
+# 6. 闭环：建议 → 应用 → 复跑
+python scripts/preflight.py tests/fixtures/live_project \
+  --declared tests/case2_unsafe/declared.json --fix --apply --out /tmp/loop
+
+# 7. CLI 自测
 python scripts/cli_bridge.py --selftest --workdir tests/evidence
 ```
 

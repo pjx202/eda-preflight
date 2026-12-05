@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+"""Render an audit report as ONE self-contained HTML file.
+
+WHY
+---
+A report that only exists as JSON is unreadable for the person it is
+supposed to help: a board reviewer, a hardware lead, a competition judge.
+The data for a drawing is already there -- `pcb_geometry` carries the board
+outline, every pad, via, trace and pour, each one attributed to its own
+net, plus the measured copper-edge distance between two nets.
+
+So the report DRAWS the board: the outline, the copper in net colours, the
+two nets of the offending pair highlighted, and a dimension line carrying
+the measured clearance. Under it hang the findings with their arithmetic,
+the coverage (which rules could actually run), the questions the tool still
+needs answered, and the gate rejections (what was checked and dropped).
+
+Everything is inlined -- no CDN, no fonts, no images -- so the file can be
+opened from a USB stick, attached to a mail, or pasted into a PR.
+
+Usage:
+    python report_html.py --facts facts.json --report report.json
+                          [--inferred inferred.json] [--topology topology.json]
+                          [--out report.html] [--title "..."]
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+MIL_MM = 0.0254
+
+SEVERITY_COLOR = {
+    "critical": "#c92a2a",
+    "high": "#e8590c",
+    "medium": "#f08c00",
+    "low": "#2f9e44",
+}
+
+NET_PALETTE = [
+    "#1c7ed6", "#e8590c", "#2f9e44", "#9c36b5", "#f03e3e",
+    "#0c8599", "#e64980", "#f59f00", "#5f3dc4", "#37b24d",
+]
+
+CSS = """
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --ink:#1a1d21; --muted:#6b7280;
+  --line:#e3e6ea; --accent:#1c7ed6; --ok:#2f9e44;
+  --head:#111418; --shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",
+  "Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+header{background:var(--head);color:#fff;padding:28px 32px 24px}
+header h1{margin:0 0 6px;font-size:22px;letter-spacing:.3px}
+header .sub{color:#aeb6c2;font-size:13px}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 20px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  box-shadow:var(--shadow);margin:0 0 18px;overflow:hidden}
+.card>h2{margin:0;padding:14px 18px;font-size:15px;border-bottom:1px solid var(--line);
+  background:#fbfcfd;display:flex;align-items:center;gap:10px}
+.card>h2 .tag{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400}
+.card .body{padding:16px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:3px 11px;
+  font-size:12.5px;background:#fff;color:#3f4650}
+.chip.on{border-color:#b2f2bb;background:#ebfbee;color:#2b8a3e}
+.chip.off{border-color:#ffd8a8;background:#fff4e6;color:#d9480f}
+.chip.blocked{border-color:#e9ecef;background:#f1f3f5;color:#868e96}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);
+  vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;
+  letter-spacing:.4px;background:#fbfcfd}
+tr:last-child td{border-bottom:none}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12.5px}
+.sev{display:inline-block;padding:1px 8px;border-radius:5px;color:#fff;
+  font-size:11.5px;font-weight:600;letter-spacing:.3px}
+.rule{font-weight:600;font-size:13px}
+.finding{border:1px solid var(--line);border-radius:8px;padding:0;
+  margin:0 0 12px;overflow:hidden}
+.finding .fh{padding:11px 14px;display:flex;gap:10px;align-items:baseline;
+  background:#fbfcfd;border-bottom:1px solid var(--line)}
+.finding .fb{padding:12px 14px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:3px 12px;font-size:13px}
+.kv div:nth-child(odd){color:var(--muted)}
+pre{margin:8px 0 0;background:#f8f9fa;border:1px solid var(--line);border-radius:6px;
+  padding:10px 12px;overflow:auto;font-size:12.5px;max-height:340px}
+.sugg{margin-top:10px;padding:9px 12px;border-left:3px solid var(--accent);
+  background:#f0f7ff;border-radius:0 6px 6px 0}
+.src{display:inline-block;font-size:11.5px;color:#5f3dc4;background:#f3f0ff;
+  border-radius:4px;padding:1px 7px}
+.empty{color:var(--muted);padding:6px 0}
+.q{border:1px solid #ffe8cc;background:#fff9f0;border-radius:7px;padding:10px 12px;
+  margin:0 0 9px}
+.q .why{color:var(--muted);font-size:12.5px;margin-top:4px}
+footer{color:var(--muted);font-size:12.5px;padding:8px 4px 0}
+svg{width:100%;height:auto;display:block;background:#fbfcfd;border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12.5px;
+  color:#3f4650}
+.legend i{display:inline-block;width:13px;height:13px;border-radius:3px;
+  margin-right:6px;vertical-align:-2px}
+.note{font-size:12.5px;color:var(--muted);margin-top:10px}
+"""
+
+SVG_W = 1000
+
+
+def esc(x: Any) -> str:
+    return html.escape(str(x if x is not None else ""))
+
+
+def net_colors(nets: list[str]) -> dict[str, str]:
+    return {n: NET_PALETTE[i % len(NET_PALETTE)] for i, n in enumerate(nets)}
+
+
+def fmt_mm(v: Any) -> str:
+    try:
+        return f"{float(v):.3f} mm"
+    except (TypeError, ValueError):
+        return "—"
+
+
+# ---------------------------------------------------------------------------
+# PCB drawing
+# ---------------------------------------------------------------------------
+def build_svg(geo: dict[str, Any], highlight: dict[str, Any] | None) -> tuple[str, str]:
+    """Draw the board: outline, copper per net, and the measured clearance."""
+    poly = geo.get("outline_polygon") or []
+    pads = geo.get("pads") or []
+    vias = geo.get("vias") or []
+    traces = geo.get("traces") or []
+    pours = geo.get("pours") or []
+
+    if not poly:
+        bbox = geo.get("bbox_mil") or {}
+        if not bbox:
+            return ""
+        poly = [[bbox["xmin"], bbox["ymin"]], [bbox["xmax"], bbox["ymin"]],
+                [bbox["xmax"], bbox["ymax"]], [bbox["xmin"], bbox["ymax"]]]
+
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    xmin, xmax = min(xs), max(xs)
+    ymin, ymax = min(ys), max(ys)
+    w_mil = max(xmax - xmin, 1.0)
+    h_mil = max(ymax - ymin, 1.0)
+
+    margin = 46
+    scale = (SVG_W - 2 * margin) / w_mil          # svg px per mil
+    svg_h = h_mil * scale + 2 * margin
+
+    def X(mx: float) -> float:
+        return margin + (mx - xmin) * scale
+
+    def Y(my: float) -> float:
+        return margin + (ymax - my) * scale        # y up in the drawing
+
+    nets = sorted({p.get("net") for p in pads if p.get("net")} |
+                   {p.get("net") for p in vias if p.get("net")} |
+                   {t.get("net") for t in traces if t.get("net")} |
+                   {p.get("net") for p in pours if p.get("net")})
+    colors = net_colors(nets)
+
+    hot = set()
+    if highlight:
+        hot = {highlight.get("a_net"), highlight.get("b_net")} - {None}
+
+    out: list[str] = []
+    out.append(f'<svg viewBox="0 0 {SVG_W} {svg_h:.1f}" '
+               f'xmlns="http://www.w3.org/2000/svg" role="img" '
+               f'aria-label="PCB copper geometry">')
+
+    # board outline
+    pts = " ".join(f"{X(p[0]):.2f},{Y(p[1]):.2f}" for p in poly)
+    out.append(f'<polygon points="{pts}" fill="#ffffff" stroke="#39424e" '
+               f'stroke-width="2" stroke-linejoin="round"/>')
+
+    # pours (bottom layer copper)
+    for pr in pours:
+        c = colors.get(pr.get("net"), "#adb5bd")
+        for pp in pr.get("polys") or []:
+            pp_pts = " ".join(f"{X(p[0]):.2f},{Y(p[1]):.2f}" for p in pp)
+            out.append(f'<polygon points="{pp_pts}" fill="{c}" fill-opacity="0.18" '
+                       f'stroke="{c}" stroke-width="1" stroke-opacity="0.6"/>')
+
+    # traces
+    for t in traces:
+        c = colors.get(t.get("net"), "#adb5bd")
+        tp = t.get("points") or []
+        if len(tp) < 2:
+            continue
+        d = " ".join(("M" if i == 0 else "L") + f"{X(p[0]):.2f},{Y(p[1]):.2f}"
+                     for i, p in enumerate(tp))
+        wpx = max(float(t.get("width") or 10) * scale, 1.6)
+        op = "1" if t.get("net") in hot else "0.62"
+        out.append(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{wpx:.2f}" '
+                   f'stroke-opacity="{op}" stroke-linecap="round" stroke-linejoin="round"/>')
+
+    # pads
+    for p in pads:
+        c = colors.get(p.get("net"), "#adb5bd")
+        w = max(float(p.get("width") or 60) * scale, 3)
+        h = max(float(p.get("height") or 60) * scale, 3)
+        op = "1" if p.get("net") in hot else "0.7"
+        out.append(f'<rect x="{X(p["x"]) - w / 2:.2f}" y="{Y(p["y"]) - h / 2:.2f}" '
+                   f'width="{w:.2f}" height="{h:.2f}" rx="1.5" fill="{c}" '
+                   f'fill-opacity="{op}" stroke="#ffffff" stroke-width="0.8"/>')
+
+    # vias
+    for v in vias:
+        c = colors.get(v.get("net"), "#adb5bd")
+        r = max(float(v.get("diameter") or 40) * scale / 2, 2.5)
+        op = "1" if v.get("net") in hot else "0.7"
+        out.append(f'<circle cx="{X(v["x"]):.2f}" cy="{Y(v["y"]):.2f}" r="{r:.2f}" '
+                   f'fill="{c}" fill-opacity="{op}" stroke="#ffffff" stroke-width="0.8"/>')
+
+    # the measurement
+    if highlight and highlight.get("pa") and highlight.get("pb"):
+        pa, pb = highlight["pa"], highlight["pb"]
+        ax, ay = X(pa[0]), Y(pa[1])
+        bx, by = X(pb[0]), Y(pb[1])
+        col = SEVERITY_COLOR.get(highlight.get("severity", "high"), "#e8590c")
+        out.append(f'<line x1="{ax:.2f}" y1="{ay:.2f}" x2="{bx:.2f}" y2="{by:.2f}" '
+                   f'stroke="{col}" stroke-width="2.4" stroke-dasharray="7 4"/>')
+        for (px, py) in ((ax, ay), (bx, by)):
+            out.append(f'<circle cx="{px:.2f}" cy="{py:.2f}" r="3.4" fill="{col}"/>')
+        label = highlight.get("label") or ""
+        lx, ly = (ax + bx) / 2, (ay + by) / 2
+        tw = 7.4 * len(label) + 14
+        out.append(f'<rect x="{lx - tw / 2:.2f}" y="{ly - 12:.2f}" width="{tw:.2f}" '
+                   f'height="22" rx="5" fill="{col}" fill-opacity="0.95"/>')
+        out.append(f'<text x="{lx:.2f}" y="{ly + 4:.2f}" fill="#fff" font-size="13" '
+                   f'font-weight="600" text-anchor="middle" '
+                   f'font-family="ui-monospace,Menlo,Consolas,monospace">{esc(label)}</text>')
+
+    # scale bar: 5 mm
+    bar_mm = 5.0
+    bar_mil = bar_mm / MIL_MM
+    bx0 = margin
+    by0 = svg_h - 18
+    out.append(f'<line x1="{bx0:.2f}" y1="{by0}" x2="{bx0 + bar_mil * scale:.2f}" '
+               f'y2="{by0}" stroke="#39424e" stroke-width="2.4"/>')
+    for xx in (bx0, bx0 + bar_mil * scale):
+        out.append(f'<line x1="{xx:.2f}" y1="{by0 - 5}" x2="{xx:.2f}" y2="{by0 + 5}" '
+                   f'stroke="#39424e" stroke-width="2.4"/>')
+    out.append(f'<text x="{bx0 + bar_mil * scale / 2:.2f}" y="{by0 - 9}" fill="#39424e" '
+               f'font-size="12" text-anchor="middle" '
+               f'font-family="ui-monospace,Menlo,Consolas,monospace">5 mm</text>')
+
+    out.append("</svg>")
+
+    legend = "".join(
+        f'<span><i style="background:{colors[n]}"></i>{esc(n)}</span>' for n in nets)
+    return ("\n".join(out), legend)
+
+
+# ---------------------------------------------------------------------------
+# report assembly
+# ---------------------------------------------------------------------------
+def pick_highlight(report: dict[str, Any], geo: dict[str, Any]) -> dict[str, Any] | None:
+    """Pick the pair to annotate: the one a finding talks about, else the
+    tightest cross-net pair on the board."""
+    by_pair = geo.get("cross_net_by_pair") or {}
+    for f in report.get("findings") or []:
+        ev = f.get("evidence") or {}
+        a = ev.get("net_hv") or ev.get("a") or ev.get("net_a")
+        b = ev.get("net_lv") or ev.get("b") or ev.get("net_b")
+        key = "|".join(sorted([a, b])) if a and b else None
+        if key and key in by_pair:
+            p = by_pair[key]
+            return {
+                "a_net": a, "b_net": b,
+                "pa": p.get("pa"), "pb": p.get("pb"),
+                "severity": f.get("severity", "high"),
+                "label": fmt_mm(p.get("edge_mm")),
+            }
+    if by_pair:
+        key = min(by_pair, key=lambda k: by_pair[k].get("edge_mil", 1e9))
+        p = by_pair[key]
+        a, b = key.split("|", 1)
+        return {"a_net": a, "b_net": b, "pa": p.get("pa"), "pb": p.get("pb"),
+                "severity": "low", "label": fmt_mm(p.get("edge_mm"))}
+    return None
+
+
+def render(facts: dict[str, Any], report: dict[str, Any],
+           inferred: dict[str, Any] | None, topology: dict[str, Any] | None,
+           title: str, facts_path: str, report_path: str) -> str:
+    inferred = inferred or {}
+    topology = topology or {}
+    geo = facts.get("pcb_geometry") or {}
+    findings = report.get("findings") or []
+    cov = report.get("coverage") or {}
+    auto = cov.get("rules_automatically_evaluable") or []
+    blocked = cov.get("blocked_by_design_intent") or {}
+    questions = report.get("questions") or inferred.get("questions") or []
+    rejected = ((report.get("gate") or {}).get("rejected_findings")) or []
+
+    hl = pick_highlight(report, geo)
+
+    # ---------- head ----------
+    parts: list[str] = []
+    parts.append("<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
+    parts.append(f"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
+    parts.append(f"<title>{esc(title)}</title><style>{CSS}</style></head><body>")
+    ts = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+    parts.append(f'<header><h1>{esc(title)}</h1>'
+                 f'<div class="sub">eda-preflight · 参数级安全裕量审查 · 生成于 {esc(ts)}</div></header>')
+    parts.append('<div class="wrap">')
+
+    # ---------- coverage ----------
+    chips = []
+    for r in [f"R{i:02d}" for i in range(1, 10)]:
+        if r in auto:
+            chips.append(f'<span class="chip on">{r} 已评估</span>')
+        elif r in blocked:
+            chips.append(f'<span class="chip off">{r} 缺设计意图</span>')
+        else:
+            chips.append(f'<span class="chip blocked">{r} 无证据</span>')
+    parts.append('<section class="card"><h2>本次审查覆盖范围'
+                 f'<span class="tag">{len(auto)}/9 条规则由工程文件自动评估</span></h2>'
+                 '<div class="body"><div class="chips">' + "".join(chips) + '</div>'
+                 '<p class="note">「已评估」表示这条规则所需的证据确实在工程文件里，'
+                 '结论成立；「缺设计意图」表示还缺只能由人提供的参数（目标容值、目标输出电压、'
+                 '工作点等），工具不猜，会在下方明确提问；「无证据」表示工程文件里没有相关对象，'
+                 '按规则约定不作结论——<b>未经检验不等于通过</b>。</p></div></section>')
+
+    # ---------- pcb ----------
+    if geo:
+        body = ""
+        if geo.get("outline_polygon"):
+            svg, legend = build_svg(geo, hl)
+            body += svg
+            if legend:
+                body += f'<div class="legend">{legend}</div>'
+        else:
+            body = '<p class="empty">该工程没有 PCB 几何数据，无法绘图。</p>'
+        rows = []
+        for key, p in (geo.get("cross_net_by_pair") or {}).items():
+            a, b = key.split("|", 1)
+            rows.append(f"<tr><td><code>{esc(a)}</code> ↔ <code>{esc(b)}</code></td>"
+                        f"<td>{esc(p.get('edge_mm'))} mm</td>"
+                        f"<td>{esc(p.get('a', {}).get('kind'))} / "
+                        f"{esc(p.get('b', {}).get('kind'))}</td></tr>")
+        if rows:
+            body += ("<h3 style=\"font-size:13.5px;margin:18px 0 6px\">跨网络铜箔间距实测"
+                     "（铜箔边缘对铜箔边缘）</h3><table><thead><tr><th>网络对</th>"
+                     "<th>实测间距</th><th>对象类型</th></tr></thead><tbody>"
+                     + "".join(rows) + "</tbody></table>")
+        parts.append(f'<section class="card"><h2>PCB 几何与间距实测'
+                     f'<span class="tag">板框 {esc(geo.get("outline_points"))} 点 · '
+                     f'数据源 {esc(Path(str(geo.get("path"))).name)}</span></h2>'
+                     f'<div class="body">{body}'
+                     '<p class="note">图形由 .epcb2 真实几何直接生成：每块铜箔都带着自己的'
+                     '网络名，间距按铜箔边缘对铜箔边缘实测，不用手填的数值。</p>'
+                     '</div></section>')
+
+    # ---------- findings ----------
+    if findings:
+        fcards = []
+        for f in findings:
+            sev = (f.get("severity") or "medium").lower()
+            col = SEVERITY_COLOR.get(sev, "#f08c00")
+            ev = f.get("evidence") or {}
+            ev_json = json.dumps(ev, ensure_ascii=False, indent=2)
+            fc = (f'<div class="finding"><div class="fh">'
+                  f'<span class="sev" style="background:{col}">'
+                  f'{esc(sev.upper())}</span>'
+                  f'<span class="rule">{esc(f.get("rule"))}</span>'
+                  f'<span>{esc(f.get("title"))}</span>'
+                  f'<span class="src" style="margin-left:auto">'
+                  f'{esc(f.get("source"))}</span></div><div class="fb">')
+            if f.get("confidence"):
+                fc += (f'<div class="kv"><div>置信度</div><div>'
+                       f'{esc(f.get("confidence"))}</div>')
+            vc = f.get("verified_components") or []
+            if vc:
+                rows = "".join(
+                    f"<tr><td><code>{esc(c.get('ref'))}</code></td>"
+                    f"<td>{esc(c.get('part'))}</td>"
+                    f"<td>{esc(c.get('footprint'))}</td>"
+                    f"<td>{esc(c.get('supplier_part'))}</td></tr>" for c in vc)
+                fc += (f'<div>证据器件（已核对真实网表）</div></div>'
+                       f'<table><thead><tr><th>位号</th><th>型号</th><th>封装</th>'
+                       f'<th>供应商料号</th></tr></thead><tbody>{rows}</tbody></table>')
+            fc += f"<pre>{esc(ev_json)}</pre>"
+            if f.get("suggestion"):
+                fc += f'<div class="sugg"><b>建议</b>：{esc(f.get("suggestion"))}</div>'
+            fc += "</div></div>"
+            fcards.append(fc)
+        body = "".join(fcards)
+    else:
+        body = ('<p class="empty">本次审查没有发现风险项。'
+                '注意：这只覆盖上面「已评估」的规则，未评估的规则不等于通过。</p>')
+    parts.append(f'<section class="card"><h2>审查结论'
+                 f'<span class="tag">{len(findings)} 条</span></h2>'
+                 f'<div class="body">{body}</div></section>')
+
+    # ---------- questions ----------
+    if questions:
+        qs = "".join(
+            f'<div class="q"><b>{esc(q.get("rule", ""))} · {esc(q.get("ref", ""))}</b> '
+            f'{esc(q.get("question"))}<div class="why">为什么要问：'
+            f'{esc(q.get("why"))}</div></div>' for q in questions)
+        parts.append(f'<section class="card"><h2>还需要你确认的 '
+                     f'{len(questions)} 项</h2><div class="body">{qs}'
+                     '<p class="note">这些是工程文件里读不出来的参数，工具不替人做决定，'
+                     '也不拿默认值凑一条结论。</p></div></section>')
+
+    # ---------- gate ----------
+    if rejected:
+        rows = "".join(
+            f"<tr><td><code>{esc(r.get('rule'))}</code></td>"
+            f"<td>{esc(r.get('refs'))}</td>"
+            f"<td>{esc(r.get('reason'))}</td></tr>" for r in rejected)
+        parts.append(f'<section class="card"><h2>门禁拦下的结论'
+                     f'<span class="tag">{len(rejected)} 条</span></h2><div class="body">'
+                     '<table><thead><tr><th>规则</th><th>涉及位号</th><th>拦截原因</th>'
+                     f'</tr></thead><tbody>{rows}</tbody></table>'
+                     '<p class="note">这些结论没有被输出：位号在真实网表里不存在、'
+                     '器件真实类型与声明矛盾、或声明与真实连通性冲突。</p></div></section>')
+
+    # ---------- components ----------
+    comps = facts.get("components") or []
+    if comps:
+        rows = "".join(
+            f"<tr><td><code>{esc(c.get('ref'))}</code></td>"
+            f"<td>{esc(c.get('part'))}</td>"
+            f"<td>{esc(c.get('footprint'))}</td>"
+            f"<td>{esc(c.get('supplier_part'))}</td>"
+            f"<td class=\"mono\">{esc((c.get('description') or '')[:90])}</td></tr>"
+            for c in comps)
+        parts.append(f'<section class="card"><h2>工程文件中的器件清单'
+                     f'<span class="tag">{len(comps)} 个</span></h2><div class="body">'
+                     '<table><thead><tr><th>位号</th><th>型号</th><th>封装</th>'
+                     '<th>料号</th><th>厂商参数</th></tr></thead><tbody>'
+                     f'{rows}</tbody></table></div></section>')
+
+    # ---------- provenance ----------
+    nets = topology.get("nets") or {}
+    prov = [
+        ("审查输入（网表/几何）", facts_path),
+        ("结论文件", report_path),
+        ("重建出的网络数", f"{len(nets)}"),
+        ("引脚-网络接触点", f"{len(topology.get('pin_contacts') or [])}"),
+    ]
+    rows = "".join(f"<tr><td>{esc(k)}</td><td class=\"mono\">{esc(v)}</td></tr>"
+                   for k, v in prov)
+    parts.append('<section class="card"><h2>数据来源</h2><div class="body">'
+                 f'<table><tbody>{rows}</tbody></table>'
+                 '<p class="note">所有数字都来自上面的工程文件与真实编辑器；'
+                 '本报告不含任何手工填写的结论。</p></div></section>')
+
+    parts.append('<footer>eda-preflight · 规则库与实现见仓库 references/rules.md '
+                 '· 本文件自包含，无外部依赖</footer>')
+    parts.append("</div></body></html>")
+    return "\n".join(parts)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Render a self-contained HTML report")
+    ap.add_argument("--facts", required=True)
+    ap.add_argument("--report", required=True)
+    ap.add_argument("--inferred")
+    ap.add_argument("--topology")
+    ap.add_argument("--out", default="report.html")
+    ap.add_argument("--title", default="eda-preflight 参数级安全裕量审查报告")
+    args = ap.parse_args()
+    try:
+        facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
+        report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+        inferred = (json.loads(Path(args.inferred).read_text(encoding="utf-8"))
+                    if args.inferred and Path(args.inferred).exists() else None)
+        topology = (json.loads(Path(args.topology).read_text(encoding="utf-8"))
+                    if args.topology and Path(args.topology).exists() else None)
+        html_text = render(facts, report, inferred, topology, args.title,
+                           args.facts, args.report)
+        Path(args.out).write_text(html_text, encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False),
+              file=sys.stderr)
+        return 2
+    print(json.dumps({"ok": True, "out": args.out,
+                      "bytes": len(html_text.encode("utf-8")),
+                      "findings": len(report.get("findings") or [])},
+                     ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

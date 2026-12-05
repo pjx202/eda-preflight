@@ -65,7 +65,16 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     geo_only = bool((facts.get("pcb_geometry") or {}).get("pads"))
     if not real and not geo_only:
         return {"ok": True, "tool": "eda-preflight", "summary": {"total": 0},
-                "findings": [], "gate": {"blocked": True,
+                "findings": [],
+                "coverage": {
+                    "rules_total": 9, "rules_hit": [],
+                    "rules_automatically_evaluable": [],
+                    "rules_evaluable_count": 0,
+                    "blocked_by_design_intent": {},
+                    "note": "No project files: nothing could be evaluated.",
+                },
+                "questions": [],
+                "gate": {"blocked": True,
                 "reason": "No components in real editor netlist and no real PCB geometry; refusing to emit findings from declarations alone."}}
     if not real:
         # Geometry-only mode: component-bound rules are refused, but R07 keeps

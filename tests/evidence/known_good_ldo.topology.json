@@ -1,0 +1,259 @@
+{
+  "project": {
+    "name": "known_good_ldo",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_ldo"
+  },
+  "components": [
+    {
+      "ref": "C1",
+      "part": "CL21A106KAYNNNE",
+      "device_name": "CL21A106KAYNNNE",
+      "footprint": "C0805",
+      "datasheet": "",
+      "supplier_part": "C2980800",
+      "description": "",
+      "net_id": "gge1",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      }
+    },
+    {
+      "ref": "C2",
+      "part": "CL21A106KAYNNNE",
+      "device_name": "CL21A106KAYNNNE",
+      "footprint": "C0805",
+      "datasheet": "",
+      "supplier_part": "C2980800",
+      "description": "",
+      "net_id": "gge2",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      }
+    },
+    {
+      "ref": "C3",
+      "part": "CL10B104KB8NNNC",
+      "device_name": "CL10B104KB8NNNC",
+      "footprint": "C0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/CL10B104KB8NNNC/1943.html",
+      "supplier_part": "C1591",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "net_id": "gge3",
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      }
+    },
+    {
+      "ref": "R1",
+      "part": "RC0603FR-0710KL",
+      "device_name": "RC0603FR-0710KL",
+      "footprint": "R0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-0710KL/99429.html",
+      "supplier_part": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "net_id": "gge4",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      }
+    },
+    {
+      "ref": "U2",
+      "part": "XC6206P332MR",
+      "device_name": "XC6206P332MR",
+      "footprint": "SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR",
+      "datasheet": "https://item.szlcsc.com/datasheet/XC6206P332MR/3142814.html",
+      "supplier_part": "C2897477",
+      "description": "输出极性:正极;工作电压:6V;输出电压:3.3V;输出电压:3.3V;输出电流:300mA;电源纹波抑制比(PSRR):-;输出类型:固定;",
+      "net_id": "gge5",
+      "pin_names": {
+        "1": "VSS",
+        "2": "VOUT",
+        "3": "VIN"
+      }
+    }
+  ],
+  "sheets": [
+    {
+      "name": "P1",
+      "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_ldo\\sch\\Schematic1\\P1.esch2",
+      "nets": {
+        "VIN_5V": [
+          "C1.1",
+          "U2.3"
+        ],
+        "VCC_3V3": [
+          "C2.1",
+          "C3.1",
+          "R1.1",
+          "U2.2"
+        ],
+        "GND": [
+          "C1.2",
+          "C2.2",
+          "C3.2",
+          "R1.2",
+          "U2.1"
+        ]
+      },
+      "wire_segments": 11,
+      "net_labels": 11
+    },
+    {
+      "name": "P1",
+      "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_ldo\\sch\\Schematic1_1\\P1.esch2",
+      "nets": {},
+      "wire_segments": 0,
+      "net_labels": 0
+    }
+  ],
+  "nets": {
+    "VIN_5V": [
+      "C1",
+      "U2"
+    ],
+    "VCC_3V3": [
+      "C2",
+      "C3",
+      "R1",
+      "U2"
+    ],
+    "GND": [
+      "C1",
+      "C2",
+      "C3",
+      "R1",
+      "U2"
+    ]
+  },
+  "net_pins": {
+    "VIN_5V": [
+      "C1.1",
+      "U2.3"
+    ],
+    "VCC_3V3": [
+      "C2.1",
+      "C3.1",
+      "R1.1",
+      "U2.2"
+    ],
+    "GND": [
+      "C1.2",
+      "C2.2",
+      "C3.2",
+      "R1.2",
+      "U2.1"
+    ]
+  },
+  "pin_contacts": [
+    {
+      "ref": "C1",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "VIN_5V",
+      "sheet": "P1",
+      "x": 2400.0,
+      "y": 2380.0
+    },
+    {
+      "ref": "U2",
+      "pin": "3",
+      "pin_name": "VIN",
+      "net": "VIN_5V",
+      "sheet": "P1",
+      "x": 3340.0,
+      "y": 3300.0
+    },
+    {
+      "ref": "C2",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 3300.0,
+      "y": 2380.0
+    },
+    {
+      "ref": "C3",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 4180.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "R1",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 2380.0,
+      "y": 3300.0
+    },
+    {
+      "ref": "U2",
+      "pin": "2",
+      "pin_name": "VOUT",
+      "net": "VCC_3V3",
+      "sheet": "P1",
+      "x": 3260.0,
+      "y": 3295.0
+    },
+    {
+      "ref": "C1",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 2400.0,
+      "y": 2420.0
+    },
+    {
+      "ref": "C2",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3300.0,
+      "y": 2420.0
+    },
+    {
+      "ref": "C3",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 4220.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "R1",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 2420.0,
+      "y": 3300.0
+    },
+    {
+      "ref": "U2",
+      "pin": "1",
+      "pin_name": "VSS",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3260.0,
+      "y": 3305.0
+    }
+  ],
+  "ambiguities": [],
+  "evidence": {
+    "netlist_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_ldo\\editor_netlist.json",
+    "components": 5,
+    "named_nets": 3,
+    "pin_contacts": 11
+  }
+}

@@ -1,0 +1,95 @@
+name: CI
+
+# What runs here is the same thing a reviewer can run locally:
+#   python scripts/run_tests.py
+# Every assertion is decided by a number that came out of a real engineering
+# file (a netlist exported from the editor, a .esch2 schematic saved by the
+# editor, a .epcb2 board saved by the editor). No network, no account, no
+# API key, and no EasyEDA Pro installation is required.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: 规则引擎 / 假阳性回归 / 连通性重建
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          # the tool is standard library only; this makes the point explicit
+          # and keeps the dependency surface at zero
+          python -m pip install -r requirements.txt
+
+      - name: 断言测试套件
+        run: python scripts/run_tests.py
+
+      - name: 假阳性回归台（详细）
+        run: python scripts/bench.py --verbose
+
+      - name: 料号解码器与真实器件库交叉检查
+        run: python scripts/decoder_check.py
+
+      - name: 单文件 HTML 报告可生成
+        run: |
+          python scripts/preflight.py tests/fixtures/live_project \
+            --declared tests/case2_unsafe/declared.json \
+            --out .ci_out --html --fix --apply
+          test -s .ci_out/report.html
+          test -s .ci_out/fixes.md
+          python - <<'PY'
+          import json, pathlib, sys
+          rep = json.loads(pathlib.Path(".ci_out/report.json").read_text(encoding="utf-8"))
+          rules = (rep.get("coverage") or {}).get("rules_hit") or []
+          assert "R01" in rules and "R07" in rules, rules
+          print("CI ok: rules_hit =", rules)
+          PY
+
+      - name: 零声明路径（陌生板不填 declared.json 也能审）
+        run: |
+          python scripts/preflight.py bench/cases/known_good_ldo --out .ci_zero --html
+          python scripts/preflight.py bench/cases/known_good_mos --out .ci_zero2
+          python - <<'PY'
+          import json, pathlib
+          for d in (".ci_zero", ".ci_zero2"):
+              rep = json.loads(pathlib.Path(d, "report.json").read_text(encoding="utf-8"))
+              auto = (rep.get("coverage") or {}).get("rules_automatically_evaluable") or []
+              total = (rep.get("summary") or {}).get("total")
+              assert total == 0, (d, total)
+              assert len(auto) >= 5, (d, auto)
+              print(f"CI ok: {d} findings=0 auto_rules={len(auto)}")
+          PY
+
+      - name: 重生成全部证据（证明数字不是手写的）
+        run: |
+          python scripts/make_evidence.py
+          test -s tests/evidence/evidence_index.json
+          test -s tests/evidence/coverage_matrix.json
+          test -s tests/evidence/connectivity_vs_editor.json
+          test -s tests/evidence/sample_report.html
+
+      - name: 上传证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preflight-evidence-${{ matrix.python-version }}
+          path: |
+            .ci_out/
+            .ci_zero/
+            .ci_zero2/
+            tests/evidence/
+          retention-days: 30

@@ -1,0 +1,52 @@
+{
+  "tool": "eda-preflight",
+  "what": "每块板在零声明条件下实际能自动评估哪几条规则",
+  "boards": {
+    "known_good_stm32": {
+      "findings": 0,
+      "rules_automatically_evaluable": [
+        "R01",
+        "R02",
+        "R04",
+        "R05",
+        "R06",
+        "R08"
+      ],
+      "rules_need_design_intent": null,
+      "nets_rebuilt": [
+        "GND",
+        "SCL",
+        "SDA",
+        "VCC_3V3"
+      ]
+    },
+    "known_good_ldo": {
+      "findings": 0,
+      "rules_automatically_evaluable": [
+        "R01",
+        "R06",
+        "R08"
+      ],
+      "rules_need_design_intent": null,
+      "nets_rebuilt": [
+        "GND",
+        "VCC_3V3",
+        "VIN_5V"
+      ]
+    },
+    "known_good_mos": {
+      "findings": 0,
+      "rules_automatically_evaluable": [
+        "R01",
+        "R08"
+      ],
+      "rules_need_design_intent": null,
+      "nets_rebuilt": [
+        "EN_SW",
+        "GATE_Q1",
+        "GND",
+        "LOAD_OUT"
+      ]
+    }
+  }
+}

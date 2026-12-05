@@ -1,0 +1,227 @@
+{
+  "project": {
+    "name": "known_good_mos",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_mos"
+  },
+  "components": [
+    {
+      "ref": "Q1",
+      "part": "AO3400A",
+      "device_name": "AO3400A",
+      "footprint": "SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR",
+      "datasheet": "https://item.szlcsc.com/datasheet/AO3400A/736021.html",
+      "supplier_part": "C700953",
+      "description": "数量:1个N沟道;漏源电压(Vdss):30V;连续漏极电流(Id):5.2A;导通电阻(RDS(on)):27mΩ@4.5V;耗散功率(Pd):1W;阈值电压(Vgs(th)):850mV;",
+      "net_id": "gge1",
+      "pin_names": {
+        "2": "S",
+        "1": "G",
+        "3": "D"
+      }
+    },
+    {
+      "ref": "R1",
+      "part": "RC0603FR-07100KL",
+      "device_name": "RC0603FR-07100KL",
+      "footprint": "R0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-07100KL/15343.html",
+      "supplier_part": "C14675",
+      "description": "电阻类型:厚膜电阻;阻值:100kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "net_id": "gge2",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      }
+    },
+    {
+      "ref": "R2",
+      "part": "RC0603FR-0710KL",
+      "device_name": "RC0603FR-0710KL",
+      "footprint": "R0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-0710KL/99429.html",
+      "supplier_part": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
+      "net_id": "gge3",
+      "pin_names": {
+        "2": "2",
+        "1": "1"
+      }
+    },
+    {
+      "ref": "C1",
+      "part": "CL10B104KB8NNNC",
+      "device_name": "CL10B104KB8NNNC",
+      "footprint": "C0603",
+      "datasheet": "https://item.szlcsc.com/datasheet/CL10B104KB8NNNC/1943.html",
+      "supplier_part": "C1591",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
+      "net_id": "gge4",
+      "pin_names": {
+        "1": "1",
+        "2": "2"
+      }
+    }
+  ],
+  "sheets": [
+    {
+      "name": "P1",
+      "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_mos\\sch\\Schematic1\\P1.esch2",
+      "nets": {
+        "EN_SW": [
+          "R2.1"
+        ],
+        "GATE_Q1": [
+          "Q1.1",
+          "R1.1",
+          "R2.2"
+        ],
+        "LOAD_OUT": [
+          "C1.1",
+          "Q1.3"
+        ],
+        "GND": [
+          "C1.2",
+          "Q1.2",
+          "R1.2"
+        ]
+      },
+      "wire_segments": 9,
+      "net_labels": 9
+    },
+    {
+      "name": "P1",
+      "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_mos\\sch\\Schematic1_1\\P1.esch2",
+      "nets": {},
+      "wire_segments": 0,
+      "net_labels": 0
+    }
+  ],
+  "nets": {
+    "EN_SW": [
+      "R2"
+    ],
+    "GATE_Q1": [
+      "Q1",
+      "R1",
+      "R2"
+    ],
+    "LOAD_OUT": [
+      "C1",
+      "Q1"
+    ],
+    "GND": [
+      "C1",
+      "Q1",
+      "R1"
+    ]
+  },
+  "net_pins": {
+    "EN_SW": [
+      "R2.1"
+    ],
+    "GATE_Q1": [
+      "Q1.1",
+      "R1.1",
+      "R2.2"
+    ],
+    "LOAD_OUT": [
+      "C1.1",
+      "Q1.3"
+    ],
+    "GND": [
+      "C1.2",
+      "Q1.2",
+      "R1.2"
+    ]
+  },
+  "pin_contacts": [
+    {
+      "ref": "R2",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "EN_SW",
+      "sheet": "P1",
+      "x": 4180.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "R1",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "GATE_Q1",
+      "sheet": "P1",
+      "x": 3280.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "R2",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GATE_Q1",
+      "sheet": "P1",
+      "x": 4220.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "Q1",
+      "pin": "1",
+      "pin_name": "G",
+      "net": "GATE_Q1",
+      "sheet": "P1",
+      "x": 2380.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "Q1",
+      "pin": "3",
+      "pin_name": "D",
+      "net": "LOAD_OUT",
+      "sheet": "P1",
+      "x": 2400.0,
+      "y": 2420.0
+    },
+    {
+      "ref": "C1",
+      "pin": "1",
+      "pin_name": "1",
+      "net": "LOAD_OUT",
+      "sheet": "P1",
+      "x": 2380.0,
+      "y": 3300.0
+    },
+    {
+      "ref": "R1",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 3320.0,
+      "y": 2400.0
+    },
+    {
+      "ref": "Q1",
+      "pin": "2",
+      "pin_name": "S",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 2400.0,
+      "y": 2380.0
+    },
+    {
+      "ref": "C1",
+      "pin": "2",
+      "pin_name": "2",
+      "net": "GND",
+      "sheet": "P1",
+      "x": 2420.0,
+      "y": 3300.0
+    }
+  ],
+  "ambiguities": [],
+  "evidence": {
+    "netlist_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_mos\\editor_netlist.json",
+    "components": 4,
+    "named_nets": 4,
+    "pin_contacts": 9
+  }
+}
