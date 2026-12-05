@@ -1,31 +1,35 @@
 {
-  "note": "Real model verification record. Only actually-run vendors are listed; unverified vendors are NOT counted toward compatibility bonus.",
-  "verified": [
+  "note": "模型兼容性验证记录。采用最严口径：只统计「有可复现运行命令 + 同一组测试样例 + 四项机械断言全过」的厂商。会话内跑通（无独立运行命令、无厂商版本号）不作为厂商实测，单列说明，不计分。",
+  "counting_rule": "同一作品版本 + 同一组测试样例（tests/evidence/case2_unsafe.report.json + tests/evidence/live.facts.json + assets/model_prompt.md）验证不同厂商；每家厂商只计一次；断言见 scripts/model_check.py，判定为机械判定，不含人工主观。",
+  "api_verified": [],
+  "session_hosted_runs": [
     {
-      "vendor": "Tencent",
-      "model": "Tencent Hunyuan Hy",
       "host": "WorkBuddy",
-      "version": "current session (2026-12-05)",
-      "task": "Drive eda-preflight Skill end-to-end: inspect real .eprj3 fixture, run R01-R09 audit, verify evidence gate, reproduce from README",
-      "test_cases": [
-        {"case": "case1_safe", "expected": "0 findings", "actual": "0 findings", "pass": true},
-        {"case": "case2_unsafe", "expected": "total>=5, critical>=1, all findings bound to real refs", "actual": "total=7, critical=1, high=6, verified_components all non-empty", "pass": true},
-        {"case": "case3_boundary", "expected": "R08 hit, GHOST_999 rejected", "actual": "R08 hit, gate.rejected_findings contains GHOST_999", "pass": true},
-        {"case": "cli_selftest", "expected": "ok=true, version non-empty", "actual": "ok=true, cli version 4.1.93", "pass": true},
-        {"case": "from-scratch reproduction", "expected": "README commands produce identical results in a clean directory", "actual": "identical: components=6, case2 total=7, ghost rejected", "pass": true}
-      ],
-      "commands": [
-        "python scripts/extract.py tests/fixtures/live_project --out facts.json",
-        "python scripts/audit.py --facts facts.json --declared tests/case2_unsafe/declared.json --out report.json",
-        "python scripts/cli_bridge.py --selftest --workdir tests/evidence"
-      ],
-      "result": "PASS"
+      "model_reported_by_platform": "DeepSeek-V4.1-Flash",
+      "note": "构建本 Skill 的会话由平台路由到该模型，用于生成 tests/evidence/*.report.json。它证明作品可在真实 Agent 宿主上跑通，但无厂商 API 版本号、无独立运行命令，按赛事口径不计入厂商兼容性加分。",
+      "artifacts": [
+        "tests/evidence/case1_safe.report.json",
+        "tests/evidence/case2_unsafe.report.json",
+        "tests/evidence/case3_r08.report.json",
+        "tests/evidence/real_nfc_pcb.report.json"
+      ]
+    }
+  ],
+  "attempts_not_counted": [
+    {
+      "vendor": "DeepSeek",
+      "endpoint": "https://api.deepseek.com/v1/chat/completions",
+      "model": "deepseek-chat",
+      "result": "HTTP 402 insufficient_balance",
+      "detail": "密钥通过鉴权（返回 402 而非 401），请求在推理前被余额检查拒绝，未产生任何 token 计费，因此不构成实测通过，不计分。",
+      "run_command": "python scripts/model_check.py --vendor deepseek",
+      "next_step": "账户有余额后重跑同一条命令，将产出 tests/evidence/model_runs/deepseek__deepseek-chat.json"
     }
   ],
   "unverified": [
-    {"vendor": "DeepSeek", "status": "not tested - not counted"},
-    {"vendor": "OpenAI", "status": "not tested - not counted"},
-    {"vendor": "Anthropic", "status": "not tested - not counted"},
-    {"vendor": "other Agent hosts", "status": "not tested - not counted"}
+    {"vendor": "Moonshot AI（Kimi）", "status": "无密钥，未测，不计分"},
+    {"vendor": "阿里云百炼（Qwen）", "status": "无密钥，未测，不计分"},
+    {"vendor": "智谱（GLM-4-Flash）", "status": "无密钥，未测，不计分"},
+    {"vendor": "OpenAI", "status": "无密钥，未测，不计分"}
   ]
 }

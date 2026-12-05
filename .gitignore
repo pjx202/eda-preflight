@@ -3,3 +3,6 @@ __pycache__/
 sid_*.txt
 probe_*.js
 *.tmp
+.env
+.env.*
+*.key

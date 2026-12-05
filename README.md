@@ -165,11 +165,33 @@ python scripts/cli_bridge.py --selftest --workdir tests/evidence
 
 ## 模型兼容性记录
 
-| 宿主 | 模型 | 版本 | 实测样例 | 结果 |
-|---|---|---|---|---|
-| WorkBuddy | Tencent Hunyuan Hy | 当前会话版本 | case1/2/3 + 几何 + cli_selftest | 通过，见 `tests/evidence/model_run.json` |
+采用最严口径：**只有「同一组测试样例 + 可复现运行命令 + 四项机械断言全过」的厂商才计入**。
 
-其它厂商未实测，**不计入兼容性加分**，不编造。
+| 厂商 | 模型 | 版本 | 运行命令 | 结果 |
+|---|---|---|---|---|
+| — | — | — | — | 暂无通过机械断言的厂商 |
+
+**会话宿主（不计入厂商加分）**：本作品的 Skill 由 WorkBuddy 会话驱动，平台标注该会话运行于 `DeepSeek-V4.1-Flash`，用于生成 `tests/evidence/*.report.json`。它证明作品能在真实 Agent 宿主上跑通，但没有厂商 API 版本号与独立运行命令，按赛事口径不计分。
+
+**已尝试未计分**：DeepSeek `deepseek-chat` —— 密钥通过鉴权，但账户余额为零，接口返回 `HTTP 402 insufficient_balance`，请求在推理前被拒、未产生任何计费，故不计为实测通过。详见 `tests/evidence/model_run.json`。
+
+### 如何新增一家厂商（一条命令）
+
+```bash
+export DEEPSEEK_API_KEY=sk-xxx     # 或 MOONSHOT_API_KEY / DASHSCOPE_API_KEY / ZHIPU_API_KEY / OPENAI_API_KEY
+python scripts/model_check.py --vendor deepseek
+```
+
+脚本会：用固定提示词（`assets/model_prompt.md`）+ 固定样例（`case2_unsafe` 报告与真实网表）调用该厂商 → 做四项机械断言 → 把供应商、模型、版本、响应原文、响应哈希、断言明细写入 `tests/evidence/model_runs/<vendor>__<model>.json`。密钥只从环境变量读取，**不写入任何文件**。
+
+四项断言（见 `scripts/model_check.py`，可用 `--offline-selftest` 离线验证断言正反两侧）：
+
+| 断言 | 含义 |
+|---|---|
+| `finding_count` | 报告必须写出正确的问题总数 |
+| `ref_recall` | 必须覆盖全部真实问题位号 |
+| `no_ghost_ref` | 不得出现网表里没有的位号（防幻觉） |
+| `no_rejected_ref` | 不得把门禁拒绝的条目当问题报出 |
 
 ## License
 
