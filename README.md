@@ -33,7 +33,8 @@
 | 真实接入 | `lceda-pro invoke --ext-uuid eda` 在编辑器内执行 JS | `tests/evidence/live_build_raw.txt`（真实工程 UUID、6 个库器件） |
 | 原生网表 | `eda.sch_Netlist.getNetlist()` | `tests/fixtures/live_project/editor_netlist.json`（36KB，6 器件，含真实厂商料号与封装） |
 | 落盘原理图 | 编辑器保存的 `.esch2` | `tests/fixtures/live_project/sch/Schematic1/P1.esch2` |
-| **真实 PCB 几何** | 用户在嘉立创画的 NFC 工程 `.epcb2` | `tests/fixtures/real_nfc_pcb/pcb/PCB1.epcb2`（290KB、板框 5 点、4 焊盘、3 过孔） |
+| **真实 PCB 几何** | 用户在嘉立创画的 NFC 工程 `.epcb2` | `tests/fixtures/real_nfc_pcb/pcb/PCB1.epcb2`（290KB、板框 5 点、4 焊盘、3 过孔、3 条铜走线） |
+| **多网络铜板** | 在真实编辑器内用 `eda.pcb_Primitive*` 建板并保存的 `.epcb2` | `tests/fixtures/hv_clearance_pcb/pcb/PCB1.epcb2`（34KB、3 个网络各自有铜：HV_BUS / GND / HV_AUX） |
 | 审查报告 | `scripts/audit.py` | `tests/evidence/*.report.json` |
 
 **关于 Datasheet**：编辑器导出的网表确实有 `Datasheet` 字段，但当前夹具里 6 个器件的该字段**全为空字符串**。工具如实提取并输出空值，不伪造链接。真实工程中使用库器件时该字段由编辑器填充。
@@ -48,7 +49,7 @@
 | R04 | 去耦电容有效性 | high/medium | 网表位号 + 手册输入 |
 | R05 | 上拉/下拉缺失（浮空输入） | high | 网表位号 + 设计意图 |
 | R06 | 跨电源域直连 | high/medium | 网表位号 + 设计意图 |
-| R07 | **高压网络爬电距离（PCB 几何实测）** | critical | **`.epcb2` 板框/焊盘坐标 + 电压声明** |
+| R07 | **高压网络爬电距离（PCB 跨网络铜箔实测）** | critical | **`.epcb2` 铜箔几何（按网络归属）+ 电压声明** |
 | R08 | 网表画法可读性（AI 生成原理图坏味道） | medium | `.esch2` 记录统计 |
 | R09 | MOS/二极管功率与 SOA 粗筛 | high | 网表位号 + **真实封装** + 类型门禁 + 手册输入 |
 
@@ -56,14 +57,24 @@
 
 ### R07 的实质升级
 
-旧版靠手填 `clearance_mm` 当测量值——那只是"声明值计算器"。现在：
+旧版靠手填 `clearance_mm` 当测量值——那只是"声明值计算器"。更早的一版虽然改用了 `.epcb2` 实测，但测的是"任意焊盘/过孔到板框的距离"，再把它当成声明的两个网络之间的间距报出去——**数字为真、归属为假**。现在：
 
-- 从 `.epcb2` 的 `OUTLINE` 层读真实板框（NFC 夹具读出 5 个顶点）；
-- 从 `PAD` / `VIA` 记录读真实焊盘/过孔中心与尺寸（4 焊盘、3 过孔）；
-- 自动算出焊盘铜箔到板边的最小距离 = **0.864mm**；
-- 用户只提供电压差（310V，这是设计参数，不在 PCB 文件里），工具按 IEC 60664 算要求值 2.0mm，判定不足。
+- 从 `.epcb2` 读真实板框（`OUTLINE` 层）、焊盘（`PAD`）、过孔（`VIA`）、铜走线（`LINE`）、覆铜（`FILL`/`POLY`）；
+- **每一块铜箔都带上它自己的 `netName`**，按网络分组（`copper_by_net`）；
+- 跨网络间距按**铜箔边缘到铜箔边缘**计算（段-段最短距离 − 两侧半宽），不是中心距近似；
+- 测量值只允许来自**声明的那一对网络**；测不到就报 `unmeasured` 并写进 `gate.rejected_findings`，**绝不拿别的铜箔顶上**；
+- 板边距离作为独立几何事实单列，并带上归属（`owner_net` / `owner_kind`）。
 
-证据：`tests/evidence/real_nfc_pcb.report.json`，其中 `measurement_basis = "measured_pad_to_outline_from_epcb2"`。
+**证据（多网络铜板，真实编辑器内建）**：`tests/fixtures/hv_clearance_pcb/` 里三块网络各自有真实铜箔。`HV_BUS` 与 `GND` 的铜箔边缘间距实测 **1.27mm**，低于 310V 所需的 2.0mm → critical；同一块板上 `HV_AUX` 与 `GND` 实测 9.454mm → 合规不报。
+
+```
+tests/evidence/hv_clearance.report.json      → 1 条 R07 critical，measurement_basis = measured_cross_net_copper_from_epcb2
+tests/evidence/hv_clearance_safe.report.json  → 0 条（同一块板的合规对照）
+```
+
+**证据（用户真实 NFC 工程）**：`tests/fixtures/real_nfc_pcb/` 的真实结论是 **测不出跨网络间距**——该工程只有 `NFC_ANT` 一个网络带铜，其余网络无任何铜箔对象。因此工具输出 `unmeasured`（`tests/evidence/real_nfc_pcb.report.json`，findings 为空），而不是编一个数字出来。
+
+> 该板上"最小铜箔到板边 0.864mm"这个真实数字仍然保留在 `real_nfc.facts.json` 里，但它属于一块 **`netName` 为空的过孔**，与 `NFC_ANT` 无关（`NFC_ANT` 自己的最近焊盘是 2.057mm）。证据文件用 `min_pad_to_edge_owner` 明确标注了这个归属。
 
 ## 目录结构
 
@@ -74,6 +85,7 @@ eda-preflight/
 │   ├── cli_bridge.py             # CLI 桥接（会话复用 / selftest）
 │   ├── build_live_fixture.js     # 真实编辑器内建工程
 │   ├── wire_live_fixture.js      # 按真实引脚坐标连线
+│   ├── build_hv_fixture.js       # 真实编辑器内建多网络铜板（R07 用）
 │   ├── extract.py                # 解析网表 + .esch2 + .epcb2 几何
 │   └── audit.py                  # 双门禁规则引擎 R01–R09
 ├── references/  assets/
@@ -81,7 +93,8 @@ eda-preflight/
     ├── README.md                 # 目标验收表（全部按实测数字填写）
     ├── fixtures/
     │   ├── live_project/         # 真实编辑器工程 + 原生网表
-    │   └── real_nfc_pcb/         # 真实 PCB 几何工程（290KB）
+    │   ├── real_nfc_pcb/         # 用户真实 NFC 工程（290KB）
+    │   └── hv_clearance_pcb/     # 真实编辑器内建的多网络铜板（34KB）
     └── evidence/                 # 真实运行证据
 ```
 
@@ -125,19 +138,40 @@ python scripts/audit.py --facts case3.facts.json \
 # 期望：total=1，命中 R08
 ```
 
-### 4) 验证 PCB 几何实测（核心亮点）
+### 4) 验证 PCB 跨网络铜箔实测（核心亮点）
 
 ```bash
+# 4a. 多网络铜板：真实编辑器内建，三个网络各自有铜
+python scripts/extract.py tests/fixtures/hv_clearance_pcb --out hv.facts.json
+python scripts/audit.py --facts hv.facts.json \
+  --declared tests/fixtures/hv_clearance_pcb/declared_hv.json --out hv.report.json
+# 期望：R07 critical，actual_mm=1.27，measurement_basis=measured_cross_net_copper_from_epcb2
+
+# 4b. 同一块板的合规对照：应 0 findings
+python scripts/audit.py --facts hv.facts.json \
+  --declared tests/fixtures/hv_clearance_pcb/declared_hv_safe.json --out hv_safe.report.json
+# 期望：total=0（实测 9.454mm ≥ 2.0mm）
+
+# 4c. 用户真实 NFC 工程：该板只有一个网络带铜，应如实报 unmeasured
 python scripts/extract.py tests/fixtures/real_nfc_pcb --out pcb.facts.json
 python scripts/audit.py --facts pcb.facts.json \
   --declared tests/fixtures/real_nfc_pcb/declared_pcb.json --out pcb.report.json
-# 期望：R07 critical，actual_mm=0.864，measurement_basis=measured_pad_to_outline_from_epcb2
+# 期望：total=0，rejected_findings 含 "unmeasured"
 ```
 
 ### 5) CLI 真实接入自测
 
 ```bash
 python scripts/cli_bridge.py --selftest --workdir tests/evidence
+```
+
+### 6) 重建多网络铜板夹具（可选，验证夹具本身不是手搓的）
+
+```bash
+# 需要嘉立创EDA专业版 CLI；会在真实编辑器内建板并保存 .epcb2
+lceda-pro open --headless true
+lceda-pro invoke --session <sessionId> --ext-uuid eda \
+  --code-file scripts/build_hv_fixture.js
 ```
 
 ## 实测结果（全部来自 evidence 文件）
@@ -151,7 +185,9 @@ python scripts/cli_bridge.py --selftest --workdir tests/evidence
 | 类型门禁 | `C1` 声明为电容但真实是 LED → 拒绝 |
 | case3 幽灵位号 | `GHOST_999` 被拒，0 finding |
 | case3 R08 | 用自身 `.esch2` 夹具 → 1 finding（R08） |
-| **PCB 几何 R07** | **0.864mm < 2.0mm → critical，实测来源** |
+| **R07 跨网络实测（多网络铜板）** | **HV_BUS↔GND 实测 1.27mm < 2.0mm → critical，来源为真实铜箔几何** |
+| **R07 合规对照（同块板）** | **HV_AUX↔GND 实测 9.454mm ≥ 2.0mm → 0 findings** |
+| **R07 归属诚实性（真实 NFC 工程）** | **只有单网络带铜 → 如实报 unmeasured，不编数字** |
 | CLI selftest | `ok=true`，真实版本 4.1.93 |
 
 详见 [`tests/README.md`](tests/README.md)。
@@ -159,7 +195,9 @@ python scripts/cli_bridge.py --selftest --workdir tests/evidence
 ## 已知限制（如实告知）
 
 - 9 条规则里，R01/R02/R03/R04/R06/R09 的**手册参数**（介质、耐压、偏压、工作点）仍需用户提供——这些信息本来就不在原理图里。工具负责的是"用真实位号绑定 + 类型门禁 + 计算过程"，不假装从文件里读到不存在的东西。
-- R07 的板边距离用轴对齐包围盒做保守近似，异形板需人工复核。
+- R07 的铜箔间距按**铜箔边缘**计算（走线段-段最短距离 − 两侧半宽），板框距离用轴对齐包围盒做保守近似，异形板需人工复核。
+- R07 只在**声明的两个网络都真的有铜箔**时才给出数值；否则输出 `unmeasured`。这是刻意的：一个测不出来的量，报成 0.864 那种"别的铜箔的数字"，比报不出来危险得多。
+- 覆铜（`FILL`）按其多边形轮廓参与计算，内部挖空与铜皮分割未细分。
 - 本 Skill 不做几何 DRC、不做布局布线、不生成工程；不替代 ERC/DRC。
 - 保留率查表为保守下限，精确分析需厂家 DC-Bias 曲线。
 

@@ -14,7 +14,7 @@
       "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project\\sch\\Schematic1\\P1.esch2",
       "counts": {
         "ACTIVE_LAYER": 6,
-        "ATTR": 478,
+        "ATTR": 479,
         "BLOB": 1,
         "CANVAS": 13,
         "CIRCLE": 1,
@@ -42,7 +42,7 @@
       "name": "P1",
       "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project\\sch\\Schematic1_1\\P1.esch2",
       "counts": {
-        "ATTR": 68,
+        "ATTR": 69,
         "BLOB": 1,
         "CANVAS": 1,
         "COMPONENT": 1,

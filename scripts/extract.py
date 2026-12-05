@@ -21,23 +21,127 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
+# EasyEDA Pro layer types that carry copper.
+COPPER_LAYER_TYPES = {"TOP", "BOTTOM", "MULTI", "SIGNAL"}
+
+
+def _is_copper_layer(lid: Any, layer_names: dict[int, str]) -> bool:
+    """True when a layerId refers to a copper layer.
+
+    layerType 'SIGNAL' is used for inner signal layers (MULTI is the
+    equivalent for inner copper used by some board stacks).
+    """
+    if lid is None:
+        return False
+    try:
+        lid_i = int(lid)
+    except (TypeError, ValueError):
+        return False
+    if lid_i in (1, 2, 12):  # TOP / BOTTOM / MULTI
+        return True
+    return layer_names.get(lid_i, "") in COPPER_LAYER_TYPES
+
+
+def _flat_points(path: Any) -> list[tuple[float, float]]:
+    """Parse a POLY 'path' (flat [x, y, 'L', x2, y2, ...]) into points."""
+    nums = [float(v) for v in (path or []) if isinstance(v, (int, float))]
+    return [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
+
+
+def _fill_polys(path: Any) -> list[list[tuple[float, float]]]:
+    """Parse a FILL 'path' ([[x, y, 'L', ...], ...]) into closed polygons."""
+    polys: list[list[tuple[float, float]]] = []
+    for poly in (path or []):
+        if isinstance(poly, list):
+            pts = _flat_points(poly)
+            if len(pts) >= 3:
+                polys.append(pts)
+    return polys
+
+
+def _seg_point_dist(px: float, py: float,
+                    x1: float, y1: float, x2: float, y2: float) -> float:
+    """Distance from point P to segment AB."""
+    dx, dy = x2 - x1, y2 - y1
+    if dx == 0 and dy == 0:
+        return math.hypot(px - x1, py - y1)
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+
+
+def _seg_seg_dist(a: tuple[float, float, float, float],
+                  b: tuple[float, float, float, float]) -> float:
+    """Minimum distance between two 2D segments (0 when they intersect)."""
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+
+    def cross(ox: float, oy: float, ux: float, uy: float,
+              vx: float, vy: float) -> float:
+        return (ux - ox) * (vy - oy) - (uy - oy) * (vx - ox)
+
+    d1 = cross(ax1, ay1, ax2, ay2, bx1, by1)
+    d2 = cross(ax1, ay1, ax2, ay2, bx2, by2)
+    d3 = cross(bx1, by1, bx2, by2, ax1, ay1)
+    d4 = cross(bx1, by1, bx2, by2, ax2, ay2)
+    if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)):
+        return 0.0
+    return min(
+        _seg_point_dist(ax1, ay1, bx1, by1, bx2, by2),
+        _seg_point_dist(ax2, ay2, bx1, by1, bx2, by2),
+        _seg_point_dist(bx1, by1, ax1, ay1, ax2, ay2),
+        _seg_point_dist(bx2, by2, ax1, ay1, ax2, ay2),
+    )
+
+
+def _point_in_poly(px: float, py: float, poly: list[tuple[float, float]]) -> bool:
+    """Ray-casting point-in-polygon test."""
+    inside = False
+    n = len(poly)
+    j = n - 1
+    for i in range(n):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if (yi > py) != (yj > py):
+            xint = (xj - xi) * (py - yi) / (yj - yi) + xi
+            if px < xint:
+                inside = not inside
+        j = i
+    return inside
+
+
+def _poly_point_dist(px: float, py: float, poly: list[tuple[float, float]]) -> float:
+    """Distance from a point to a filled polygon (0 when inside)."""
+    if _point_in_poly(px, py, poly):
+        return 0.0
+    n = len(poly)
+    return min(_seg_point_dist(px, py, poly[i][0], poly[i][1],
+                               poly[(i + 1) % n][0], poly[(i + 1) % n][1])
+               for i in range(n))
+
 
 def parse_records(path: Path) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-    """Parse .esch2: one logical record per line, 'head||payload|'."""
+    """Parse .esch2 / .epcb2: one logical record per line, 'head||payload|'.
+
+    Some editors omit the trailing '|' on the final record of a file. A record
+    is therefore accepted once it contains a complete 'head||payload' pair,
+    even if the line does not end with '|' — otherwise the last primitive in
+    a real board file would be silently dropped.
+    """
     out: list[tuple[dict[str, Any], dict[str, Any]]] = []
     buf = ""
     for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if not buf and "||" not in raw:
             continue
         buf += raw.strip()
-        if not buf.endswith("|"):
+        if not buf.endswith("|") and "||" not in buf:
             continue
-        line = buf[:-1]
+        line = buf[:-1] if buf.endswith("|") else buf
         buf = ""
         if "||" not in line:
             continue
@@ -113,21 +217,36 @@ def extract_netlist(path: Path) -> list[dict[str, Any]]:
 
 
 def extract_pcb(path: Path) -> dict[str, Any]:
-    """Read REAL PCB geometry from .epcb2: PAD / VIA centers, net names, extents.
+    """Read REAL PCB geometry from .epcb2: PAD / VIA / copper TRACK / copper POUR.
 
-    EasyEDA Pro stores coordinates in mil. Edge clearance is computed as the
-    minimum distance from any pad/via copper edge to the board outline, using
-    the board bounding box from POLY records as a conservative approximation.
+    EasyEDA Pro stores coordinates in mil. Copper layers are the ones whose
+    LAYER record has layerType in COPPER_LAYER_TYPES (TOP / BOTTOM / MULTI /
+    inner SIGNAL). Copper geometry is grouped BY NETWORK (netName) so that a
+    clearance measurement is always attributable to the nets it compares.
+
+    Every copper object carries the net it belongs to. Objects without a net
+    are kept but flagged `net: ""` — they are never silently substituted for a
+    named network when a rule asks "how far is net A from net B".
+
+    Copper-to-copper distance is measured between copper EDGES (not centres),
+    using conservative segment-to-segment distance minus the two half-widths.
     """
-    import math
     pads: list[dict[str, Any]] = []
     vias: list[dict[str, Any]] = []
+    traces: list[dict[str, Any]] = []
+    pours: list[dict[str, Any]] = []
     outline_pts: list[tuple[float, float]] = []
     layer_names: dict[int, str] = {}
+    net_names: list[str] = []
     for h, p in parse_records(path):
         t = h.get("type", "")
         if t == "LAYER" and p.get("layerId") is not None:
             layer_names[int(p["layerId"])] = str(p.get("layerType") or "")
+        elif t == "NET":
+            nid = str(h.get("id") or "")
+            m = re.search(r'\[\s*"NET"\s*,\s*"([^"]*)"\s*\]$', nid)
+            if m:
+                net_names.append(m.group(1))
         if t == "PAD" and p.get("centerX") is not None:
             d = p.get("defaultPad") or {}
             pads.append({"net": str(p.get("netName") or ""), "num": str(p.get("num") or ""),
@@ -137,67 +256,179 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         elif t == "VIA" and p.get("centerX") is not None:
             vias.append({"net": str(p.get("netName") or ""),
                          "x": p.get("centerX"), "y": p.get("centerY"),
-                         "diameter": p.get("viaDiameter") or p.get("holeDiameter")})
+                         "diameter": p.get("viaDiameter") or p.get("holeDiameter"),
+                         "layer": None})
+        elif t == "LINE" and p.get("startX") is not None:
+            # Straight copper track. EasyEDA Pro stores these as LINE records
+            # (a POLY record is a polyline/pour outline).
+            if _is_copper_layer(p.get("layerId"), layer_names):
+                traces.append({"net": str(p.get("netName") or ""),
+                               "layer": p.get("layerId"), "width": p.get("width") or 0,
+                               "points": [(p.get("startX"), p.get("startY")),
+                                          (p.get("endX"), p.get("endY"))]})
         elif t == "POLY":
             # Board outline is layerId 11 / layerType OUTLINE in EasyEDA Pro.
             lid = p.get("layerId")
             is_outline = (lid == 11 or layer_names.get(int(lid), "") == "OUTLINE") if lid is not None else False
-            if not is_outline:
-                continue
-            path_pts = p.get("path") or []
-            nums = [float(v) for v in path_pts if isinstance(v, (int, float))]
-            for i in range(0, len(nums) - 1, 2):
-                outline_pts.append((nums[i], nums[i + 1]))
+            if is_outline:
+                for pt in _flat_points(p.get("path")):
+                    outline_pts.append(pt)
+            elif _is_copper_layer(lid, layer_names):
+                pts = _flat_points(p.get("path"))
+                if len(pts) >= 2:
+                    traces.append({"net": str(p.get("netName") or ""),
+                                   "layer": lid, "width": p.get("width") or 0,
+                                   "points": pts})
+        elif t == "FILL":
+            lid = p.get("layerId")
+            if _is_copper_layer(lid, layer_names):
+                polys = _fill_polys(p.get("path"))
+                if polys:
+                    pours.append({"net": str(p.get("netName") or ""),
+                                  "layer": lid, "polys": polys})
     # Board outline bounding box (only OUTLINE layer, not all geometry).
     bbox = None
     if outline_pts:
         xs, ys = [p[0] for p in outline_pts], [p[1] for p in outline_pts]
         bbox = {"xmin": min(xs), "xmax": max(xs), "ymin": min(ys), "ymax": max(ys)}
-    # Real pad-to-outline edge distance (conservative: axis-aligned bbox).
+
+    # ---- Copper objects grouped BY NETWORK ---------------------------------
+    # Each copper item is reduced to a set of segments (centre line) plus a
+    # half-width, so that distances can be measured copper-edge to copper-edge.
+    copper: list[dict[str, Any]] = []
+    for c in pads:
+        w = float(c.get("width") or 0)
+        h = float(c.get("height") or 0)
+        x, y = c.get("x"), c.get("y")
+        if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+            continue
+        hw, hh = w / 2, h / 2
+        copper.append({"kind": "pad", "net": c["net"], "num": c.get("num"),
+                       "x": x, "y": y, "half_width": max(hw, hh),
+                       "segs": [(x - hw, y - hh, x + hw, y - hh),
+                                (x + hw, y - hh, x + hw, y + hh),
+                                (x + hw, y + hh, x - hw, y + hh),
+                                (x - hw, y + hh, x - hw, y - hh)]})
+    for c in vias:
+        d = float(c.get("diameter") or 0)
+        x, y = c.get("x"), c.get("y")
+        if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
+            continue
+        r = d / 2
+        copper.append({"kind": "via", "net": c["net"], "num": None,
+                       "x": x, "y": y, "half_width": r,
+                       "segs": [(x - r, y, x + r, y)]})
+    for t in traces:
+        pts = t["points"]
+        segs = [(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])
+                for i in range(len(pts) - 1)]
+        if not segs:
+            continue
+        copper.append({"kind": "trace", "net": t["net"], "num": None,
+                       "x": pts[0][0], "y": pts[0][1],
+                       "half_width": float(t["width"]) / 2,
+                       "segs": segs})
+    for pr in pours:
+        for poly in pr["polys"]:
+            segs = [(poly[i][0], poly[i][1], poly[(i + 1) % len(poly)][0],
+                     poly[(i + 1) % len(poly)][1]) for i in range(len(poly))]
+            copper.append({"kind": "pour", "net": pr["net"], "num": None,
+                           "x": poly[0][0], "y": poly[0][1], "half_width": 0.0,
+                           "segs": segs, "polys": [poly]})
+
+    # Copper-to-copper distance between two items, edge to edge.
+    def _gap(a: dict[str, Any], b: dict[str, Any]) -> float | None:
+        """Conservative minimum copper-edge distance in mil (None if unknown)."""
+        if a["kind"] == "pour" and b["kind"] == "pour":
+            best = None
+            for poly in b["polys"]:
+                for p in a["polys"][0]:
+                    d = _poly_point_dist(p[0], p[1], poly)
+                    if best is None or d < best:
+                        best = d
+            return best
+        if a["kind"] == "pour" or b["kind"] == "pour":
+            pour, other = (a, b) if a["kind"] == "pour" else (b, a)
+            best = None
+            for poly in pour["polys"]:
+                for seg in other["segs"]:
+                    # sample both segment endpoints against the polygon
+                    for pt in ((seg[0], seg[1]), (seg[2], seg[3])):
+                        d = _poly_point_dist(pt[0], pt[1], poly)
+                        if d is not None and (best is None or d < best):
+                            best = d
+            return best
+        best = None
+        for s1 in a["segs"]:
+            for s2 in b["segs"]:
+                d = _seg_seg_dist(s1, s2)
+                if best is None or d < best:
+                    best = d
+        if best is None:
+            return None
+        return best - a["half_width"] - b["half_width"]
+
+    # ---- Cross-network clearance, measured BETWEEN two named nets ----------
+    pairs: list[dict[str, Any]] = []
+    for i in range(len(copper)):
+        for j in range(i + 1, len(copper)):
+            a, b = copper[i], copper[j]
+            if not a["net"] or not b["net"] or a["net"] == b["net"]:
+                continue
+            edge_mil = _gap(a, b)
+            if edge_mil is None:
+                continue
+            pairs.append({"a": {"kind": a["kind"], "net": a["net"], "num": a.get("num")},
+                          "b": {"kind": b["kind"], "net": b["net"], "num": b.get("num")},
+                          "edge_mil": round(edge_mil, 2),
+                          "edge_mm": round(edge_mil * 0.0254, 3)})
+    pairs.sort(key=lambda p: p["edge_mil"])
+
+    # Per-net-pair minimum, so a rule can ask "how far is net A from net B?"
+    by_pair: dict[str, dict[str, Any]] = {}
+    for p in pairs:
+        key = "|".join(sorted([p["a"]["net"], p["b"]["net"]]))
+        if key not in by_pair:
+            by_pair[key] = p
+
+    # ---- Copper-to-board-edge distance, attributed to its own net ----------
     edge_distances: list[dict[str, Any]] = []
     if bbox:
-        for c in pads + vias:
-            if not isinstance(c.get("x"), (int, float)) or not isinstance(c.get("y"), (int, float)):
+        for c in copper:
+            x, y = c.get("x"), c.get("y")
+            if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
                 continue
-            hw = (c.get("width") or c.get("diameter") or 0) / 2
-            hh = (c.get("height") or c.get("diameter") or 0) / 2
-            dx = min(c["x"] - bbox["xmin"], bbox["xmax"] - c["x"]) - hw
-            dy = min(c["y"] - bbox["ymin"], bbox["ymax"] - c["y"]) - hh
+            hw = c.get("half_width") or 0
+            hh = c.get("half_width") or 0
+            dx = min(x - bbox["xmin"], bbox["xmax"] - x) - hw
+            dy = min(y - bbox["ymin"], bbox["ymax"] - y) - hh
             d_mil = min(dx, dy)
-            edge_distances.append({"kind": "via" if "diameter" in c else "pad",
-                                   "net": c["net"], "num": c.get("num"),
-                                   "x": c["x"], "y": c["y"],
+            edge_distances.append({"kind": c["kind"], "net": c["net"],
+                                   "num": c.get("num"), "x": x, "y": y,
                                    "edge_mil": round(d_mil, 2),
                                    "edge_mm": round(d_mil * 0.0254, 3)})
         edge_distances.sort(key=lambda d: d["edge_mil"])
-    # Cross-net minimum center distance (copper edge approximated by radius).
-    pairs: list[dict[str, Any]] = []
-    copper = [("pad", c) for c in pads if c["net"]] + [("via", c) for c in vias if c["net"]]
-    for i in range(len(copper)):
-        for j in range(i + 1, len(copper)):
-            ka, a = copper[i]
-            kb, b = copper[j]
-            if not a["net"] or not b["net"] or a["net"] == b["net"]:
-                continue
-            if not isinstance(a["x"], (int, float)) or not isinstance(b["x"], (int, float)):
-                continue
-            import math
-            center = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
-            ra = (a.get("width") or a.get("diameter") or 0) / 2
-            rb = (b.get("width") or b.get("diameter") or 0) / 2
-            pairs.append({"a": {"kind": ka, "net": a["net"], "num": a.get("num")},
-                          "b": {"kind": kb, "net": b["net"], "num": b.get("num")},
-                          "center_mil": round(center, 2),
-                          "edge_mil": round(center - ra - rb, 2),
-                          "edge_mm": round((center - ra - rb) * 0.0254, 3)})
-    pairs.sort(key=lambda p: p["edge_mil"])
+
+    copper_by_net: dict[str, dict[str, int]] = {}
+    for c in copper:
+        e = copper_by_net.setdefault(c["net"], {"pad": 0, "via": 0, "trace": 0, "pour": 0})
+        e[c["kind"]] += 1
+
     return {"path": str(path), "bytes": path.stat().st_size,
             "pads": pads, "vias": vias,
+            "traces": traces, "pours": pours,
             "outline_points": len(outline_pts), "outline_layer": "OUTLINE (layerId=11)",
             "bbox_mil": bbox, "edge_distances": edge_distances[:20],
             "min_pad_to_edge_mm": edge_distances[0]["edge_mm"] if edge_distances else None,
+            "min_pad_to_edge_owner": ({"kind": edge_distances[0]["kind"],
+                                       "net": edge_distances[0]["net"],
+                                       "num": edge_distances[0]["num"]}
+                                      if edge_distances else None),
+            "nets_declared": net_names,
+            "copper_by_net": copper_by_net,
             "cross_net_pairs": pairs[:30],
             "cross_net_pair_count": len(pairs),
+            "cross_net_by_pair": by_pair,
             "min_cross_net_edge_mm": pairs[0]["edge_mm"] if pairs else None}
 
 

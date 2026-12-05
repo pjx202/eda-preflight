@@ -1,0 +1,427 @@
+{
+  "project": {
+    "name": "hv_clearance_pcb",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb"
+  },
+  "source_files": [
+    "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb\\sch\\P1.esch2",
+    "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb\\pcb\\PCB1.epcb2"
+  ],
+  "sheets": [
+    {
+      "name": "P1",
+      "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb\\sch\\P1.esch2",
+      "counts": {
+        "ATTR": 69,
+        "BLOB": 1,
+        "CANVAS": 1,
+        "COMPONENT": 1,
+        "DOCHEAD": 4,
+        "ELE_PLACEHOLDER": 8,
+        "META": 3,
+        "OBJ": 1,
+        "PART": 1,
+        "TABLE": 1
+      }
+    }
+  ],
+  "components": [],
+  "wires": [],
+  "nets": [],
+  "evidence": {
+    "pcb_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb\\pcb\\PCB1.epcb2",
+    "pcb_pads": 2,
+    "pcb_vias": 1,
+    "min_cross_net_edge_mm": 1.27,
+    "min_pad_to_edge_mm": 0.572,
+    "outline_points": 5,
+    "netlist_components": 0,
+    "schematic_wires": 0,
+    "pins_attached": 0
+  },
+  "pcb_geometry": {
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb\\pcb\\PCB1.epcb2",
+    "bytes": 34361,
+    "pads": [
+      {
+        "net": "HV_BUS",
+        "num": "1",
+        "x": -800,
+        "y": 300,
+        "width": 60,
+        "height": 60,
+        "layer": 1
+      },
+      {
+        "net": "GND",
+        "num": "2",
+        "x": 800,
+        "y": 360,
+        "width": 60,
+        "height": 60,
+        "layer": 1
+      }
+    ],
+    "vias": [
+      {
+        "net": "GND",
+        "x": 800,
+        "y": 210,
+        "diameter": 40,
+        "layer": null
+      }
+    ],
+    "traces": [
+      {
+        "net": "HV_BUS",
+        "layer": 1,
+        "width": 10,
+        "points": [
+          [
+            -600,
+            300
+          ],
+          [
+            600,
+            300
+          ]
+        ]
+      },
+      {
+        "net": "GND",
+        "layer": 1,
+        "width": 10,
+        "points": [
+          [
+            -600,
+            360
+          ],
+          [
+            600,
+            360
+          ]
+        ]
+      },
+      {
+        "net": "HV_AUX",
+        "layer": 1,
+        "width": 10,
+        "points": [
+          [
+            -600,
+            760
+          ],
+          [
+            600,
+            760
+          ]
+        ]
+      }
+    ],
+    "pours": [],
+    "outline_points": 5,
+    "outline_layer": "OUTLINE (layerId=11)",
+    "bbox_mil": {
+      "xmin": -1181.0,
+      "xmax": 1181.0,
+      "ymin": -787.5,
+      "ymax": 787.5
+    },
+    "edge_distances": [
+      {
+        "kind": "trace",
+        "net": "HV_AUX",
+        "num": null,
+        "x": -600,
+        "y": 760,
+        "edge_mil": 22.5,
+        "edge_mm": 0.572
+      },
+      {
+        "kind": "pad",
+        "net": "HV_BUS",
+        "num": "1",
+        "x": -800,
+        "y": 300,
+        "edge_mil": 351.0,
+        "edge_mm": 8.915
+      },
+      {
+        "kind": "pad",
+        "net": "GND",
+        "num": "2",
+        "x": 800,
+        "y": 360,
+        "edge_mil": 351.0,
+        "edge_mm": 8.915
+      },
+      {
+        "kind": "via",
+        "net": "GND",
+        "num": null,
+        "x": 800,
+        "y": 210,
+        "edge_mil": 361.0,
+        "edge_mm": 9.169
+      },
+      {
+        "kind": "trace",
+        "net": "GND",
+        "num": null,
+        "x": -600,
+        "y": 360,
+        "edge_mil": 422.5,
+        "edge_mm": 10.731
+      },
+      {
+        "kind": "trace",
+        "net": "HV_BUS",
+        "num": null,
+        "x": -600,
+        "y": 300,
+        "edge_mil": 482.5,
+        "edge_mm": 12.255
+      }
+    ],
+    "min_pad_to_edge_mm": 0.572,
+    "min_pad_to_edge_owner": {
+      "kind": "trace",
+      "net": "HV_AUX",
+      "num": null
+    },
+    "nets_declared": [
+      "HV_BUS",
+      "GND",
+      "HV_AUX"
+    ],
+    "copper_by_net": {
+      "HV_BUS": {
+        "pad": 1,
+        "via": 0,
+        "trace": 1,
+        "pour": 0
+      },
+      "GND": {
+        "pad": 1,
+        "via": 1,
+        "trace": 1,
+        "pour": 0
+      },
+      "HV_AUX": {
+        "pad": 0,
+        "via": 0,
+        "trace": 1,
+        "pour": 0
+      }
+    },
+    "cross_net_pairs": [
+      {
+        "a": {
+          "kind": "trace",
+          "net": "HV_BUS",
+          "num": null
+        },
+        "b": {
+          "kind": "trace",
+          "net": "GND",
+          "num": null
+        },
+        "edge_mil": 50.0,
+        "edge_mm": 1.27
+      },
+      {
+        "a": {
+          "kind": "pad",
+          "net": "HV_BUS",
+          "num": "1"
+        },
+        "b": {
+          "kind": "trace",
+          "net": "GND",
+          "num": null
+        },
+        "edge_mil": 137.63,
+        "edge_mm": 3.496
+      },
+      {
+        "a": {
+          "kind": "pad",
+          "net": "GND",
+          "num": "2"
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_BUS",
+          "num": null
+        },
+        "edge_mil": 137.63,
+        "edge_mm": 3.496
+      },
+      {
+        "a": {
+          "kind": "via",
+          "net": "GND",
+          "num": null
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_BUS",
+          "num": null
+        },
+        "edge_mil": 176.25,
+        "edge_mm": 4.477
+      },
+      {
+        "a": {
+          "kind": "pad",
+          "net": "GND",
+          "num": "2"
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_AUX",
+          "num": null
+        },
+        "edge_mil": 372.19,
+        "edge_mm": 9.454
+      },
+      {
+        "a": {
+          "kind": "trace",
+          "net": "GND",
+          "num": null
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_AUX",
+          "num": null
+        },
+        "edge_mil": 390.0,
+        "edge_mm": 9.906
+      },
+      {
+        "a": {
+          "kind": "pad",
+          "net": "HV_BUS",
+          "num": "1"
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_AUX",
+          "num": null
+        },
+        "edge_mil": 427.39,
+        "edge_mm": 10.856
+      },
+      {
+        "a": {
+          "kind": "trace",
+          "net": "HV_BUS",
+          "num": null
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_AUX",
+          "num": null
+        },
+        "edge_mil": 450.0,
+        "edge_mm": 11.43
+      },
+      {
+        "a": {
+          "kind": "via",
+          "net": "GND",
+          "num": null
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_AUX",
+          "num": null
+        },
+        "edge_mil": 553.71,
+        "edge_mm": 14.064
+      },
+      {
+        "a": {
+          "kind": "pad",
+          "net": "HV_BUS",
+          "num": "1"
+        },
+        "b": {
+          "kind": "pad",
+          "net": "GND",
+          "num": "2"
+        },
+        "edge_mil": 1480.0,
+        "edge_mm": 37.592
+      },
+      {
+        "a": {
+          "kind": "pad",
+          "net": "HV_BUS",
+          "num": "1"
+        },
+        "b": {
+          "kind": "via",
+          "net": "GND",
+          "num": null
+        },
+        "edge_mil": 1501.16,
+        "edge_mm": 38.129
+      }
+    ],
+    "cross_net_pair_count": 11,
+    "cross_net_by_pair": {
+      "GND|HV_BUS": {
+        "a": {
+          "kind": "trace",
+          "net": "HV_BUS",
+          "num": null
+        },
+        "b": {
+          "kind": "trace",
+          "net": "GND",
+          "num": null
+        },
+        "edge_mil": 50.0,
+        "edge_mm": 1.27
+      },
+      "GND|HV_AUX": {
+        "a": {
+          "kind": "pad",
+          "net": "GND",
+          "num": "2"
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_AUX",
+          "num": null
+        },
+        "edge_mil": 372.19,
+        "edge_mm": 9.454
+      },
+      "HV_AUX|HV_BUS": {
+        "a": {
+          "kind": "pad",
+          "net": "HV_BUS",
+          "num": "1"
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_AUX",
+          "num": null
+        },
+        "edge_mil": 427.39,
+        "edge_mm": 10.856
+      }
+    },
+    "min_cross_net_edge_mm": 1.27
+  },
+  "summary": {
+    "components": 0,
+    "sheets": 1,
+    "wires": 0,
+    "pins": 0,
+    "source_files": 2
+  }
+}

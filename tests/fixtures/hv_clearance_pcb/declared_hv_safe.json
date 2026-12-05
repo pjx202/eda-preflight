@@ -1,0 +1,12 @@
+{
+  "_note": "Safe counterpart for the demo, on the SAME real multi-net board as declared_hv.json (scripts/build_hv_fixture.js). Identical 310V differential, but the compared pair is HV_AUX vs GND, whose real copper edge gap is 9.454mm — comfortably above the 2.0mm that IEC 60664-1 requires. The unsafe pair (HV_BUS vs GND, real gap 1.27mm) lives in declared_hv.json.",
+  "_expected": "0 findings: the measured HV_AUX-to-GND clearance passes.",
+  "clearances": [
+    {
+      "net_hv": "HV_AUX",
+      "net_lv": "GND",
+      "vdiff": 310,
+      "members": []
+    }
+  ]
+}

@@ -19,7 +19,7 @@ agent_created: true
 
 1. **只读**：绝不对用户 `.eprj3` 工程目录写入任何文件。`.eprj3` 与编辑器双向同步，并发写会损坏工程。所有产物写入独立工作目录。
 2. **双门禁（不造假）**：① **位号门禁** — 每条 finding 的位号必须在真实网表中存在；② **器件类型门禁** — 从真实网表的 Manufacturer Part / Description 反推器件角色（LED / 电容 / 电阻 / 电位器 / MOS / IC），声明角色与之矛盾时拒绝输出并记入 `gate.rejected_findings`。声明文件只提供外部手册数据与电压/设计意图，绝不单独定义器件类型或间距。
-3. **CLI 优先**：能用 `lceda-pro` 真实读到网表时，优先用 `scripts/cli_bridge.py`；CLI 不可用时用 `scripts/extract.py` 读取 `editor_netlist.json`（编辑器原生网表落盘）+ `.esch2` + `.epcb2`。无网表但有真实 PCB 几何时进入**纯几何模式**，只输出 `.epcb2` 自证的 R07 类结论；绝不接受空工程 + 纯声明出报告。
+3. **CLI 优先**：能用 `lceda-pro` 真实读到网表时，优先用 `scripts/cli_bridge.py`；CLI 不可用时用 `scripts/extract.py` 读取 `editor_netlist.json`（编辑器原生网表落盘）+ `.esch2` + `.epcb2`。无网表但有真实 PCB 几何时进入**纯几何模式**，只输出 `.epcb2` 自证的 R07 类结论；绝不接受空工程 + 纯声明出报告。R07 的间距只允许取自**声明的那一对网络各自的铜箔**，取不到就输出 `unmeasured`，不得用别的铜箔顶替。
 4. **区分事实与推断**：`retention` 查表是保守估计，报告中必须标注"依厂家曲线浮动"。
 
 ## Workflow
@@ -79,9 +79,10 @@ python scripts/audit.py --facts facts.json \
 
 ### scripts/
 - `cli_bridge.py` — 通过 `lceda-pro` headless 会话在真实编辑器内 `invoke` eda.* API，导出网表与器件事实。**真实接入层**。
-- `extract.py` — 只读解析编辑器原生网表 `editor_netlist.json`、`.esch2`（PART / ATTR / PIN / WIRE）与 `.epcb2`（OUTLINE 板框 / PAD / VIA 坐标，自动算焊盘到板边距离）。
+- `extract.py` — 只读解析编辑器原生网表 `editor_netlist.json`、`.esch2`（PART / ATTR / PIN / WIRE）与 `.epcb2`（OUTLINE 板框 / PAD / VIA / LINE 走线 / FILL 覆铜；按 `netName` 分组计算跨网络铜箔边缘间距与铜箔到板边距离）。
 - `build_live_fixture.js` / `wire_live_fixture.js` — 在真实编辑器内建工程、放库器件、按真实引脚坐标连线、导出原生网表。
-- `audit.py` — 双门禁规则引擎，执行 R01–R09 + R07 几何实测，输出带证据来源与器件角色的 findings。
+- `build_hv_fixture.js` — 在真实编辑器内建多网络铜板（三个网络各自带铜）并保存 `.epcb2`，用于 R07 跨网络实测的夹具。
+- `audit.py` — 双门禁规则引擎，执行 R01–R09 + R07 跨网络铜箔实测，输出带证据来源与器件角色的 findings；测不出来的量输出 `unmeasured` 而非编造数值。
 
 ### references/
 - `rules.md` — 规则库全文（每条的输入/计算/证据/严重度/置信度）。执行审查前必须读取。

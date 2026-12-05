@@ -1,0 +1,19 @@
+{
+  "_note": "R07 cross-net clearance on a REAL PCB built inside the real EasyEDA Pro editor (scripts/build_hv_fixture.js). Three real nets carry copper: HV_BUS, GND, HV_AUX. The HV_BUS-to-GND copper edge gap is a genuine 1.27mm, measured from the .epcb2 — below the 2.0mm that IEC 60664-1 requires for a 310V differential.",
+  "clearances": [
+    {
+      "net_hv": "HV_BUS",
+      "net_lv": "GND",
+      "vdiff": 310,
+      "members": [],
+      "_design": "tracks 60 mil apart centre-to-centre, 10 mil wide -> 50 mil = 1.27mm edge gap"
+    },
+    {
+      "net_hv": "HV_AUX",
+      "net_lv": "GND",
+      "vdiff": 310,
+      "members": [],
+      "_design": "negative control: 400 mil apart centre-to-centre -> 390 mil = 9.906mm edge gap, comfortably compliant"
+    }
+  ]
+}

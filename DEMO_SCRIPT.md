@@ -31,36 +31,45 @@ python scripts/cli_bridge.py --selftest --workdir tests/evidence
 
 ---
 
-## 镜头 3（1:20–2:20）· 核心亮点：从 PCB 文件自己测出间距
+## 镜头 3（1:20–2:20）· 核心亮点：从 PCB 文件自己测出两个网络之间的真实间距
 
-**画面**：打开 `tests/fixtures/real_nfc_pcb/pcb/PCB1.epcb2`（290KB，肉眼看是密密麻麻的坐标），然后终端跑：
+**画面**：打开 `tests/fixtures/hv_clearance_pcb/pcb/PCB1.epcb2`（34KB，坐标密集），然后终端跑：
 
 ```bash
-python scripts/extract.py tests/fixtures/real_nfc_pcb --out pcb.facts.json
-python scripts/audit.py --facts pcb.facts.json \
-  --declared tests/fixtures/real_nfc_pcb/declared_pcb.json --out pcb.report.json
+python scripts/extract.py tests/fixtures/hv_clearance_pcb --out hv.facts.json
+python scripts/audit.py --facts hv.facts.json \
+  --declared tests/fixtures/hv_clearance_pcb/declared_hv.json --out hv.report.json
 ```
 
 **口播**：
-> 这是我在嘉立创画的真实 NFC 工程。工具从 OUTLINE 层读出板框 5 个顶点，从 PAD 和 VIA 记录读出 4 个焊盘、3 个过孔的坐标，自动算出铜箔到板边最小 0.864 毫米。用户只提供电压 310V——这是设计参数，PCB 文件里没有。工具按 IEC 60664 算出要求 2.0 毫米，判定不合格。注意证据里的 measurement_basis 写的是 measured_pad_to_outline_from_epcb2，不是我手填的。
+> 这块板是我用 lceda-pro 在真实嘉立创编辑器里建的，三个网络各自都有真实铜箔：HV_BUS、GND、HV_AUX。工具读出每块铜箔自己的 netName，按网络分组，然后按铜箔边缘到铜箔边缘算间距——不是中心距近似。HV_BUS 和 GND 的走线边缘间距实测 1.27 毫米。用户只提供电压 310 伏，这是设计参数，PCB 文件里没有；工具按 IEC 60664 算出要求 2.0 毫米，判定不合格。注意证据里的 measurement_basis 写的是 measured_cross_net_copper_from_epcb2，还记了 measured_between，是哪两块铜箔。
 
-**展示**：`pcb.report.json` 的 `actual_mm=0.864`、`measurement_basis` 字段。
+**展示**：`hv.report.json` 的 `actual_mm=1.27`、`measurement_basis`、`measured_between` 字段。
 
 ---
 
-## 镜头 4（2:20–3:10）· 条件变化：改一个值，结论跟着变
+## 镜头 4（2:20–3:10）· 换一组网络，结论跟着变；测不出来就如实说测不出来
 
-**画面**：终端展示两次运行对比。先跑安全声明（把电压改成 24V）：
+**画面**：终端展示两次运行对比。
 
 ```bash
-# 用编辑器打开 declared_pcb.json，把 vdiff 从 310 改成 24，另存为 declared_safe.json
+# 4a. 同一块板，换成合规的那对网络：应 0 findings
+python scripts/audit.py --facts hv.facts.json \
+  --declared tests/fixtures/hv_clearance_pcb/declared_hv_safe.json --out hv_safe.json
+# 期望：total=0（HV_AUX↔GND 实测 9.454mm ≥ 2.0mm）
+
+# 4b. 用户真实 NFC 工程：该板只有一个网络带铜，应报 unmeasured
 python scripts/audit.py --facts pcb.facts.json \
-  --declared tests/fixtures/real_nfc_pcb/declared_safe.json --out safe.json
-# 期望：total=0（24V 要求 0.5mm，实测 0.864mm 合格）
+  --declared tests/fixtures/real_nfc_pcb/declared_pcb.json --out pcb.report.json
+# 期望：total=0，rejected_findings 里写着 unmeasured
 ```
 
 **口播**：
-> 现在我只改一个值：电压从 310 伏改成 24 伏。24 伏要求 0.5 毫米，实测 0.864 毫米，结论翻转成合格，零告警。这证明结论是算出来的，不是写死的。
+> 先看 4a。同一块板、同样 310 伏，我只把比较的网络换成 HV_AUX 和 GND，实测 9.454 毫米，合格，零告警。同一套代码、同一个几何，换一组网络结论就变——说明它是算出来的。
+>
+> 再看 4b，这是我自己在嘉立创画的真实 NFC 工程。这里我要坦白一件事：早先的版本会报一条"NFC_ANT 与 GND 间距 0.864 毫米，不合格"。那个 0.864 其实是一块 netName 为空的过孔到板边的距离，跟 NFC_ANT 没关系；而且这块板只有 NFC_ANT 一个网络带铜，根本不存在 GND 的铜箔。所以我把这条改掉了：测不出来就写 unmeasured，不编数字。一个测不出来的量，报一个别的铜箔的数字，比报不出来危险得多。
+
+**展示**：`hv_safe.json` 的 `total=0`；`pcb.report.json` 的 `gate.rejected_findings` 里那行 `unmeasured`，以及 `real_nfc.facts.json` 里 `min_pad_to_edge_owner` 标明这块 0.864 属于无网络过孔。
 
 ---
 
@@ -85,7 +94,7 @@ python scripts/audit.py --facts facts.json \
 ## 镜头 6（4:00–4:30）· 完成情况与限制
 
 **口播**：
-> 已实现：9 条规则、双门禁、CLI 真接入、PCB 几何实测、从零可复现。限制如实说：手册参数比如介质、耐压、工作点仍需用户提供，因为这些信息本来就不在原理图里；板边距离用轴对齐包围盒做保守近似；不替代 ERC/DRC。仓库有连续 commit 记录、中文 README、目标验收表和 5 个可运行测试案例。
+> 已实现：9 条规则、双门禁、CLI 真接入、PCB 跨网络铜箔实测、从零可复现。限制如实说：手册参数比如介质、耐压、工作点仍需用户提供，因为这些信息本来就不在原理图里；铜箔间距按边缘算，覆铜内部的挖空没细分；板边距离用轴对齐包围盒做保守近似；不替代 ERC/DRC。仓库有连续 commit 记录、中文 README、目标验收表和 5 个可运行测试案例。
 
 **结尾字幕**：`#嘉立创EDA AI生态热身赛`
 
@@ -95,6 +104,6 @@ python scripts/audit.py --facts facts.json \
 
 - [ ] 终端字体够大，命令和输出能看清
 - [ ] `python scripts/extract.py tests/fixtures/live_project` 先跑通一次
-- [ ] 准备 `declared_safe.json`（复制 declared_pcb.json，vdiff 改 24）
+- [ ] `python scripts/extract.py tests/fixtures/hv_clearance_pcb` 先跑通一次
 - [ ] 全部命令在仓库根目录执行
 - [ ] 视频简介/话题栏**原样**填 `#嘉立创EDA AI生态热身赛`

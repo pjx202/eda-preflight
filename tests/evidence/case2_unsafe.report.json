@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-05T05:38:30.819375+00:00",
+  "generated_at": "2026-12-05T06:59:28.486201+00:00",
   "project": {
     "name": "live_project",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project"
@@ -43,7 +43,9 @@
         "measurement_basis": "declared_only_no_pcb_geometry",
         "declared_clearance_mm": 0.8,
         "outline_points": 0,
-        "pcb_bytes": null
+        "pcb_bytes": null,
+        "net_hv": "HV",
+        "net_lv": "GND"
       },
       "suggestion": "加大间距至 ≥2.0mm，按 IEC 60664 复核。",
       "source": "<netlist+datasheet>",

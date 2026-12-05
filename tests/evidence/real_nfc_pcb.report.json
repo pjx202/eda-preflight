@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-05T05:38:31.899527+00:00",
+  "generated_at": "2026-12-05T06:59:28.700686+00:00",
   "project": {
     "name": "real_nfc_pcb",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb"
@@ -11,41 +11,28 @@
     "real_netlist_components": 0,
     "geometry_only": true,
     "pcb_geometry_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb\\pcb\\PCB1.epcb2",
-    "rejected_findings": [],
+    "rejected_findings": [
+      {
+        "rule": "R07",
+        "refs": [],
+        "reason": "unmeasured: no measurable copper for the declared net pair",
+        "net_hv": "NFC_ANT",
+        "net_lv": "GND"
+      }
+    ],
     "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
   },
   "summary": {
-    "total": 1,
-    "critical": 1,
+    "total": 0,
+    "critical": 0,
     "high": 0,
     "medium": 0,
     "low": 0
   },
-  "findings": [
-    {
-      "rule": "R07",
-      "severity": "critical",
-      "confidence": "high",
-      "title": "NFC_ANT 与 GND 间距不足",
-      "evidence": {
-        "Vdiff": 310,
-        "required_mm": 2.0,
-        "actual_mm": 0.864,
-        "measurement_basis": "measured_pad_to_outline_from_epcb2",
-        "declared_clearance_mm": 0.864,
-        "outline_points": 5,
-        "pcb_bytes": 290136
-      },
-      "suggestion": "加大间距至 ≥2.0mm，按 IEC 60664 复核。",
-      "source": "<netlist+datasheet>",
-      "verified_components": []
-    }
-  ],
+  "findings": [],
   "coverage": {
     "rules_total": 9,
-    "rules_hit": [
-      "R07"
-    ],
+    "rules_hit": [],
     "note": "Untested rules mean no evidence was supplied; not a pass."
   }
 }

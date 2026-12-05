@@ -1,4 +1,12 @@
 {
-  "_note": "R07 geometry check on REAL NFC PCB: 0.864mm pad-to-outline measured from .epcb2.",
-  "clearances": [{"net_hv": "NFC_ANT", "net_lv": "GND", "vdiff": 310, "clearance_mm": 0.864, "members": []}]
+  "_note": "R07 on the REAL user NFC board (深职大NFC). HONEST DECLARATION: this board carries copper on exactly ONE net (NFC_ANT). The remaining nets (NFC_A / NFC_LA / GND) have no copper objects at all, so a net-to-net creepage distance CANNOT be measured here. The auditor must report this as 'unmeasured' instead of substituting an unrelated copper feature.",
+  "_expected": "unmeasured: net 'GND' has no copper in the .epcb2 — no R07 finding may be emitted for this pair.",
+  "clearances": [
+    {
+      "net_hv": "NFC_ANT",
+      "net_lv": "GND",
+      "vdiff": 310,
+      "members": []
+    }
+  ]
 }

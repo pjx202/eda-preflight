@@ -12,7 +12,7 @@
       "name": "P1",
       "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb\\sch\\Schematic1\\P1.esch2",
       "counts": {
-        "ATTR": 63,
+        "ATTR": 64,
         "BLOB": 1,
         "CANVAS": 1,
         "COMPONENT": 1,
@@ -85,21 +85,184 @@
         "net": "",
         "x": -1185,
         "y": 850,
-        "diameter": 160
+        "diameter": 160,
+        "layer": null
       },
       {
         "net": "NFC_ANT",
         "x": -60,
         "y": -780,
-        "diameter": 40
+        "diameter": 40,
+        "layer": null
       },
       {
         "net": "NFC_ANT",
         "x": -150,
         "y": -605,
-        "diameter": 40
+        "diameter": 40,
+        "layer": null
       }
     ],
+    "traces": [
+      {
+        "net": "NFC_ANT",
+        "layer": 1,
+        "width": 20,
+        "points": [
+          [
+            -60.0,
+            -780.0
+          ],
+          [
+            1080.0,
+            -780.0
+          ],
+          [
+            1080.0,
+            740.0
+          ],
+          [
+            -1080.0,
+            740.0
+          ],
+          [
+            -1080.0,
+            -745.0
+          ],
+          [
+            1045.0,
+            -745.0
+          ],
+          [
+            1045.0,
+            705.0
+          ],
+          [
+            -1045.0,
+            705.0
+          ],
+          [
+            -1045.0,
+            -710.0
+          ],
+          [
+            1010.0,
+            -710.0
+          ],
+          [
+            1010.0,
+            670.0
+          ],
+          [
+            -1010.0,
+            670.0
+          ],
+          [
+            -1010.0,
+            -675.0
+          ],
+          [
+            975.0,
+            -675.0
+          ],
+          [
+            975.0,
+            635.0
+          ],
+          [
+            -975.0,
+            635.0
+          ],
+          [
+            -975.0,
+            -640.0
+          ],
+          [
+            940.0,
+            -640.0
+          ],
+          [
+            940.0,
+            600.0
+          ],
+          [
+            -940.0,
+            600.0
+          ],
+          [
+            -940.0,
+            -605.0
+          ],
+          [
+            -150.0,
+            -605.0
+          ]
+        ]
+      },
+      {
+        "net": "NFC_ANT",
+        "layer": 2,
+        "width": 20,
+        "points": [
+          [
+            -60.0,
+            -780.0
+          ],
+          [
+            -60.0,
+            -880.0
+          ],
+          [
+            -1070.0,
+            -880.0
+          ],
+          [
+            -1070.0,
+            900.0
+          ],
+          [
+            -1028.0,
+            900.0
+          ],
+          [
+            -1028.0,
+            868.0
+          ]
+        ]
+      },
+      {
+        "net": "NFC_ANT",
+        "layer": 2,
+        "width": 20,
+        "points": [
+          [
+            -150.0,
+            -605.0
+          ],
+          [
+            -150.0,
+            -560.0
+          ],
+          [
+            -1010.0,
+            -560.0
+          ],
+          [
+            -1010.0,
+            780.0
+          ],
+          [
+            -972.0,
+            780.0
+          ],
+          [
+            -972.0,
+            832.0
+          ]
+        ]
+      }
+    ],
+    "pours": [],
     "outline_points": 5,
     "outline_layer": "OUTLINE (layerId=11)",
     "bbox_mil": {
@@ -124,8 +287,8 @@
         "num": "2",
         "x": -1028,
         "y": 868,
-        "edge_mil": 85.0,
-        "edge_mm": 2.159
+        "edge_mil": 81.0,
+        "edge_mm": 2.057
       },
       {
         "kind": "pad",
@@ -133,8 +296,8 @@
         "num": "3",
         "x": -972,
         "y": 868,
-        "edge_mil": 85.0,
-        "edge_mm": 2.159
+        "edge_mil": 81.0,
+        "edge_mm": 2.057
       },
       {
         "kind": "pad",
@@ -142,8 +305,8 @@
         "num": "1",
         "x": -1028,
         "y": 832,
-        "edge_mil": 121.0,
-        "edge_mm": 3.073
+        "edge_mil": 117.0,
+        "edge_mm": 2.972
       },
       {
         "kind": "pad",
@@ -151,8 +314,8 @@
         "num": "4",
         "x": -972,
         "y": 832,
-        "edge_mil": 121.0,
-        "edge_mm": 3.073
+        "edge_mil": 117.0,
+        "edge_mm": 2.972
       },
       {
         "kind": "via",
@@ -164,6 +327,24 @@
         "edge_mm": 5.182
       },
       {
+        "kind": "trace",
+        "net": "NFC_ANT",
+        "num": null,
+        "x": -60.0,
+        "y": -780.0,
+        "edge_mil": 214.0,
+        "edge_mm": 5.436
+      },
+      {
+        "kind": "trace",
+        "net": "NFC_ANT",
+        "num": null,
+        "x": -60.0,
+        "y": -780.0,
+        "edge_mil": 214.0,
+        "edge_mm": 5.436
+      },
+      {
         "kind": "via",
         "net": "NFC_ANT",
         "num": null,
@@ -171,11 +352,46 @@
         "y": -605,
         "edge_mil": 379.0,
         "edge_mm": 9.627
+      },
+      {
+        "kind": "trace",
+        "net": "NFC_ANT",
+        "num": null,
+        "x": -150.0,
+        "y": -605.0,
+        "edge_mil": 389.0,
+        "edge_mm": 9.881
       }
     ],
     "min_pad_to_edge_mm": 0.864,
+    "min_pad_to_edge_owner": {
+      "kind": "via",
+      "net": "",
+      "num": null
+    },
+    "nets_declared": [
+      "",
+      "NFC_A",
+      "NFC_LA",
+      "NFC_ANT"
+    ],
+    "copper_by_net": {
+      "": {
+        "pad": 2,
+        "via": 1,
+        "trace": 0,
+        "pour": 0
+      },
+      "NFC_ANT": {
+        "pad": 2,
+        "via": 2,
+        "trace": 3,
+        "pour": 0
+      }
+    },
     "cross_net_pairs": [],
     "cross_net_pair_count": 0,
+    "cross_net_by_pair": {},
     "min_cross_net_edge_mm": null
   },
   "summary": {

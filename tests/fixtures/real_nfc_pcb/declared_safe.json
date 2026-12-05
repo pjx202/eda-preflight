@@ -1,4 +1,0 @@
-{
-  "_note": "Safe counterpart for the demo: 24V requires 0.5mm; measured 0.864mm passes.",
-  "clearances": [{"net_hv": "NFC_ANT", "net_lv": "GND", "vdiff": 24, "clearance_mm": 0.864, "members": []}]
-}

@@ -139,9 +139,10 @@ if 通过 0R/磁珠连接 且 未在声明白名单 → MEDIUM (需确认意图)
 **输入**：网络电压等级（用户声明，属设计参数，不在 PCB 文件里）；间距由工具**从 `.epcb2` 真实读取**，用户手填的 `clearance_mm` 仅作对照、不参与判定。
 **几何测量（extract.py，只读）**：
 - 从 `LAYER` 记录找 `layerType=OUTLINE`（layerId=11）的 `POLY.path`，取真实板框顶点；
-- 从 `PAD` / `VIA` 记录取 `centerX / centerY / defaultPad.width,height / viaDiameter`；
-- 坐标单位 mil，算铜箔边缘到板框的最小距离，换算 mm；
-- 若有多个带网络名的铜对象，同时算跨网络最小间距（边缘距离）。
+- 铜箔对象来自 `PAD` / `VIA` / `LINE`（走线）/ `POLY`、`FILL`（覆铜，且层必须为铜层）；
+- **每一块铜箔都记录它自己的 `netName`**，按网络分组输出 `copper_by_net`；
+- 跨网络间距按**铜箔边缘对铜箔边缘**计算：走线段-段最短距离 − 两侧半宽（焊盘/过孔按等效半径，覆铜按多边形轮廓）；
+- 铜箔到板框的距离单独计算，并带归属（`min_pad_to_edge_owner`）。
 
 **判定**：
 ```
@@ -150,10 +151,17 @@ V>60V 与 V<=60V 之间最小间距要求（污染等级2, 海平面）:
   150-300V: 1.0mm
   300-500V: 2.0mm
   >500V: 按 IEC 60664 查表
-actual = measured_cross_net_edge_mm  # 若可得
-      else measured_pad_to_outline_mm  # 保守近似
-if actual < required → critical
+
+# 只接受"声明的那一对网络"之间的实测距离
+actual = cross_net_by_pair[sort(net_hv, net_lv)]   # 来自两个网络各自的真实铜箔
+if actual 不可得:
+    → 不出 finding，记 unmeasured 到 gate.rejected_findings
+      （原因区分：网络无铜 / 两网络都有铜但无跨网络对 / 无几何）
+if actual < required → critical, measurement_basis = measured_cross_net_copper_from_epcb2
 ```
+
+**为什么不允许回退到"任意铜箔到板框的距离"**：那是另一个物理量。把它当作跨网络间距报出去，等于用一块无网络的过孔去代表一对根本不存在的网络——数字为真、归属为假，比测不出来更危险。测不出来就如实写 `unmeasured`。
+
 无网表但有真实 PCB 几何时进入纯几何模式，只输出本规则的几何结论；声明中的 `clearance_mm` 不覆盖实测值。
 **证据**：`{net_hv, net_lv, Vdiff, required_mm, actual_mm, measurement_basis, declared_clearance_mm, outline_points, pcb_bytes}`
 **严重度**：critical

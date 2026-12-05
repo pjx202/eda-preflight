@@ -283,44 +283,113 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None) -> dict
                  {"domain_a": a, "domain_b": b, "via": item.get("via")},
                  "在 BOM 与原理图标注连接意图。")
 
-    # R07: prefer REAL PCB geometry extracted from .epcb2 over hand-typed
-    # clearance. Declared clearance is retained only as a declared cross-check.
+    # R07: high-voltage clearance / creepage.
+    #
+    # The measurement MUST be the distance between the copper of the declared
+    # HV net and the copper of the declared LV net. A previous version fell
+    # back to "min distance from ANY pad/via to the board outline", which is a
+    # different physical quantity: it silently attributed an unrelated (often
+    # net-less) copper feature to the declared net pair. When the declared
+    # pair cannot be measured, the result is reported as `unmeasured` — never
+    # substituted with a number that does not belong to the named nets.
     geo = facts.get("pcb_geometry") or {}
     measured_edge_mm = geo.get("min_pad_to_edge_mm")
     measured_cross_mm = geo.get("min_cross_net_edge_mm")
     outline_pts = geo.get("outline_points", 0)
+    copper_by_net = geo.get("copper_by_net") or {}
+    cross_by_pair = geo.get("cross_net_by_pair") or {}
+    unmeasured: list[dict[str, Any]] = []
+
     for item in declared.get("clearances", []):
         refs = [r for r in (item.get("members") or []) if r]
         v, cl = item.get("vdiff"), item.get("clearance_mm")
         if v is None:
             continue
+        net_hv = item.get("net_hv") or "HV"
+        net_lv = item.get("net_lv") or "LV"
         req = 0.5 if v <= 150 else 1.0 if v <= 300 else 2.0 if v <= 500 else 4.0
-        # Choose the most authoritative measured distance available.
-        if measured_cross_mm is not None:
-            actual, basis = measured_cross_mm, "measured_cross_net_pads_from_epcb2"
-        elif measured_edge_mm is not None:
-            actual, basis = measured_edge_mm, "measured_pad_to_outline_from_epcb2"
-        elif cl is not None:
-            actual, basis = float(cl), "declared_only_no_pcb_geometry"
-        else:
+
+        # Only copper that actually belongs to one of the two declared nets
+        # may serve as the measurement.
+        hv_copper = copper_by_net.get(net_hv)
+        lv_copper = copper_by_net.get(net_lv)
+        pair_key = "|".join(sorted([net_hv, net_lv]))
+        pair = cross_by_pair.get(pair_key)
+        # True when the project has a real .epcb2 to measure against at all.
+        has_geometry = bool(copper_by_net) or bool(cross_by_pair) or bool(geo.get("pads"))
+
+        if pair is not None:
+            actual = pair["edge_mm"]
+            basis = "measured_cross_net_copper_from_epcb2"
+            owner = {"a": pair["a"], "b": pair["b"]}
+        elif not has_geometry:
+            # No PCB geometry in this project at all. A declared clearance is
+            # then the only input, and it is reported as such — never mixed
+            # with, or upgraded to, a measured value.
+            if cl is None:
+                unmeasured.append({"rule": "R07", "net_hv": net_hv, "net_lv": net_lv,
+                                   "reason": "no PCB geometry and no declared clearance",
+                                   "required_mm": req})
+                continue
+            actual, basis, owner = float(cl), "declared_only_no_pcb_geometry", None
+        elif hv_copper and lv_copper:
+            # Both nets have copper but no pair was measured (e.g. identical
+            # geometry on the same layer). Still not measurable.
+            unmeasured.append({"rule": "R07", "net_hv": net_hv, "net_lv": net_lv,
+                               "reason": "both nets have copper but no cross-net pair measured",
+                               "required_mm": req})
             continue
+        elif hv_copper is None and not copper_by_net.get(""):
+            unmeasured.append({"rule": "R07", "net_hv": net_hv, "net_lv": net_lv,
+                               "reason": f"net '{net_hv}' has no copper in the .epcb2",
+                               "required_mm": req})
+            continue
+        elif lv_copper is None and not copper_by_net.get(""):
+            unmeasured.append({"rule": "R07", "net_hv": net_hv, "net_lv": net_lv,
+                               "reason": f"net '{net_lv}' has no copper in the .epcb2",
+                               "required_mm": req})
+            continue
+        elif cl is not None:
+            # Geometry exists but does not cover this net pair. A declared
+            # value is still usable as an explicitly-labelled fallback.
+            actual, basis, owner = float(cl), "declared_only_no_measurable_copper_pair", None
+        else:
+            unmeasured.append({"rule": "R07", "net_hv": net_hv, "net_lv": net_lv,
+                               "reason": "no measurable copper for the declared net pair",
+                               "required_mm": req})
+            continue
+
         if actual < req:
-            emit("R07", "critical", "high" if measured_edge_mm is not None or measured_cross_mm is not None else "medium",
-                 f"{item.get('net_hv', 'HV')} 与 {item.get('net_lv', 'LV')} 间距不足", refs,
-                 {"Vdiff": v, "required_mm": req, "actual_mm": actual,
+            ev = {"Vdiff": v, "required_mm": req, "actual_mm": actual,
                   "measurement_basis": basis, "declared_clearance_mm": cl,
-                  "outline_points": outline_pts, "pcb_bytes": geo.get("bytes")},
+                  "outline_points": outline_pts, "pcb_bytes": geo.get("bytes"),
+                  "net_hv": net_hv, "net_lv": net_lv}
+            if owner:
+                ev["measured_between"] = owner
+            emit("R07", "critical", "high" if basis.startswith("measured") else "medium",
+                 f"{net_hv} 与 {net_lv} 间距不足", refs, ev,
                  f"加大间距至 ≥{req}mm，按 IEC 60664 复核。")
 
-    # R07-GEO: board-edge clearance detected directly from PCB file, no
-    # declaration required. Conservative: uses min pad/via-to-outline distance.
+    # R07-GEO: board-edge clearance detected directly from the PCB file, no
+    # declaration required. This is a DIFFERENT physical quantity from the
+    # net-to-net creepage above, and it is reported as such: the owner (which
+    # net the copper belongs to) is carried in the evidence.
+    edge_owner = geo.get("min_pad_to_edge_owner") or {}
     if measured_edge_mm is not None and measured_edge_mm < 0.25:
         geo_refs = [c.get("ref") for c in facts.get("components", [])][:1]
         emit("R07", "high", "high", "铜箔到板边间距过小（PCB 几何实测）", [],
              {"actual_mm": measured_edge_mm, "min_mm": 0.25,
-              "measurement_basis": "measured_pad_to_outline_from_epcb2",
+              "measurement_basis": "measured_copper_to_board_outline_from_epcb2",
+              "owner_net": edge_owner.get("net", ""),
+              "owner_kind": edge_owner.get("kind"),
               "outline_points": outline_pts, "pcb_bytes": geo.get("bytes")},
              "将铜箔内缩至距板边 ≥0.25mm。", source="<epcb2>")
+
+    if unmeasured:
+        for u in unmeasured:
+            rejected.append({"rule": u["rule"], "refs": [],
+                             "reason": "unmeasured: " + u["reason"],
+                             "net_hv": u.get("net_hv"), "net_lv": u.get("net_lv")})
 
     for sheet in facts.get("sheets", []):
         cnt = sheet.get("counts", {})

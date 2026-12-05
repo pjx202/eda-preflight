@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "generated_at": "2026-12-05T06:59:29.147784+00:00",
+  "project": {
+    "name": "hv_clearance_pcb",
+    "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb"
+  },
+  "gate": {
+    "blocked": false,
+    "real_netlist_components": 0,
+    "geometry_only": true,
+    "pcb_geometry_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb\\pcb\\PCB1.epcb2",
+    "rejected_findings": [],
+    "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
+  },
+  "summary": {
+    "total": 0,
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "findings": [],
+  "coverage": {
+    "rules_total": 9,
+    "rules_hit": [],
+    "note": "Untested rules mean no evidence was supplied; not a pass."
+  }
+}
