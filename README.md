@@ -175,7 +175,7 @@ eda-preflight/
 │   ├── preflight.py              # 一条命令全流程
 │   ├── bench.py                  # 假阳性回归台
 │   ├── decoder_check.py          # 料号解码器 vs 真实库
-│   ├── run_tests.py              # 11 条机械断言
+│   ├── run_tests.py              # 14 条机械断言
 │   ├── make_evidence.py          # 一条命令重生成全部证据
 │   └── model_check.py / model_check_all.py   # 跨厂商实测
 ├── references/  assets/
@@ -297,14 +297,14 @@ lceda-pro invoke --session <sessionId> --ext-uuid eda \
 | **料号解码器** | **5/5 与真实器件库逐项一致** |
 | **闭环复验** | **改参数 before 3 → after 2；需改板项如实列入 `board_edits_needed`** |
 | **HTML 报告** | **单文件、0 外部引用、SVG 含 1.270mm 实测标注线** |
-| **机械断言** | **11/11 通过**（`python scripts/run_tests.py`） |
+| **机械断言** | **14/14 通过**（`python scripts/run_tests.py`） |
 
 ## CI
 
 `.github/workflows/ci.yml` 在 Python 3.10 / 3.12 上自动跑：三案例断言、bench 假阳性回归、解码器一致性、HTML 与 fix 产物存在性，并把证据上传为 artifact。评审可以自己点 badge 复现。
 
 ```bash
-python scripts/run_tests.py        # 11 条机械断言
+python scripts/run_tests.py        # 14 条机械断言
 python scripts/bench.py --verbose  # 假阳性回归
 python scripts/decoder_check.py    # 解码器 vs 真实库
 python scripts/make_evidence.py    # 一条命令重生成全部证据
@@ -322,7 +322,7 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 - 覆铜（`FILL`）按其多边形轮廓参与计算，内部挖空与铜皮分割未细分。
 - 本 Skill 不做几何 DRC、不做布局布线、不生成工程；不替代 ERC/DRC。
 - 保留率查表为保守下限，精确分析需厂家 DC-Bias 曲线。
-- 跨厂商实测目前只有 **2 家**通过（豆包方舟 API、智谱 GLM）；DeepSeek 因账户余额为零（HTTP 402）未计分，其余厂商待补密钥。记分板见 `tests/evidence/model_runs/scoreboard.json`，**未实测的不虚报**。
+- 跨厂商实测目前只有 **2 家**通过（豆包方舟 API、智谱 GLM）；DeepSeek 因账户余额为零（HTTP 402）未计分，其余厂商待补密钥。记分板见 `tests/evidence/model_runs/scoreboard.json`（写明「2 家已实测通过 / 4 家待测」），**未实测的不虚报**。
 
 ## 模型兼容性记录
 
