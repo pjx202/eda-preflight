@@ -202,6 +202,8 @@
   "ics": [],
   "feedback_dividers": [],
   "domains": [],
+  "regulators": [],
+  "voltage_conflicts": [],
   "questions": [
     {
       "rule": "R01/R02",
@@ -340,6 +342,9 @@
     "nets_rebuilt": 4,
     "pin_contacts": 9,
     "netlist_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_mos\\editor_netlist.json",
-    "decoder_disagreements": []
+    "decoder_disagreements": [],
+    "regulators_found": 0,
+    "voltage_propagated_nets": [],
+    "voltage_conflicts": 0
   }
 }

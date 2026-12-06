@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T11:54:40.741861+00:00",
+  "generated_at": "2026-12-06T12:19:29.472149+00:00",
   "project": {
     "name": "known_good_stm32",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_stm32"

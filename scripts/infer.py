@@ -264,7 +264,7 @@ def decode_resistor(part: str) -> dict[str, Any] | None:
 POWER_PATTERNS = [
     (r"^(?:V?BUS|USB_?VBUS|VBUS)$", "usb_vbus", 5.0),
     (r"^(?:3V3|VCC_?3V3|VDD_?3V3|3\.3V)$", "dc_rail", 3.3),
-    (r"^(?:5V|VCC_?5V|VDD_?5V|5\.0V)$", "dc_rail", 5.0),
+    (r"^(?:5V|VCC_?5V|VDD_?5V|VIN_?5V|5\.0V)$", "dc_rail", 5.0),
     (r"^(?:1V8|VCC_?1V8|1\.8V)$", "dc_rail", 1.8),
     (r"^(?:2V5|2\.5V)$", "dc_rail", 2.5),
     (r"^(?:12V|VCC_?12V|VIN_?12V)$", "dc_rail", 12.0),
@@ -311,6 +311,50 @@ def is_ground(net: str) -> bool:
 
 def is_power_rail(net: str) -> bool:
     return bool(re.match(r"^(?:V(?:CC|DD|BAT|IN|BUS)|[0-9]+V[0-9]*|\+?\d+\.\d+V)", net or "", re.I))
+
+
+# ---------------------------------------------------------------------------
+# L3: regulator output -> rail voltage propagation
+# ---------------------------------------------------------------------------
+# A rail's voltage is not always written in its NAME. A regulator's own
+# datasheet field states its FIXED output ("输出电压:3.3V" / "Output Voltage:
+# 3.3V"), and the schematic connectivity tells us exactly which net that
+# output pin reaches. Together they give a HIGH-confidence rail voltage even
+# on a board whose nets are all named NET_001, NET_002, ...
+#
+# NEVER decode the voltage from an ordering-code suffix (XC6206P332MR etc.):
+# those suffixes are not standardised across vendors. A wrong rail voltage
+# is worse than a missing one — a missing one produces a question, a wrong
+# one produces a false finding. An adjustable output written as a range is
+# likewise refused: no single voltage can be assigned to the rail.
+REGULATOR_OUTPUT_PIN = re.compile(
+    r"^(?:VOUT|VO|OUT|VREG|LDO_OUT|OUTPUT|VOUT_?\d+)$", re.I)
+REGULATOR_VOUT_RE = re.compile(
+    r"(?:输出电压|输出電壓|Output\s*Voltage)\s*[:：=]?\s*"
+    r"([0-9]+(?:\.[0-9]+)?)\s*V\b", re.I)
+
+
+def regulator_output_voltage(c: dict[str, Any]) -> tuple[float | None, str]:
+    """Read a FIXED output voltage from explicit datasheet text.
+
+    Returns (volts, basis). Ordering-code suffixes and adjustable ranges are
+    deliberately not decoded — see the note above.
+    """
+    text = " ".join(str(c.get(k) or "") for k in
+                    ("description", "part", "lcsc_part_name"))
+    for m in REGULATOR_VOUT_RE.finditer(text):
+        if re.match(r"\s*[~～\-—到]", text[m.end():m.end() + 3]):
+            continue  # "3.3~5V" — adjustable, no single rail voltage
+        return float(m.group(1)), f"datasheet field '{m.group(0).strip()}'"
+    props = c.get("props") or {}
+    for key in ("Output Voltage", "输出电压", "Vout"):
+        val = props.get(key)
+        if not val:
+            continue
+        m = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*V\b", str(val), re.I)
+        if m and not re.match(r"\s*[~～\-—到]", str(val)[m.end():m.end() + 2]):
+            return float(m.group(1)), f"props.{key} = '{val}'"
+    return None, ""
 
 
 # ---------------------------------------------------------------------------
@@ -391,6 +435,84 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
     for net in nets_members:
         net_classes[net] = classify_net(net)
 
+    def _close(a: float, b: float) -> bool:
+        scale = max(abs(a), abs(b), 1e-30)
+        return abs(a - b) / scale <= 0.02
+
+    questions: list[dict[str, Any]] = []
+    decoder_disagreements: list[dict[str, Any]] = []
+
+    # ---- L3: regulator output voltage -> rail voltage ---------------------
+    # L2 read the net NAME. L3 reads the REGULATOR and follows its output pin
+    # through the connectivity rebuilt by connectivity.py — so a net named
+    # NET_005 still gets 3.3V if U2's VOUT pin is really wired to it.
+    regulators: list[dict[str, Any]] = []
+    voltage_conflicts: list[dict[str, Any]] = []
+    propagated_nets: dict[str, dict[str, Any]] = {}
+
+    for c in components:
+        vout, vout_basis = regulator_output_voltage(c)
+        if vout is None:
+            continue
+        ref = c.get("ref")
+        out_contacts = [
+            pc for pc in pin_contacts
+            if pc.get("ref") == ref
+            and REGULATOR_OUTPUT_PIN.match(str(pc.get("pin_name") or ""))
+            and pc.get("net")
+        ]
+        if not out_contacts:
+            continue
+        for pc in out_contacts:
+            net = pc["net"]
+            cls = net_classes.get(net) or {}
+            named = cls.get("voltage")
+            # Evidence conflict: the name says 5V but the regulator on that
+            # very net says 3.3V. Take NEITHER — ask one precise question.
+            if named is not None and not _close(float(named), vout):
+                voltage_conflicts.append({
+                    "net": net, "regulator": ref,
+                    "regulator_voltage": vout, "regulator_basis": vout_basis,
+                    "net_name_voltage": named,
+                    "output_pin": f"{ref}.{pc.get('pin')} ({pc.get('pin_name')})",
+                    "resolution": "neither value used; ask the user",
+                })
+                cls["voltage_conflict"] = voltage_conflicts[-1]
+                # Neither side is trusted. Clearing the L2 value keeps the
+                # rules from judging on evidence we know is contradictory.
+                cls["voltage"] = None
+                cls["voltage_source"] = "conflict_unresolved"
+                continue
+            basis = (f"{ref} 输出脚 {pc.get('pin_name')} = {vout:g}V"
+                     f"（{vout_basis}）")
+            if named is not None:
+                basis += f"；与网络名 '{net}' 标注一致"
+            cls["voltage"] = vout
+            cls["voltage_basis"] = basis
+            cls["voltage_source"] = "L3_regulator_output"
+            cls["voltage_confidence"] = "high"
+            propagated_nets[net] = {
+                "voltage": vout, "basis": basis, "regulator": ref,
+                "via": f"{ref}.{pc.get('pin')} ({pc.get('pin_name')})",
+            }
+            regulators.append({
+                "ref": ref, "part": c.get("part"), "vout": vout,
+                "vout_basis": vout_basis, "output_net": net,
+                "output_pin": pc.get("pin"), "output_pin_name": pc.get("pin_name"),
+                "propagated_to": sorted(set(nets_members.get(net, []))),
+                "confidence": "high", "source": "<datasheet-field+connectivity>",
+            })
+
+    for conflict in voltage_conflicts:
+        questions.append({
+            "rule": "R01/R02", "ref": conflict["regulator"],
+            "question": (
+                f"网络 '{conflict['net']}' 的名字标注 {conflict['net_name_voltage']:g}V，"
+                f"但接在该网络上的 {conflict['regulator']} 输出脚为 "
+                f"{conflict['regulator_voltage']:g}V。该网络实际工作电压是多少？"),
+            "why": "两处证据冲突，任取一个都可能误判；按工具原则不猜测",
+        })
+
     # A net that carries an IC pin is a candidate for the rules that need
     # "this net reaches a real device" (R05 precondition).
     ic_refs = {r for r, role in roles.items() if role == "ic"}
@@ -408,12 +530,6 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
     # `evidence.decoder_disagreements`, which the decoder cross-check test
     # asserts to be zero). A value is never silently replaced by a guess.
     capacitors: list[dict[str, Any]] = []
-    questions: list[dict[str, Any]] = []
-    decoder_disagreements: list[dict[str, Any]] = []
-
-    def _close(a: float, b: float) -> bool:
-        scale = max(abs(a), abs(b), 1e-30)
-        return abs(a - b) / scale <= 0.02
 
     for entry in catalogue:
         if entry["role"] != "capacitor":
@@ -479,11 +595,17 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 "decoded": fmt_cap(dec.get("value_f")), "vendor": fmt_cap(vendor_value),
                 "used": item.get("value"), "used_basis": item.get("value_basis"),
             })
-        # DC bias from the rail the cap sits on — only when the net name
-        # states a voltage. Never guessed.
-        if cls.get("kind") in ("dc_rail", "usb_vbus") and cls.get("voltage") is not None:
+        # DC bias from the rail this cap sits on. L2 reads the net NAME;
+        # L3 propagates a regulator's own output voltage through the real
+        # connectivity. Both carry their basis — neither is guessed.
+        if cls.get("voltage_conflict"):
+            item["vdc_conflict"] = cls["voltage_conflict"]
+        if cls.get("voltage") is not None:
             item["vdc"] = cls["voltage"]
-            item["vdc_basis"] = f"net name '{net}' states {cls['voltage']}V"
+            item["vdc_basis"] = cls.get("voltage_basis") or \
+                f"net name '{net}' states {cls['voltage']}V"
+            item["vdc_source"] = cls.get("voltage_source") or "L2_net_name"
+            item["vdc_confidence"] = cls.get("voltage_confidence") or "high"
         if not item.get("dielectric"):
             questions.append({
                 "rule": "R01", "ref": ref,
@@ -496,7 +618,9 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 "question": f"{ref} 的额定电压无法从料号或器件库解析，请补充 vrated",
                 "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准",
             })
-        if not item.get("vdc"):
+        # A conflicting net already produced one precise question at the
+        # net level; don't ask the same thing again per capacitor.
+        if not item.get("vdc") and not cls.get("voltage_conflict"):
             questions.append({
                 "rule": "R01/R02", "ref": ref,
                 "question": f"{ref} 所在网络 '{net or '(未知)'}' 未标出直流电压，请补充 vdc",
@@ -513,6 +637,10 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
             "kind": cls["kind"], "domain": cls["domain"],
             "voltage": cls["voltage"], "has_ic_pin": net in nets_with_ic,
         }
+        for k in ("voltage_basis", "voltage_source", "voltage_confidence",
+                  "voltage_conflict"):
+            if cls.get(k):
+                item[k] = cls[k]
         if cls.get("i2c"):
             item["signal"] = "i2c"
         elif cls.get("reset"):
@@ -656,6 +784,8 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         "ics": ics,
         "feedback_dividers": feedback,
         "domains": domains,
+        "regulators": regulators,
+        "voltage_conflicts": voltage_conflicts,
         "questions": questions,
         "coverage": {
             "rules_total": 9,
@@ -673,6 +803,9 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
             "pin_contacts": len(pin_contacts),
             "netlist_source": topo.get("evidence", {}).get("netlist_source"),
             "decoder_disagreements": decoder_disagreements,
+            "regulators_found": len(regulators),
+            "voltage_propagated_nets": sorted(propagated_nets),
+            "voltage_conflicts": len(voltage_conflicts),
         },
     }
 

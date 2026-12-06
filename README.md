@@ -55,13 +55,15 @@
 
 **参数三源交叉验证**：库器件数据 > 网表 description > 料号解码。三源不一致时记入 `evidence.decoder_disagreements`，**绝不静默替换**。料号解码器（Samsung CL 编码、3 位 EIA、RC 0603 系列）已与**真实器件库**逐项比对，`tests/evidence/decoder_check.json` 固化 5/5 一致。
 
-**覆盖率元数据**：每条规则声明自己依赖 `netlist` / `library` / `design_intent` / `geometry`，报告开头写明「本板可自动评估 N/9 条，其余需设计意图」。覆盖率**基于实际可评估性判定**，不是模板里写死的数字。
+**工作电压两级推断（L2 网络名 + L3 稳压器传播）**：先用网络名（`3V3` / `VIN_5V` / `VBUS`）读电压；读不到时，从稳压器自身的 datasheet 字段读**固定输出**（`输出电压:3.3V` / `Output Voltage: 3.3V`），再沿真实连通图找到它的 VOUT 脚所接网络，把电压赋给该网络上的全部电容。来源写进 `vdc_source`（`L2_net_name` / `L3_regulator_output`），依据写进 `vdc_basis`。**可调输出写成范围（`0.8~3.3V`）不推断**，料号后缀（`XC6206P332MR`）绝不反解。两处证据冲突（网络名 5V、稳压器 3.3V）时**两侧都不用**，电压清零并只问一个精准问题。实测：把 `known_good_ldo` 的网络名全改成 `NET_A/NET_B/NET_C`，C2/C3 仍自动得到 3.3V，只在输入电容 C1 上问 1 个数。
 
-| 板子 | 零声明 findings | 自动可评估 | 需设计意图 |
+**覆盖率元数据**：每条规则声明自己依赖 `netlist` / `library` / `design_intent` / `geometry`，报告开头写明「本板可自动评估 N/9 条，其余需设计意图」。覆盖率**基于实际可评估性判定**，不是模板里写死的数字。下表为逐块重跑的实测值：
+
+| 板子 | 零声明 findings | 自动可评估 | 待补问题 |
 |---|---|---|---|
-| `known_good_stm32` | 0 | R01 R02 R04 R05 R06 R08 | R03 R07 R09 |
-| `known_good_ldo` | 0 | R01 R02 R04 R05 R06 R08 | R03 R07 R09 |
-| `known_good_mos` | 0 | R01 R02 R04 R05 R06 R08 | R03 R07 R09 |
+| `known_good_stm32` | 0 | 6/9：R01 R02 R04 R05 R06 R08 | 0 |
+| `known_good_ldo` | 0 | 4/9：R01 R02 R06 R08 | 0 |
+| `known_good_mos` | 0 | 2/9：R01 R08 | 1 |
 
 > 逐条证据：`tests/evidence/coverage_matrix.json`。
 
@@ -175,7 +177,7 @@ eda-preflight/
 │   ├── preflight.py              # 一条命令全流程
 │   ├── bench.py                  # 假阳性回归台
 │   ├── decoder_check.py          # 料号解码器 vs 真实库
-│   ├── run_tests.py              # 14 条机械断言
+│   ├── run_tests.py              # 18 条机械断言
 │   ├── make_evidence.py          # 一条命令重生成全部证据
 │   └── model_check.py / model_check_all.py   # 跨厂商实测
 ├── references/  assets/
@@ -291,20 +293,20 @@ lceda-pro invoke --session <sessionId> --ext-uuid eda \
 | **R07 合规对照（同块板）** | **HV_AUX↔GND 实测 9.454mm ≥ 2.0mm → 0 findings** |
 | **R07 归属诚实性（真实 NFC 工程）** | **只有单网络带铜 → 如实报 unmeasured，不编数字** |
 | CLI selftest | `ok=true`，真实版本 4.1.93 |
-| **零声明路径** | **不填 declared.json，3 块已知合规板自动评估 6/9 条规则，0 findings** |
+| **零声明路径** | **不填 declared.json，3 块已知合规板 0 findings；自动评估按板而异（6/9、4/9、2/9，见上表）** |
 | **假阳性回归台** | **3/3 已知合规板全静默**（STM32 / LDO 多域 / MOS 开关） |
 | **连通性重建** | **离线从 `.esch2` 几何重建 == 编辑器自己导出的网表，逐网络一致** |
 | **料号解码器** | **5/5 与真实器件库逐项一致** |
 | **闭环复验** | **改参数 before 3 → after 2；需改板项如实列入 `board_edits_needed`** |
 | **HTML 报告** | **单文件、0 外部引用、SVG 含 1.270mm 实测标注线** |
-| **机械断言** | **16/16 通过**（`python scripts/run_tests.py`） |
+| **机械断言** | **18/18 通过**（`python scripts/run_tests.py`） |
 
 ## CI
 
 `.github/workflows/ci.yml` 在 Python 3.10 / 3.12 上自动跑：三案例断言、bench 假阳性回归、解码器一致性、HTML 与 fix 产物存在性，并把证据上传为 artifact。评审可以自己点 badge 复现。
 
 ```bash
-python scripts/run_tests.py        # 14 条机械断言
+python scripts/run_tests.py        # 18 条机械断言
 python scripts/bench.py --verbose  # 假阳性回归
 python scripts/decoder_check.py    # 解码器 vs 真实库
 python scripts/make_evidence.py    # 一条命令重生成全部证据
@@ -314,7 +316,7 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 
 ## 已知限制（如实告知）
 
-- 9 条规则里，**介质/耐压/封装/阻值/功率**等参数已改为**三源自动取参**（库器件数据 > 网表 description > 料号解码），不再必须手填；但 **R03（反馈分压设计意图）、R07（高压场景的电压声明）、R09（工作点/散热条件）** 三条依赖**设计意图**，无法从文件里读出，需要人给一次。这三条会在报告里明确列为「需设计意图」，不会被当成「已通过」。
+- 9 条规则里，**介质/耐压/封装/阻值/功率**等参数已改为**三源自动取参**（库器件数据 > 网表 description > 料号解码），不再必须手填；**工作电压**由 L2 网络名 + L3 稳压器输出传播自动取得，证据冲突时两侧都不用、只问一个精准问题。真正还要人给的只剩 **R03（反馈分压设计意图）、R07（高压场景的电压声明）、R09（工作点/散热条件）** 三条。这三条会在报告里明确列为「需设计意图」，不会被当成「已通过」。
 - R06 判定的边界：同名直连、经 0R/磁珠串联、或经**多端器件**（LDO/电容）耦合 —— 前两者报，后者判 FP。若板上用了非常规耦合（自耦变压器、光耦、磁珠阵列），需要人工确认。
 - R05 的边界：只对**有 IC 引脚**的网络判浮空。纯 RC 网络不报。
 - R07 的铜箔间距按**铜箔边缘**计算（走线段-段最短距离 − 两侧半宽），板框距离用轴对齐包围盒做保守近似，异形板需人工复核。

@@ -24,6 +24,7 @@
       "findings": 0,
       "rules_automatically_evaluable": [
         "R01",
+        "R02",
         "R06",
         "R08"
       ],

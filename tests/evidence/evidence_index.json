@@ -102,7 +102,7 @@
       "what": "零声明审查（known_good_ldo）",
       "result": {
         "total": 0,
-        "auto_rules": 3
+        "auto_rules": 4
       }
     },
     {

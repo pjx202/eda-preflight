@@ -290,7 +290,9 @@
       "decode_read_from": "size=10 dielectric=B value=104 voltage=B",
       "decode_code": "Samsung CL-series ordering code",
       "vdc": 3.3,
-      "vdc_basis": "net name 'VCC_3V3' states 3.3V"
+      "vdc_basis": "net name 'VCC_3V3' states 3.3V",
+      "vdc_source": "L2_net_name",
+      "vdc_confidence": "high"
     },
     {
       "ref": "C2",
@@ -309,7 +311,9 @@
       "decode_read_from": "size=21 dielectric=A value=106 voltage=A",
       "decode_code": "Samsung CL-series ordering code",
       "vdc": 3.3,
-      "vdc_basis": "net name 'VCC_3V3' states 3.3V"
+      "vdc_basis": "net name 'VCC_3V3' states 3.3V",
+      "vdc_source": "L2_net_name",
+      "vdc_confidence": "high"
     }
   ],
   "ics": [
@@ -398,6 +402,8 @@
       "source": "<net-name-convention+real-connectivity>"
     }
   ],
+  "regulators": [],
+  "voltage_conflicts": [],
   "questions": [],
   "coverage": {
     "rules_total": 9,
@@ -525,6 +531,9 @@
     "nets_rebuilt": 4,
     "pin_contacts": 20,
     "netlist_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_stm32\\editor_netlist.json",
-    "decoder_disagreements": []
+    "decoder_disagreements": [],
+    "regulators_found": 0,
+    "voltage_propagated_nets": [],
+    "voltage_conflicts": 0
   }
 }

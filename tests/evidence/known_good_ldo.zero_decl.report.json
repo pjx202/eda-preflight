@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T11:54:41.471016+00:00",
+  "generated_at": "2026-12-06T12:19:30.170852+00:00",
   "project": {
     "name": "known_good_ldo",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_ldo"
@@ -41,14 +41,12 @@
     "rules_hit": [],
     "rules_automatically_evaluable": [
       "R01",
+      "R02",
       "R06",
       "R08"
     ],
-    "rules_evaluable_count": 3,
+    "rules_evaluable_count": 4,
     "blocked_by_design_intent": {
-      "R02": [
-        "capacitor rated voltage / steady rail voltage"
-      ],
       "R03": [
         "Vref and target Vout (design intent)"
       ],
@@ -67,12 +65,5 @@
     },
     "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
   },
-  "questions": [
-    {
-      "rule": "R01/R02",
-      "ref": "C1",
-      "question": "C1 所在网络 'VIN_5V' 未标出直流电压，请补充 vdc",
-      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
-    }
-  ]
+  "questions": []
 }

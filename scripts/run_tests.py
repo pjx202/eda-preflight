@@ -299,6 +299,69 @@ def test_k3_thinking_budget_is_configured() -> None:
           {"params": params, "content_len": len(content), "pass": d.get("pass")})
 
 
+def _renamed_topology(topo: dict, mapping: dict) -> dict:
+    """Copy a rebuilt topology with net names replaced — in memory only."""
+    import copy
+    t = copy.deepcopy(topo)
+    t["nets"] = {mapping.get(k, k): v for k, v in (t.get("nets") or {}).items()}
+    t["net_pins"] = {mapping.get(k, k): v for k, v in (t.get("net_pins") or {}).items()}
+    t["pin_contacts"] = [dict(pc, net=mapping.get(pc.get("net"), pc.get("net")))
+                         for pc in t.get("pin_contacts", [])]
+    t["sheets"] = [dict(s, nets={mapping.get(k, k): v for k, v in
+                                 (s.get("nets") or {}).items()})
+                   for s in t.get("sheets", [])]
+    return t
+
+
+def _l3_infer(mapping: dict) -> tuple[int, dict]:
+    case = ROOT / "bench" / "cases" / "known_good_ldo"
+    facts = case / "_bench_out" / "facts.json"
+    topo = case / "_bench_out" / "topology.json"
+    if not (facts.exists() and topo.exists()):
+        return 2, {}
+    with tmp() as td:
+        tp = Path(td) / "topology.json"
+        t = _renamed_topology(json.loads(topo.read_text(encoding="utf-8")), mapping)
+        tp.write_text(json.dumps(t, ensure_ascii=False), encoding="utf-8")
+        rc, o, e = run([sys.executable, str(SCRIPTS / "infer.py"),
+                        "--facts", str(facts), "--topology", str(tp)])
+    return rc, json.loads(o[o.find("{"):]) if "{" in o else {}
+
+
+def test_l3_regulator_propagation_on_unknown_nets() -> None:
+    """A stranger board with NET_001-style names still gets a rail voltage."""
+    rc, d = _l3_infer({"VIN_5V": "NET_A", "VCC_3V3": "NET_B", "GND": "NET_C"})
+    caps = {c["ref"]: c for c in (d.get("capacitors") or [])}
+    c2 = caps.get("C2") or {}
+    regs = d.get("regulators") or []
+    qs = d.get("questions") or []
+    ok = (rc == 0 and len(regs) == 1 and regs[0].get("output_net") == "NET_B"
+          and abs(float(c2.get("vdc") or 0) - 3.3) < 1e-9
+          and c2.get("vdc_source") == "L3_regulator_output"
+          and len(qs) == 1 and qs[0].get("ref") == "C1")
+    check("L3：陌生网络名仍能从稳压器推出工作电压", ok,
+          {"regulators": regs, "C2_vdc": c2.get("vdc"),
+           "C2_source": c2.get("vdc_source"), "questions": qs})
+
+
+def test_l3_conflict_is_never_guessed() -> None:
+    """When net name and regulator disagree, use NEITHER and ask one question."""
+    rc, d = _l3_infer({"VCC_3V3": "VCC_5V"})
+    caps = {c["ref"]: c for c in (d.get("capacitors") or [])}
+    c2 = caps.get("C2") or {}
+    net = next((n for n in (d.get("nets") or []) if n.get("net") == "VCC_5V"), {})
+    conflicts = d.get("voltage_conflicts") or []
+    qs = d.get("questions") or []
+    ok = (rc == 0 and len(conflicts) == 1
+          and c2.get("vdc") is None and bool(c2.get("vdc_conflict"))
+          and net.get("voltage") is None
+          and net.get("voltage_source") == "conflict_unresolved"
+          and len(qs) == 1)
+    check("L3：证据冲突时两侧都不用，只问一个问题", ok,
+          {"conflicts": conflicts, "C2_vdc": c2.get("vdc"),
+           "net_source": net.get("voltage_source"), "questions": qs})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -311,7 +374,9 @@ def main() -> int:
                test_html_has_board_drawing, test_scoreboard_is_a_real_ledger,
                test_fix_never_calls_a_declaration_a_measurement,
                test_reasoning_model_answer_is_not_empty,
-               test_k3_thinking_budget_is_configured):
+               test_k3_thinking_budget_is_configured,
+               test_l3_regulator_propagation_on_unknown_nets,
+               test_l3_conflict_is_never_guessed):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001
