@@ -11,6 +11,7 @@
       "footprint": "C0805",
       "datasheet": "",
       "supplier_part": "C2980800",
+      "description": "",
       "pin_names": {
         "2": "2",
         "1": "1"
@@ -36,6 +37,7 @@
       "footprint": "C0805",
       "datasheet": "",
       "supplier_part": "C2980800",
+      "description": "",
       "pin_names": {
         "2": "2",
         "1": "1"
@@ -61,6 +63,7 @@
       "footprint": "C0603",
       "datasheet": "https://item.szlcsc.com/datasheet/CL10B104KB8NNNC/1943.html",
       "supplier_part": "C1591",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
       "pin_names": {
         "1": "1",
         "2": "2"
@@ -92,6 +95,7 @@
       "footprint": "R0603",
       "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-0710KL/99429.html",
       "supplier_part": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
       "pin_names": {
         "2": "2",
         "1": "1"
@@ -117,6 +121,7 @@
       "footprint": "SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR",
       "datasheet": "https://item.szlcsc.com/datasheet/XC6206P332MR/3142814.html",
       "supplier_part": "C2897477",
+      "description": "输出极性:正极;工作电压:6V;输出电压:3.3V;输出电压:3.3V;输出电流:300mA;电源纹波抑制比(PSRR):-;输出类型:固定;",
       "pin_names": {
         "1": "VSS",
         "2": "VOUT",
@@ -267,6 +272,7 @@
   ],
   "ics": [],
   "feedback_dividers": [],
+  "mosfets": [],
   "domains": [
     {
       "a": "GND",
@@ -344,10 +350,11 @@
         ],
         "auto": false,
         "blocked_by": [
-          "Vref and target Vout (design intent)"
+          "Vref / target Vout / divider resistances"
         ],
         "evidence": {
-          "dividers_found": 0
+          "dividers_found": 0,
+          "dividers_fully_derived": 0
         }
       },
       "R04": {
@@ -418,10 +425,11 @@
         ],
         "auto": false,
         "blocked_by": [
-          "I_rms / Vds / Rds(on) working point"
+          "working I_rms and Vds peak (ratings from datasheet)"
         ],
         "evidence": {
-          "mosfets_in_netlist": 1
+          "mosfets_in_netlist": 1,
+          "mosfets_fully_derived": 0
         }
       }
     },

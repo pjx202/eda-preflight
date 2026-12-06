@@ -362,6 +362,113 @@ def test_l3_conflict_is_never_guessed() -> None:
            "net_source": net.get("voltage_source"), "questions": qs})
 
 
+def _l4_fixture(kind: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build a minimal project in a temp dir — never touches user files."""
+    if kind == "divider":
+        comps = [
+            {"ref": "U3", "part": "MP1584EN",
+             "description": "输出电压:5V;反馈电压(VFB):0.6V;",
+             "footprint": "SOP8", "supplier_part": "C1", "datasheet": ""},
+            {"ref": "R10", "part": "RC0603FR-07100KL",
+             "description": "电阻类型:厚膜电阻;阻值:100kΩ;",
+             "footprint": "R0603", "supplier_part": "C2", "datasheet": ""},
+            {"ref": "R11", "part": "RC0603FR-0710KL",
+             "description": "电阻类型:厚膜电阻;阻值:10kΩ;",
+             "footprint": "R0603", "supplier_part": "C3", "datasheet": ""},
+        ]
+        contacts = [("U3", "1", "VOUT", "VCC_5V"), ("U3", "2", "FB", "FB_NODE"),
+                    ("U3", "3", "GND", "GND"), ("R10", "1", "1", "VCC_5V"),
+                    ("R10", "2", "2", "FB_NODE"), ("R11", "1", "1", "FB_NODE"),
+                    ("R11", "2", "2", "GND")]
+        nets = {"VCC_5V": ["U3", "R10"], "FB_NODE": ["U3", "R10", "R11"],
+                "GND": ["U3", "R11"]}
+        pins = {"U3": {"1": "VOUT", "2": "FB", "3": "GND"}}
+    else:
+        desc = ("数量:1个N沟道;漏源电压(Vdss):30V;连续漏极电流(Id):5.2A;"
+                "导通电阻(RDS(on)):27mΩ@4.5V;耗散功率(Pd):1W;")
+        comps = [{"ref": "Q1", "part": "AO3400A", "description": desc,
+                  "footprint": "SOT-23-3", "supplier_part": "C1", "datasheet": ""}]
+        contacts = [("Q1", "1", "G", "GATE"), ("Q1", "2", "S", "GND"),
+                    ("Q1", "3", "D", "VCC_12V")]
+        nets = {"GATE": ["Q1"], "GND": ["Q1"], "VCC_12V": ["Q1"]}
+        pins = {"Q1": {"1": "G", "2": "S", "3": "D"}}
+    facts = {"project": {"name": "l4_" + kind}, "components": comps,
+             "nets": [], "wires": [], "pcb_geometry": None}
+    topo = {
+        "project": {"name": "l4_" + kind},
+        "components": [{"ref": c["ref"], "part": c["part"],
+                        "description": c["description"],
+                        "pin_names": pins.get(c["ref"], {"1": "1", "2": "2"})}
+                       for c in comps],
+        "nets": nets,
+        "net_pins": {n: [f"{r}.{p}" for r, p, _pn, net in contacts if net == n]
+                     for n in nets},
+        "pin_contacts": [{"ref": r, "pin": p, "pin_name": pn, "net": n}
+                         for r, p, pn, n in contacts],
+        "sheets": [{"name": "P1", "nets": {}}], "evidence": {},
+    }
+    with tmp() as td:
+        base = Path(td)
+        fp, tp = base / "facts.json", base / "topo.json"
+        ip, rp = base / "inferred.json", base / "report.json"
+        fp.write_text(json.dumps(facts, ensure_ascii=False), encoding="utf-8")
+        tp.write_text(json.dumps(topo, ensure_ascii=False), encoding="utf-8")
+        run([sys.executable, str(SCRIPTS / "infer.py"), "--facts", str(fp),
+             "--topology", str(tp), "--out", str(ip)])
+        run([sys.executable, str(SCRIPTS / "audit.py"), "--facts", str(fp),
+             "--inferred", str(ip), "--out", str(rp)])
+        return (json.loads(ip.read_text(encoding="utf-8")),
+                json.loads(rp.read_text(encoding="utf-8")))
+
+
+def test_l4_ldo_not_mistaken_for_mos() -> None:
+    """A SOT-23 LDO must not become a MOS and raise a fake R09 question."""
+    rc, d = _l3_infer({})
+    mos = d.get("mosfets") or []
+    r09 = [q for q in (d.get("questions") or []) if q.get("rule") == "R09"]
+    ok = rc == 0 and not mos and not r09
+    check("L4：SOT-23 LDO 不得被当成 MOS 制造假 R09", ok,
+          {"mosfets": mos, "R09_questions": r09})
+
+
+def test_l4_divider_fully_derived() -> None:
+    """Resistances, Vref and target Vout all come from the project files."""
+    inf, _rep = _l4_fixture("divider")
+    fb = (inf.get("feedback_dividers") or [{}])[0]
+    ok = (fb.get("rtop") == "100k" and fb.get("rbottom") == "10k"
+          and abs(float(fb.get("vref") or 0) - 0.6) < 1e-9
+          and abs(float(fb.get("vout_target") or 0) - 5.0) < 1e-9
+          and not inf.get("questions")
+          and fb.get("vref_source") == "L4_datasheet_vref")
+    check("L4：分压阻值/Vref/目标Vout 全自动，零提问", ok,
+          {"divider": fb, "questions": inf.get("questions")})
+
+
+def test_l4_r03_judges_without_declaration() -> None:
+    """Zero declaration must not just infer — it must actually judge R03."""
+    _inf, rep = _l4_fixture("divider")
+    hits = [f for f in (rep.get("findings") or []) if f.get("rule") == "R03"]
+    ev = hits[0]["evidence"] if hits else {}
+    ok = (len(hits) == 1 and abs(float(ev.get("Vout_calc") or 0) - 6.6) < 0.01
+          and abs(float(ev.get("error_pct") or 0) - 32.0) < 0.1)
+    check("L4：零声明下 R03 真能判出算错的分压", ok,
+          {"R03": ev, "summary": rep.get("summary")})
+
+
+def test_l4_mos_ratings_only_one_question() -> None:
+    """MOS ratings and Vds peak are automatic; only current needs a human."""
+    inf, _rep = _l4_fixture("mos")
+    m = (inf.get("mosfets") or [{}])[0]
+    qs = [q for q in (inf.get("questions") or []) if q.get("rule") == "R09"]
+    ok = (abs(float(m.get("vds_rated") or 0) - 30) < 1e-9
+          and abs(float(m.get("rds_on") or 0) - 0.027) < 1e-9
+          and abs(float(m.get("vds_peak") or 0) - 12) < 1e-9
+          and m.get("package") == "sot23"
+          and len(qs) == 1 and "I_rms" in str(qs[0].get("question")))
+    check("L4：MOS 额定值与Vds自动取得，只问电流一个数", ok,
+          {"mos": m, "questions": qs})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -376,7 +483,11 @@ def main() -> int:
                test_reasoning_model_answer_is_not_empty,
                test_k3_thinking_budget_is_configured,
                test_l3_regulator_propagation_on_unknown_nets,
-               test_l3_conflict_is_never_guessed):
+               test_l3_conflict_is_never_guessed,
+               test_l4_ldo_not_mistaken_for_mos,
+               test_l4_divider_fully_derived,
+               test_l4_r03_judges_without_declaration,
+               test_l4_mos_ratings_only_one_question):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

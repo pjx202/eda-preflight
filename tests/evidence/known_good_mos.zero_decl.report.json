@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T12:19:30.848044+00:00",
+  "generated_at": "2026-12-06T12:27:13.508294+00:00",
   "project": {
     "name": "known_good_mos",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_mos"
@@ -11,7 +11,16 @@
     "real_netlist_components": 4,
     "geometry_only": false,
     "pcb_geometry_source": null,
-    "rejected_findings": [],
+    "rejected_findings": [
+      {
+        "rule": "R09",
+        "refs": [
+          "Q1"
+        ],
+        "context": "role gate",
+        "reason": "declared mosfet but real netlist part='AO3400A' => inferred 'resistor', declared 'mosfet'"
+      }
+    ],
     "inferred_merged": true,
     "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
   },
@@ -36,7 +45,7 @@
         "capacitor rated voltage / steady rail voltage"
       ],
       "R03": [
-        "Vref and target Vout (design intent)"
+        "Vref / target Vout / divider resistances"
       ],
       "R04": [
         "IC power net (a pin named VDD/VCC/... must be wired)"
@@ -51,7 +60,7 @@
         "a high-voltage rail (>60V) and real PCB copper geometry"
       ],
       "R09": [
-        "I_rms / Vds / Rds(on) working point"
+        "working I_rms and Vds peak (ratings from datasheet)"
       ]
     },
     "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
@@ -62,6 +71,12 @@
       "ref": "C1",
       "question": "C1 所在网络 'LOAD_OUT' 未标出直流电压，请补充 vdc",
       "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
+    },
+    {
+      "rule": "R09",
+      "ref": "Q1",
+      "question": "Q1 还缺：工作 Vds 峰值、工作电流 I_rms。请补这些数。",
+      "why": "额定值取自器件库描述、封装取自真实网表；工作点不猜"
     }
   ]
 }

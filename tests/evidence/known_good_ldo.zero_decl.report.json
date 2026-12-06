@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T12:19:30.170852+00:00",
+  "generated_at": "2026-12-06T12:27:12.808333+00:00",
   "project": {
     "name": "known_good_ldo",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_ldo"
@@ -48,7 +48,7 @@
     "rules_evaluable_count": 4,
     "blocked_by_design_intent": {
       "R03": [
-        "Vref and target Vout (design intent)"
+        "Vref / target Vout / divider resistances"
       ],
       "R04": [
         "IC power net (a pin named VDD/VCC/... must be wired)"
@@ -60,7 +60,7 @@
         "a high-voltage rail (>60V) and real PCB copper geometry"
       ],
       "R09": [
-        "I_rms / Vds / Rds(on) working point"
+        "working I_rms and Vds peak (ratings from datasheet)"
       ]
     },
     "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."

@@ -358,6 +358,90 @@ def regulator_output_voltage(c: dict[str, Any]) -> tuple[float | None, str]:
 
 
 # ---------------------------------------------------------------------------
+# L4: topology-derived operating points (feedback divider + MOS)
+# ---------------------------------------------------------------------------
+# R03 needs the two divider resistors, the chip's FB reference and the
+# target Vout; R09 needs the MOS ratings and its real working point.
+# Resistances, ratings and the package are IN the project files. Vref is
+# read only when the datasheet states it explicitly. Vds peak comes from
+# the drain net's voltage (L2/L3). Current comes ONLY from an explicitly
+# named sense resistor. Anything still missing becomes one precise
+# question — never a convenient default.
+# The label itself may contain nested parentheses: "导通电阻(RDS(on)):27mΩ".
+# Skip non-digits up to the value instead of trying to balance brackets.
+REGULATOR_VREF_RE = re.compile(
+    r"(?:反馈电压|基准电压|参考电压|V\s*ref|FB\s*Voltage|Reference\s*Voltage)"
+    r"[^0-9]{0,40}([0-9]+(?:\.[0-9]+)?)\s*V\b", re.I)
+MOS_VDS_RE = re.compile(
+    r"(?:漏源电压|Vdss|Vds(?:_?rated)?|Drain[- ]Source\s*Voltage)"
+    r"[^0-9]{0,40}([0-9]+(?:\.[0-9]+)?)\s*V\b", re.I)
+MOS_RDS_RE = re.compile(
+    r"(?:导通电阻|Rds\s*\(?on\)?|Rds_on)"
+    r"[^0-9]{0,40}([0-9]+(?:\.[0-9]+)?)\s*(m?\s*Ω|m?\s*ohms?)", re.I)
+SENSE_NET_RE = re.compile(r"(?:ISENSE|I_SENSE|SHUNT|RSENSE|CS_?SENSE)", re.I)
+DRAIN_PIN_RE = re.compile(r"^(?:D|DRAIN|COLLECTOR|C)$", re.I)
+
+
+def parse_vref(c: dict[str, Any]) -> tuple[float | None, str]:
+    """FB reference voltage, only when the datasheet says it outright."""
+    m = REGULATOR_VREF_RE.search(str(c.get("description") or ""))
+    if m:
+        return float(m.group(1)), f"datasheet field '{m.group(0).strip()}'"
+    return None, ""
+
+
+def parse_mos_ratings(c: dict[str, Any]) -> dict[str, Any]:
+    """Read Vdss and Rds(on) from the vendor's own description text."""
+    text = " ".join(str(c.get(k) or "") for k in ("description", "part"))
+    out: dict[str, Any] = {}
+    m = MOS_VDS_RE.search(text)
+    if m:
+        out["vds_rated"] = float(m.group(1))
+        out["vds_rated_basis"] = f"datasheet field '{m.group(0).strip()}'"
+    m = MOS_RDS_RE.search(text)
+    if m:
+        val = float(m.group(1))
+        unit = re.sub(r"\s+", "", m.group(2)).lower()
+        out["rds_on"] = val / 1000 if unit.startswith("m") else val
+        out["rds_on_basis"] = f"datasheet field '{m.group(0).strip()}'"
+    return out
+
+
+def resistance_of(ref: str, catalogue: list[dict[str, Any]]) -> tuple[str | None, str]:
+    """A resistance string audit.ohm() can read, plus its basis."""
+    for e in catalogue:
+        if e.get("ref") != ref:
+            continue
+        rd = e.get("res_decode") or {}
+        if rd.get("value_ohm") is not None:
+            v = float(rd["value_ohm"])
+            text = (f"{v / 1e6:g}M" if v >= 1e6 else
+                    f"{v / 1e3:g}k" if v >= 1e3 else f"{v:g}")
+            return text, f"part-number code '{rd.get('read_from')}'"
+        dsc = e.get("netlist_description") or {}
+        if dsc.get("resistance") is not None:
+            v = float(dsc["resistance"])
+            text = (f"{v / 1e6:g}M" if v >= 1e6 else
+                    f"{v / 1e3:g}k" if v >= 1e3 else f"{v:g}")
+            return text, "netlist description"
+    return None, ""
+
+
+def package_from_footprint(fp: str) -> str | None:
+    s = (fp or "").lower()
+    for key, val in (("sot-23", "sot23"), ("sot23", "sot23"),
+                     ("sop8", "sop8"), ("soic", "so8"),
+                     ("to-252", "to252"), ("to252", "to252"),
+                     ("to-220", "to220"), ("to220", "to220"),
+                     ("to247", "to247"),
+                     ("0402", "0402"), ("0603", "0603"),
+                     ("0805", "0805"), ("1206", "1206")):
+        if key in s:
+            return val
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Inference
 # ---------------------------------------------------------------------------
 
@@ -406,6 +490,7 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
             "ref": c.get("ref"), "part": c.get("part"), "role": role,
             "role_basis": why, "footprint": c.get("footprint"),
             "datasheet": c.get("datasheet"), "supplier_part": c.get("supplier_part"),
+            "description": c.get("description"),
             "pin_names": merged.get("pin_names") or {},
             "source": "<netlist>",
         }
@@ -684,11 +769,12 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
             item["decoupling_candidates"] = same_net_caps
         ics.append(item)
 
-    # ---- Feedback divider topology ----------------------------------------
+    # ---- Feedback divider topology + L4 operating point -------------------
     feedback: list[dict[str, Any]] = []
     for entry in catalogue:
-        if entry["role"] != "ic":
-            continue
+        # A real FB pin plus a real divider is sufficient. Don't depend on
+        # the part name matching an "IC" role pattern — DC-DC ordering codes
+        # frequently don't contain any of those words.
         ref = entry["ref"]
         fb_nets = []
         for pc in pin_contacts:
@@ -699,12 +785,146 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 fb_nets.append(pc["net"])
         for net in fb_nets:
             chain = find_divider_chain(net, nets_members, roles)
-            if chain:
-                feedback.append({
-                    "ic": ref, "net": net,
-                    "ref_top": chain.get("top"), "ref_bottom": chain.get("bottom"),
-                    "source": "<netlist+schematic-geometry>",
+            if not chain:
+                continue
+            rt_ref, rb_ref = chain.get("top"), chain.get("bottom")
+            rt_text, rt_basis = resistance_of(rt_ref, catalogue)
+            rb_text, rb_basis = resistance_of(rb_ref, catalogue)
+            vref, vref_basis = parse_vref(entry)
+            # The target output is the voltage on this IC's own VOUT net,
+            # already established by L2/L3. No VOUT field means adjustable.
+            vout, vout_basis = None, ""
+            out_net = next((pc.get("net") for pc in pin_contacts
+                            if pc.get("ref") == ref and pc.get("net")
+                            and REGULATOR_OUTPUT_PIN.match(str(pc.get("pin_name") or ""))), None)
+            if out_net:
+                cls = net_classes.get(out_net) or {}
+                if cls.get("voltage") is not None:
+                    vout = cls["voltage"]
+                    vout_basis = cls.get("voltage_basis") or \
+                        f"net '{out_net}' states {vout}V"
+            pkg = next((package_from_footprint(e.get("footprint") or "")
+                        for e in catalogue
+                        if e.get("ref") in (rt_ref, rb_ref)
+                        and package_from_footprint(e.get("footprint") or "")), None)
+            item: dict[str, Any] = {
+                "ic": ref, "net": net,
+                "ref_top": rt_ref, "ref_bottom": rb_ref,
+                "source": "<netlist+schematic-geometry+datasheet>",
+            }
+            if rt_text:
+                item["rtop"] = rt_text
+                item["rtop_basis"] = rt_basis
+            if rb_text:
+                item["rbottom"] = rb_text
+                item["rbottom_basis"] = rb_basis
+            if vref is not None:
+                item["vref"] = vref
+                item["vref_basis"] = vref_basis
+                item["vref_source"] = "L4_datasheet_vref"
+            if vout is not None:
+                item["vout_target"] = vout
+                item["vout_target_basis"] = vout_basis
+                item["vout_target_source"] = "L2_L3_output_net"
+            if pkg:
+                item["package"] = pkg
+            missing = []
+            if not rt_text or not rb_text:
+                missing.append("分压电阻阻值")
+            if vref is None:
+                missing.append("FB 基准电压 Vref")
+            if vout is None:
+                missing.append("目标输出电压 Vout")
+            if missing:
+                questions.append({
+                    "rule": "R03", "ref": ref,
+                    "question": (f"{ref} 的 FB 分压网络 '{net}' 还缺："
+                                 + "、".join(missing) + "。请补这些数。"),
+                    "why": "阻值与封装已从真实网表取得；其余是设计意图，不猜",
                 })
+            feedback.append(item)
+
+    # ---- L4: MOS ratings + real working point -----------------------------
+    mosfets: list[dict[str, Any]] = []
+    for entry in catalogue:
+        if entry["role"] != "mosfet":
+            continue
+        # SOT-23 alone is NOT a MOS: most LDOs use the same footprint. Require
+        # a real datasheet marker or G/D/S pin names before treating the part
+        # as a switch — otherwise U2 (XC6206 LDO) would produce a fake R09
+        # question on an otherwise clean board.
+        mtext = " ".join(str(entry.get(k) or "")
+                         for k in ("part", "description"))
+        mpins = {str(p).upper() for p in (entry.get("pin_names") or {}).values()}
+        if not (re.search(r"mos|fet|场效应|沟道|Vdss|RDS\(on\)|Vgs\(th\)",
+                          mtext, re.I)
+                or {"G", "D", "S"}.issubset(mpins)):
+            continue
+        ref = entry["ref"]
+        ratings = parse_mos_ratings(entry)
+        pkg = package_from_footprint(entry.get("footprint") or "")
+        item: dict[str, Any] = {
+            "ref": ref, "part": entry.get("part"),
+            "source": "<netlist+datasheet+connectivity>",
+        }
+        for k in ("vds_rated", "rds_on"):
+            if ratings.get(k) is not None:
+                item[k] = ratings[k]
+                item[k + "_basis"] = ratings[k + "_basis"]
+        if pkg:
+            item["package"] = pkg
+            item["package_basis"] = "netlist FootprintName"
+        # Vds peak: only the drain net's voltage, when L2/L3 established one.
+        drain_net = next((pc.get("net") for pc in pin_contacts
+                          if pc.get("ref") == ref and pc.get("net")
+                          and DRAIN_PIN_RE.match(str(pc.get("pin_name") or ""))), None)
+        if drain_net:
+            item["drain_net"] = drain_net
+            cls = net_classes.get(drain_net) or {}
+            if cls.get("voltage") is not None:
+                item["vds_peak"] = cls["voltage"]
+                item["vds_peak_basis"] = cls.get("voltage_basis") or \
+                    f"drain net '{drain_net}' states {cls['voltage']}V"
+        # Current: ONLY an explicitly named sense resistor in the source
+        # path, with a voltage the project actually established.
+        i_rms, i_basis = None, ""
+        sense_net = next((pc.get("net") for pc in pin_contacts
+                          if pc.get("ref") == ref and pc.get("net")
+                          and re.match(r"^(?:S|SOURCE|EMITTER)$",
+                                       str(pc.get("pin_name") or ""), re.I)
+                          and SENSE_NET_RE.search(pc["net"])), None)
+        if sense_net:
+            cls = net_classes.get(sense_net) or {}
+            sense_v = cls.get("voltage")
+            if sense_v is not None:
+                for e in catalogue:
+                    if e.get("role") != "resistor":
+                        continue
+                    r = (e.get("res_decode") or {}).get("value_ohm")
+                    if r and float(r) > 0:
+                        i_rms = round(float(sense_v) / float(r), 6)
+                        i_basis = (f"{e.get('ref')}={fmt_res(float(r))} on sense "
+                                   f"net '{sense_net}' at {sense_v:g}V")
+                        break
+        if i_rms is not None:
+            item["i_rms"] = i_rms
+            item["i_rms_basis"] = i_basis
+        missing = []
+        if item.get("vds_rated") is None:
+            missing.append("Vds 额定值")
+        if item.get("rds_on") is None:
+            missing.append("Rds(on)")
+        if item.get("vds_peak") is None:
+            missing.append("工作 Vds 峰值")
+        if i_rms is None:
+            missing.append("工作电流 I_rms")
+        if missing:
+            questions.append({
+                "rule": "R09", "ref": ref,
+                "question": f"{ref} 还缺：" + "、".join(missing) + "。请补这些数。",
+                "why": "额定值取自器件库描述、封装取自真实网表；工作点不猜",
+            })
+        mosfets.append(item)
 
     # ---- Power domains ----------------------------------------------------
     domains = infer_domains(nets_members, net_classes, roles)
@@ -717,6 +937,13 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
     # DC-bias rule on them: without a dielectric, a rating and the rail
     # voltage, the rule cannot run, and claiming it can is exactly the
     # kind of overstatement this tool exists to catch.
+    fb_ready = bool(feedback) and all(
+        f.get("rtop") and f.get("rbottom") and f.get("vref") is not None
+        and f.get("vout_target") is not None for f in feedback)
+    mos_ready = bool(mosfets) and all(
+        m.get("i_rms") is not None and m.get("vds_peak") is not None
+        and m.get("rds_on") is not None and m.get("vds_rated") is not None
+        for m in mosfets)
     caps_have_params = bool(capacitors) and all(
         c.get("dielectric") and c.get("vrated") is not None for c in capacitors)
     caps_have_rail = bool(capacitors) and all(
@@ -741,9 +968,14 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 "evidence": {"capacitors_on_known_rails":
                              sum(1 for c in capacitors
                                  if c.get("vrated") is not None and c.get("vdc") is not None)}},
-        "R03": {"needs": ["netlist", "design_intent"], "auto": False,
-                "blocked_by": ["Vref and target Vout (design intent)"],
-                "evidence": {"dividers_found": len(feedback)}},
+        "R03": {"needs": ["netlist", "design_intent"], "auto": fb_ready,
+                "blocked_by": ([] if fb_ready else
+                               ["Vref / target Vout / divider resistances"]),
+                "evidence": {"dividers_found": len(feedback),
+                             "dividers_fully_derived": sum(
+                                 1 for f in feedback if f.get("rtop") and
+                                 f.get("rbottom") and f.get("vref") is not None
+                                 and f.get("vout_target") is not None)}},
         "R04": {"needs": ["netlist", "geometry"], "auto": ics_have_power,
                 "blocked_by": ([] if ics_have_power else
                                ["IC power net (a pin named VDD/VCC/... must be wired)"]),
@@ -764,9 +996,15 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                              "pcb_geometry": pcb_geometry}},
         "R08": {"needs": ["netlist"], "auto": True, "blocked_by": [],
                 "evidence": {"sheets": len(topo.get("sheets") or [])}},
-        "R09": {"needs": ["netlist", "design_intent"], "auto": False,
-                "blocked_by": ["I_rms / Vds / Rds(on) working point"],
-                "evidence": {"mosfets_in_netlist": sum(1 for r, x in roles.items() if x == "mosfet")}},
+        "R09": {"needs": ["netlist", "design_intent"], "auto": mos_ready,
+                "blocked_by": ([] if mos_ready else
+                               ["working I_rms and Vds peak (ratings from datasheet)"]),
+                "evidence": {"mosfets_in_netlist": sum(1 for r, x in roles.items() if x == "mosfet"),
+                             "mosfets_fully_derived": sum(
+                                 1 for m in mosfets if m.get("i_rms") is not None
+                                 and m.get("vds_peak") is not None
+                                 and m.get("rds_on") is not None
+                                 and m.get("vds_rated") is not None)}},
     }
     auto_rules = sorted(r for r, v in coverage.items() if v["auto"])
     auto_count = len(auto_rules)
@@ -783,6 +1021,7 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         "capacitors": capacitors,
         "ics": ics,
         "feedback_dividers": feedback,
+        "mosfets": mosfets,
         "domains": domains,
         "regulators": regulators,
         "voltage_conflicts": voltage_conflicts,

@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T12:19:29.472149+00:00",
+  "generated_at": "2026-12-06T12:27:12.146319+00:00",
   "project": {
     "name": "known_good_stm32",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_stm32"
@@ -49,13 +49,13 @@
     "rules_evaluable_count": 6,
     "blocked_by_design_intent": {
       "R03": [
-        "Vref and target Vout (design intent)"
+        "Vref / target Vout / divider resistances"
       ],
       "R07": [
         "a high-voltage rail (>60V) and real PCB copper geometry"
       ],
       "R09": [
-        "I_rms / Vds / Rds(on) working point"
+        "working I_rms and Vds peak (ratings from datasheet)"
       ]
     },
     "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."

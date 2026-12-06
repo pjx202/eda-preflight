@@ -11,6 +11,7 @@
       "footprint": "SOT-23-3_L2.9-W1.3-P1.90-LS2.4-BR",
       "datasheet": "https://item.szlcsc.com/datasheet/AO3400A/736021.html",
       "supplier_part": "C700953",
+      "description": "数量:1个N沟道;漏源电压(Vdss):30V;连续漏极电流(Id):5.2A;导通电阻(RDS(on)):27mΩ@4.5V;耗散功率(Pd):1W;阈值电压(Vgs(th)):850mV;",
       "pin_names": {
         "2": "S",
         "1": "G",
@@ -32,6 +33,7 @@
       "footprint": "R0603",
       "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-07100KL/15343.html",
       "supplier_part": "C14675",
+      "description": "电阻类型:厚膜电阻;阻值:100kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
       "pin_names": {
         "2": "2",
         "1": "1"
@@ -57,6 +59,7 @@
       "footprint": "R0603",
       "datasheet": "https://item.szlcsc.com/datasheet/RC0603FR-0710KL/99429.html",
       "supplier_part": "C98220",
+      "description": "电阻类型:厚膜电阻;阻值:10kΩ;精度:±1%;功率:100mW;工作电压:75V;温度系数:±100ppm/℃;",
       "pin_names": {
         "2": "2",
         "1": "1"
@@ -82,6 +85,7 @@
       "footprint": "C0603",
       "datasheet": "https://item.szlcsc.com/datasheet/CL10B104KB8NNNC/1943.html",
       "supplier_part": "C1591",
+      "description": "容值:100nF;精度:±10%;额定电压:50V;温度系数:X7R;",
       "pin_names": {
         "1": "1",
         "2": "2"
@@ -201,6 +205,20 @@
   ],
   "ics": [],
   "feedback_dividers": [],
+  "mosfets": [
+    {
+      "ref": "Q1",
+      "part": "AO3400A",
+      "source": "<netlist+datasheet+connectivity>",
+      "vds_rated": 30.0,
+      "vds_rated_basis": "datasheet field '漏源电压(Vdss):30V'",
+      "rds_on": 0.027,
+      "rds_on_basis": "datasheet field '导通电阻(RDS(on)):27mΩ'",
+      "package": "sot23",
+      "package_basis": "netlist FootprintName",
+      "drain_net": "LOAD_OUT"
+    }
+  ],
   "domains": [],
   "regulators": [],
   "voltage_conflicts": [],
@@ -210,6 +228,12 @@
       "ref": "C1",
       "question": "C1 所在网络 'LOAD_OUT' 未标出直流电压，请补充 vdc",
       "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
+    },
+    {
+      "rule": "R09",
+      "ref": "Q1",
+      "question": "Q1 还缺：工作 Vds 峰值、工作电流 I_rms。请补这些数。",
+      "why": "额定值取自器件库描述、封装取自真实网表；工作点不猜"
     }
   ],
   "coverage": {
@@ -252,10 +276,11 @@
         ],
         "auto": false,
         "blocked_by": [
-          "Vref and target Vout (design intent)"
+          "Vref / target Vout / divider resistances"
         ],
         "evidence": {
-          "dividers_found": 0
+          "dividers_found": 0,
+          "dividers_fully_derived": 0
         }
       },
       "R04": {
@@ -328,10 +353,11 @@
         ],
         "auto": false,
         "blocked_by": [
-          "I_rms / Vds / Rds(on) working point"
+          "working I_rms and Vds peak (ratings from datasheet)"
         ],
         "evidence": {
-          "mosfets_in_netlist": 1
+          "mosfets_in_netlist": 1,
+          "mosfets_fully_derived": 0
         }
       }
     },

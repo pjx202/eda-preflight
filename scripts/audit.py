@@ -89,7 +89,7 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     # values only fill gaps. `source` on each finding records which was used.
     merged_sources: dict[str, str] = {}
     if inferred:
-        for key in ("capacitors", "nets", "ics", "feedback_dividers", "domains"):
+        for key in ("capacitors", "nets", "ics", "feedback_dividers", "mosfets", "domains"):
             if key == "nets":
                 merged_nets = dict(declared.get("nets") or {})
                 # `inferred["nets"]` is a LIST of net records; the declared
