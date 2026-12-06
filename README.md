@@ -353,6 +353,12 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 
 **负面对照（真实未通过，保留）**：v1 下智谱两款免费模型的失败输出与断言明细都在证据里（`tests/evidence/model_runs/zhipu__glm-4-flashx-250414.json`、`zhipu__glm-4-flash.json`），根因分析写在 `tests/evidence/model_run.json` 的 `v1_negative_controls`。这证明断言确实会抓错，不是给模型发通行证。
 
+## 免费能接的 API（实测加分用）
+
+4 家待测里有 **2 家可零成本实测**：阿里云百炼 DashScope（新用户实名 7000 万+ tokens / 90 天）、Moonshot Kimi（新用户实名送券）。另有智谱 GLM-4-Flash 永久免费（已通过）、讯飞 Spark Lite 与商汤 SenseNova 公测免费（需加 vendor 配置）。
+
+完整清单、领取入口、照敲命令与核实来源见 [](docs/free-api-checklist.md)。
+
 ### 如何新增一家厂商（一条命令）
 
 ```bash

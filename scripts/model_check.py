@@ -49,8 +49,11 @@ OUT_DIR = ROOT / "tests" / "evidence" / "model_runs"
 VENDORS: dict[str, dict[str, str]] = {
     "deepseek": {
         "vendor_name": "DeepSeek",
-        "base_url": "https://api.deepseek.com/v1/chat/completions",
-        "model": "deepseek-chat",
+        # deepseek-chat / deepseek-reasoner were retired on 2026-07-24.
+        # The official OpenAI-compatible endpoint now lives at the root
+        # (no /v1 suffix), and deepseek-flash serves V4.1-Flash.
+        "base_url": "https://api.deepseek.com/chat/completions",
+        "model": "deepseek-flash",
         "key_env": "DEEPSEEK_API_KEY",
     },
     "moonshot": {
