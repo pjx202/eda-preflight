@@ -81,6 +81,26 @@ jobs:
           test -s tests/evidence/coverage_matrix.json
           test -s tests/evidence/connectivity_vs_editor.json
           test -s tests/evidence/sample_report.html
+          python - <<'PY'
+          import json, pathlib
+          s = pathlib.Path("tests/evidence/sample_report.html").read_text(encoding="utf-8")
+          assert "<svg" in s and "1.270 mm" in s, "HTML must draw the board"
+          sb = json.loads(pathlib.Path("tests/evidence/model_runs/scoreboard.json")
+                          .read_text(encoding="utf-8"))
+          assert sb.get("vendors_configured"), "scoreboard must be a real ledger"
+          PY
+
+      - name: 发布包不得含编辑器残留
+        run: |
+          python scripts/make_zip.py --out release.zip
+          python - <<'PY'
+          import re, zipfile
+          with zipfile.ZipFile("release.zip") as z:
+              bad = [n for n in z.namelist()
+                     if re.match(r"^[0-9a-f]{32}$", n.rsplit("/", 1)[-1])]
+          assert not bad, bad
+          print("no SQLite session file in release zip")
+          PY
 
       - name: 上传证据
         if: always()

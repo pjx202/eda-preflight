@@ -124,15 +124,20 @@ def main() -> int:
             r["record_files"] = recorded[r["vendor"]]
 
     verified = sorted({r["vendor"] for r in results if r.get("counts_toward_score")})
+    configured = sorted(VENDORS)
+    pending = [v for v in configured if v not in verified]
     scoreboard = {
         "tool": "eda-preflight",
         "kind": "vendor_scoreboard",
+        "summary_zh": (f"{len(verified)} 家已实测通过 / {len(pending)} 家待测"
+                       + (f"（待测：{', '.join(pending)}）" if pending else "")),
         "principle": "A vendor counts only when the check was actually run "
                      "against that vendor's API and all four assertions passed. "
                      "A vendor without a passing record is 'skipped', never a pass.",
-        "vendors_configured": sorted(VENDORS),
+        "vendors_configured": configured,
         "vendors_tested_and_passed": len(verified),
         "vendors_verified": verified,
+        "vendors_pending": pending,
         "desktop_client_records_not_counted": desktop_only,
         "results": results,
     }

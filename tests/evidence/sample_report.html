@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>eda-preflight 审查报告 · live_project（样例）</title><style>
+<title>eda-preflight 审查报告 · 多网络铜板（R07 实测 1.27mm）</title><style>
 :root{
   --bg:#f6f7f9; --card:#ffffff; --ink:#1a1d21; --muted:#6b7280;
   --line:#e3e6ea; --accent:#1c7ed6; --ok:#2f9e44;
@@ -62,48 +62,50 @@ svg{width:100%;height:auto;display:block;background:#fbfcfd;border-radius:8px}
   margin-right:6px;vertical-align:-2px}
 .note{font-size:12.5px;color:var(--muted);margin-top:10px}
 </style></head><body>
-<header><h1>eda-preflight 审查报告 · live_project（样例）</h1><div class="sub">eda-preflight · 参数级安全裕量审查 · 生成于 2026-12-05 16:04:27 中国标准时间</div></header>
+<header><h1>eda-preflight 审查报告 · 多网络铜板（R07 实测 1.27mm）</h1><div class="sub">eda-preflight · 参数级安全裕量审查 · 生成于 2026-12-06 18:05:45 中国标准时间</div></header>
 <div class="wrap">
-<section class="card"><h2>本次审查覆盖范围<span class="tag">4/9 条规则由工程文件自动评估</span></h2><div class="body"><div class="chips"><span class="chip off">R01 缺设计意图</span><span class="chip off">R02 缺设计意图</span><span class="chip off">R03 缺设计意图</span><span class="chip on">R04 已评估</span><span class="chip on">R05 已评估</span><span class="chip on">R06 已评估</span><span class="chip off">R07 缺设计意图</span><span class="chip on">R08 已评估</span><span class="chip off">R09 缺设计意图</span></div><p class="note">「已评估」表示这条规则所需的证据确实在工程文件里，结论成立；「缺设计意图」表示还缺只能由人提供的参数（目标容值、目标输出电压、工作点等），工具不猜，会在下方明确提问；「无证据」表示工程文件里没有相关对象，按规则约定不作结论——<b>未经检验不等于通过</b>。</p></div></section>
-<section class="card"><h2>审查结论<span class="tag">3 条</span></h2><div class="body"><div class="finding"><div class="fh"><span class="sev" style="background:#c92a2a">CRITICAL</span><span class="rule">R07</span><span>HV 与 GND 间距不足</span><span class="src" style="margin-left:auto">&lt;netlist+datasheet&gt;</span></div><div class="fb"><div class="kv"><div>置信度</div><div>medium</div><div>证据器件（已核对真实网表）</div></div><table><thead><tr><th>位号</th><th>型号</th><th>封装</th><th>供应商料号</th></tr></thead><tbody><tr><td><code>Q1</code></td><td>HY5204</td><td>TO-247-3_L15.8-W5.0-P5.44-L-1</td><td>C9900006698</td></tr><tr><td><code>C2</code></td><td>MLCC</td><td>C0805</td><td>C9900135918</td></tr></tbody></table><pre>{
+<section class="card"><h2>本次审查覆盖范围<span class="tag">1/9 条规则由工程文件自动评估</span></h2><div class="body"><div class="chips"><span class="chip off">R01 缺设计意图</span><span class="chip off">R02 缺设计意图</span><span class="chip off">R03 缺设计意图</span><span class="chip off">R04 缺设计意图</span><span class="chip off">R05 缺设计意图</span><span class="chip off">R06 缺设计意图</span><span class="chip off">R07 缺设计意图</span><span class="chip on">R08 已评估</span><span class="chip off">R09 缺设计意图</span></div><p class="note">「已评估」表示这条规则所需的证据确实在工程文件里，结论成立；「缺设计意图」表示还缺只能由人提供的参数（目标容值、目标输出电压、工作点等），工具不猜，会在下方明确提问；「无证据」表示工程文件里没有相关对象，按规则约定不作结论——<b>未经检验不等于通过</b>。</p></div></section>
+<section class="card"><h2>PCB 几何与间距实测<span class="tag">板框 5 点 · 数据源 PCB1.epcb2</span></h2><div class="body"><svg viewBox="0 0 1000 697.5" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PCB copper geometry">
+<polygon points="46.00,651.46 46.00,46.00 954.00,46.00 954.00,651.46 46.00,651.46" fill="#ffffff" stroke="#39424e" stroke-width="2" stroke-linejoin="round"/>
+<path d="M269.35,233.40 L730.65,233.40" fill="none" stroke="#2f9e44" stroke-width="3.84" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M269.35,210.34 L730.65,210.34" fill="none" stroke="#1c7ed6" stroke-width="3.84" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M269.35,56.57 L730.65,56.57" fill="none" stroke="#e8590c" stroke-width="3.84" stroke-opacity="0.62" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="180.93" y="221.87" width="23.07" height="23.07" rx="1.5" fill="#2f9e44" fill-opacity="1" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="796.00" y="198.81" width="23.07" height="23.07" rx="1.5" fill="#1c7ed6" fill-opacity="1" stroke="#ffffff" stroke-width="0.8"/>
+<circle cx="807.54" cy="268.00" r="7.69" fill="#1c7ed6" fill-opacity="1" stroke="#ffffff" stroke-width="0.8"/>
+<line x1="269.35" y1="233.40" x2="269.35" y2="210.34" stroke="#c92a2a" stroke-width="2.4" stroke-dasharray="7 4"/>
+<circle cx="269.35" cy="233.40" r="3.4" fill="#c92a2a"/>
+<circle cx="269.35" cy="210.34" r="3.4" fill="#c92a2a"/>
+<rect x="232.75" y="209.87" width="73.20" height="22" rx="5" fill="#c92a2a" fill-opacity="0.95"/>
+<text x="269.35" y="225.87" fill="#fff" font-size="13" font-weight="600" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">1.270 mm</text>
+<line x1="46.00" y1="679.4614733276884" x2="121.67" y2="679.4614733276884" stroke="#39424e" stroke-width="2.4"/>
+<line x1="46.00" y1="674.4614733276884" x2="46.00" y2="684.4614733276884" stroke="#39424e" stroke-width="2.4"/>
+<line x1="121.67" y1="674.4614733276884" x2="121.67" y2="684.4614733276884" stroke="#39424e" stroke-width="2.4"/>
+<text x="83.84" y="670.4614733276884" fill="#39424e" font-size="12" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">5 mm</text>
+</svg><div class="legend"><span><i style="background:#1c7ed6"></i>GND</span><span><i style="background:#e8590c"></i>HV_AUX</span><span><i style="background:#2f9e44"></i>HV_BUS</span></div><h3 style="font-size:13.5px;margin:18px 0 6px">跨网络铜箔间距实测（铜箔边缘对铜箔边缘）</h3><table><thead><tr><th>网络对</th><th>实测间距</th><th>对象类型</th></tr></thead><tbody><tr><td><code>GND</code> ↔ <code>HV_BUS</code></td><td>1.27 mm</td><td>trace / trace</td></tr><tr><td><code>GND</code> ↔ <code>HV_AUX</code></td><td>9.454 mm</td><td>pad / trace</td></tr><tr><td><code>HV_AUX</code> ↔ <code>HV_BUS</code></td><td>10.856 mm</td><td>pad / trace</td></tr></tbody></table><p class="note">图形由 .epcb2 真实几何直接生成：每块铜箔都带着自己的网络名，间距按铜箔边缘对铜箔边缘实测，不用手填的数值。</p></div></section>
+<section class="card"><h2>审查结论<span class="tag">1 条</span></h2><div class="body"><div class="finding"><div class="fh"><span class="sev" style="background:#c92a2a">CRITICAL</span><span class="rule">R07</span><span>HV_BUS 与 GND 间距不足</span><span class="src" style="margin-left:auto">&lt;netlist+datasheet&gt;</span></div><div class="fb"><div class="kv"><div>置信度</div><div>high</div><pre>{
   &quot;Vdiff&quot;: 310,
   &quot;required_mm&quot;: 2.0,
-  &quot;actual_mm&quot;: 0.8,
-  &quot;measurement_basis&quot;: &quot;declared_only_no_pcb_geometry&quot;,
-  &quot;declared_clearance_mm&quot;: 0.8,
-  &quot;outline_points&quot;: 0,
-  &quot;pcb_bytes&quot;: null,
-  &quot;net_hv&quot;: &quot;HV&quot;,
-  &quot;net_lv&quot;: &quot;GND&quot;
-}</pre><div class="sugg"><b>建议</b>：加大间距至 ≥2.0mm，按 IEC 60664 复核。</div></div></div><div class="finding"><div class="fh"><span class="sev" style="background:#e8590c">HIGH</span><span class="rule">R01</span><span>C2 直流偏压下有效容值不足</span><span class="src" style="margin-left:auto">&lt;netlist+datasheet&gt;</span></div><div class="fb"><div class="kv"><div>置信度</div><div>high</div><div>证据器件（已核对真实网表）</div></div><table><thead><tr><th>位号</th><th>型号</th><th>封装</th><th>供应商料号</th></tr></thead><tbody><tr><td><code>C2</code></td><td>MLCC</td><td>C0805</td><td>C9900135918</td></tr></tbody></table><pre>{
-  &quot;dielectric&quot;: &quot;y5v&quot;,
-  &quot;Vdc&quot;: 8,
-  &quot;Vrated&quot;: 10,
-  &quot;bias_ratio&quot;: 0.8,
-  &quot;C_nom&quot;: 2.2e-05,
-  &quot;retention&quot;: 0.08,
-  &quot;C_eff&quot;: 1.76e-06,
-  &quot;C_required&quot;: 1.4999999999999999e-05
-}</pre><div class="sugg"><b>建议</b>：改用 C0G/NP0、加大封装或提升耐压；目标有效容值达标。</div></div></div><div class="finding"><div class="fh"><span class="sev" style="background:#e8590c">HIGH</span><span class="rule">R09</span><span>MOS Q1 功耗或耐压裕量不足</span><span class="src" style="margin-left:auto">&lt;netlist+datasheet&gt;</span></div><div class="fb"><div class="kv"><div>置信度</div><div>medium</div><div>证据器件（已核对真实网表）</div></div><table><thead><tr><th>位号</th><th>型号</th><th>封装</th><th>供应商料号</th></tr></thead><tbody><tr><td><code>Q1</code></td><td>HY5204</td><td>TO-247-3_L15.8-W5.0-P5.44-L-1</td><td>C9900006698</td></tr></tbody></table><pre>{
-  &quot;ref&quot;: &quot;Q1&quot;,
-  &quot;I_rms&quot;: 1.8,
-  &quot;Vds_peak&quot;: 28,
-  &quot;Vds_rated&quot;: 30,
-  &quot;Rds_on&quot;: 0.09,
-  &quot;P_cond&quot;: 0.2916,
-  &quot;P_max&quot;: 50.0,
-  &quot;package_declared&quot;: &quot;sot23&quot;,
-  &quot;package_from_netlist&quot;: &quot;to247&quot;,
-  &quot;netlist_footprint&quot;: &quot;TO-247-3_L15.8-W5.0-P5.44-L-1&quot;,
-  &quot;package_conflict&quot;: true,
-  &quot;P_max_basis&quot;: &quot;netlist_footprint&quot;,
-  &quot;issues&quot;: [
-    &quot;vds&quot;
-  ]
-}</pre><div class="sugg"><b>建议</b>：选更低 Rds(on)/更高耐压器件；复核 SOA 曲线。</div></div></div></div></section>
-<section class="card"><h2>还需要你确认的 3 项</h2><div class="body"><div class="q"><b>R01 · C2</b> C2 的介质型号无法从料号或器件库解析，请补充 dielectric<div class="why">为什么要问：DC-Bias 降额必须知道介质（X7R/X5R/Y5V/C0G），厂家曲线不通用</div></div><div class="q"><b>R01/R02 · C2</b> C2 的额定电压无法从料号或器件库解析，请补充 vrated<div class="why">为什么要问：偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准</div></div><div class="q"><b>R01/R02 · C2</b> C2 所在网络 &#x27;GND&#x27; 未标出直流电压，请补充 vdc<div class="why">为什么要问：偏压比例与浪涌倍数都需要该轨的实际电压</div></div><p class="note">这些是工程文件里读不出来的参数，工具不替人做决定，也不拿默认值凑一条结论。</p></div></section>
-<section class="card"><h2>门禁拦下的结论<span class="tag">5 条</span></h2><div class="body"><table><thead><tr><th>规则</th><th>涉及位号</th><th>拦截原因</th></tr></thead><tbody><tr><td><code>DECL-CONSISTENCY</code></td><td>[&#x27;U1&#x27;]</td><td>declared net &#x27;SDA&#x27; lists [&#x27;U1&#x27;] as members, but the real connectivity shows &#x27;SDA&#x27; carries only [&#x27;R1&#x27;]</td></tr><tr><td><code>DECL-CONSISTENCY</code></td><td>[&#x27;U1&#x27;]</td><td>declared net &#x27;SCL&#x27; lists [&#x27;U1&#x27;] as members, but the real connectivity shows &#x27;SCL&#x27; carries only [&#x27;R2&#x27;]</td></tr><tr><td><code>R01/R02/R04</code></td><td>[&#x27;C1&#x27;]</td><td>declared capacitor but real netlist part=&#x27;1615-TLED-共阴&#x27; =&gt; inferred &#x27;led&#x27;, declared &#x27;capacitor&#x27;</td></tr><tr><td><code>R06</code></td><td>[&#x27;C2&#x27;, &#x27;U1&#x27;]</td><td>no electrical connection between &#x27;VCC_3V3&#x27; and &#x27;GND&#x27; found in the real connectivity graph</td></tr><tr><td><code>R06</code></td><td>[&#x27;C1&#x27;, &#x27;C2&#x27;, &#x27;Q1&#x27;, &#x27;U1&#x27;]</td><td>no electrical connection between &#x27;GND&#x27; and &#x27;VCC_3V3&#x27; found in the real connectivity graph</td></tr></tbody></table><p class="note">这些结论没有被输出：位号在真实网表里不存在、器件真实类型与声明矛盾、或声明与真实连通性冲突。</p></div></section>
-<section class="card"><h2>工程文件中的器件清单<span class="tag">6 个</span></h2><div class="body"><table><thead><tr><th>位号</th><th>型号</th><th>封装</th><th>料号</th><th>厂商参数</th></tr></thead><tbody><tr><td><code>C1</code></td><td>1615-TLED-共阴</td><td>LED-SMD_4P-L1.6-W1.5-TL_1615-TLED</td><td>C9900010210</td><td class="mono"></td></tr><tr><td><code>C2</code></td><td>MLCC</td><td>C0805</td><td>C9900135918</td><td class="mono"></td></tr><tr><td><code>R1</code></td><td>KRMV0805G350NXT?</td><td>R0805</td><td>C9900024222</td><td class="mono"></td></tr><tr><td><code>R2</code></td><td>DIP-VR-3P-2.54MM-RV09</td><td>RES-ADJ-TH_DIP-VR-3P-2.54MM-RV09</td><td>C9900014641</td><td class="mono"></td></tr><tr><td><code>U1</code></td><td>STM32F103RET6</td><td>LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL</td><td>C9900089298</td><td class="mono"></td></tr><tr><td><code>Q1</code></td><td>HY5204</td><td>TO-247-3_L15.8-W5.0-P5.44-L-1</td><td>C9900006698</td><td class="mono"></td></tr></tbody></table></div></section>
-<section class="card"><h2>数据来源</h2><div class="body"><table><tbody><tr><td>审查输入（网表/几何）</td><td class="mono">C:\Users\vgghj\AppData\Local\Temp\tmpt0p0gz_c\loop\facts.json</td></tr><tr><td>结论文件</td><td class="mono">C:\Users\vgghj\AppData\Local\Temp\tmpt0p0gz_c\loop\report.json</td></tr><tr><td>重建出的网络数</td><td class="mono">4</td></tr><tr><td>引脚-网络接触点</td><td class="mono">6</td></tr></tbody></table><p class="note">所有数字都来自上面的工程文件与真实编辑器；本报告不含任何手工填写的结论。</p></div></section>
+  &quot;actual_mm&quot;: 1.27,
+  &quot;measurement_basis&quot;: &quot;measured_cross_net_copper_from_epcb2&quot;,
+  &quot;declared_clearance_mm&quot;: null,
+  &quot;outline_points&quot;: 5,
+  &quot;pcb_bytes&quot;: 34361,
+  &quot;net_hv&quot;: &quot;HV_BUS&quot;,
+  &quot;net_lv&quot;: &quot;GND&quot;,
+  &quot;measured_between&quot;: {
+    &quot;a&quot;: {
+      &quot;kind&quot;: &quot;trace&quot;,
+      &quot;net&quot;: &quot;HV_BUS&quot;,
+      &quot;num&quot;: null
+    },
+    &quot;b&quot;: {
+      &quot;kind&quot;: &quot;trace&quot;,
+      &quot;net&quot;: &quot;GND&quot;,
+      &quot;num&quot;: null
+    }
+  }
+}</pre><div class="sugg"><b>建议</b>：加大间距至 ≥2.0mm，按 IEC 60664 复核。</div></div></div></div></section>
+<section class="card"><h2>数据来源</h2><div class="body"><table><tbody><tr><td>审查输入（网表/几何）</td><td class="mono">C:\Users\vgghj\AppData\Local\Temp\tmpd_zspnwe\html_case\facts.json</td></tr><tr><td>结论文件</td><td class="mono">C:\Users\vgghj\AppData\Local\Temp\tmpd_zspnwe\html_case\report.json</td></tr><tr><td>重建出的网络数</td><td class="mono">0</td></tr><tr><td>引脚-网络接触点</td><td class="mono">0</td></tr></tbody></table><p class="note">所有数字都来自上面的工程文件与真实编辑器；本报告不含任何手工填写的结论。</p></div></section>
 <footer>eda-preflight · 规则库与实现见仓库 references/rules.md · 本文件自包含，无外部依赖</footer>
 </div></body></html>

@@ -207,6 +207,60 @@ def test_netlist_style_case() -> None:
         check("网表画法案例：R08 被报出", "R08" in hit, {"rules_hit": hit})
 
 
+def test_html_has_board_drawing() -> None:
+    """The HTML report must actually draw the board and annotate the gap."""
+    ev = ROOT / "tests" / "evidence"
+    html_path = ev / "sample_report.html"
+    if not html_path.exists():
+        check("HTML 报告含 SVG 板图与实测标注线", False, "sample_report.html missing")
+        return
+    text = html_path.read_text(encoding="utf-8")
+    svg = text.count("<svg")
+    # xmlns="http://www.w3.org/2000/svg" is a namespace, not a fetch.
+    external = [t for t in ("<script src", "<link ", "@import", "url(http")
+                if t in text]
+    check("HTML 报告含 SVG 板图与实测标注线",
+          svg >= 1 and "<polygon" in text and "1.270 mm" in text and not external,
+          {"svg": svg, "polygon": "<polygon" in text,
+           "annotation": "1.270 mm" in text, "external_fetch": external})
+
+
+def test_scoreboard_is_a_real_ledger() -> None:
+    """No keys must still produce an honest 'tested / pending' ledger, not {}."""
+    path = ROOT / "tests" / "evidence" / "model_runs" / "scoreboard.json"
+    if not path.exists():
+        check("厂商记分板是真台账而不是空对象", False, "scoreboard.json missing")
+        return
+    sb = json.loads(path.read_text(encoding="utf-8"))
+    verified = sb.get("vendors_verified") or []
+    configured = sb.get("vendors_configured") or []
+    check("厂商记分板是真台账而不是空对象",
+          bool(configured) and len(verified) >= 2
+          and len(sb.get("vendors_pending") or []) == len(configured) - len(verified),
+          {"configured": len(configured), "verified": verified,
+           "summary": sb.get("summary_zh")})
+
+
+def test_fix_never_calls_a_declaration_a_measurement() -> None:
+    """A hand-entered clearance must be labelled 声明值, never 实测."""
+    path = ROOT / "tests" / "evidence" / "fix_closed_loop.json"
+    if not path.exists():
+        check("R07 声明值不得被写成实测值", False, "fix_closed_loop.json missing")
+        return
+    d = json.loads(path.read_text(encoding="utf-8"))
+    r07 = [f for f in (d.get("fixes") or []) if f.get("rule") == "R07"]
+    ok = bool(r07)
+    detail: Any = {"R07": len(r07)}
+    if r07:
+        f = r07[0]
+        declared = (f.get("current") or {}).get("value_kind") == "declared"
+        text = str(f.get("arithmetic", "")) + str(f.get("action", ""))
+        ok = declared and "声明值" in text and "实测" not in text
+        detail = {"value_kind": (f.get("current") or {}).get("value_kind"),
+                  "arithmetic": f.get("arithmetic")}
+    check("R07 声明值不得被写成实测值", ok, detail)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -215,7 +269,9 @@ def main() -> int:
     for fn in (test_false_positive_bench, test_true_positive_rules,
                test_measured_clearance, test_zero_declaration_path,
                test_connectivity_matches_editor, test_decoder_against_library,
-               test_unit_parsing, test_fix_closed_loop, test_netlist_style_case):
+               test_unit_parsing, test_fix_closed_loop, test_netlist_style_case,
+               test_html_has_board_drawing, test_scoreboard_is_a_real_ledger,
+               test_fix_never_calls_a_declaration_a_measurement):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

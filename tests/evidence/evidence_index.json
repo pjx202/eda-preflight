@@ -166,18 +166,24 @@
     },
     {
       "file": "sample_report.html",
-      "what": "单文件 HTML+SVG 报告（0 外部引用）",
+      "what": "单文件 HTML+SVG 报告（0 外部引用，SVG 板图 + 实测标注线）",
       "result": {
-        "bytes": 12426,
-        "external_refs": []
+        "bytes": 9979,
+        "external_refs": [],
+        "svg_count": 1,
+        "has_1_27mm_annotation": true
       }
     },
     {
       "file": "model_runs/scoreboard.json",
       "what": "跨厂商实测记分板",
       "result": {
-        "verified": [],
-        "skipped": []
+        "verified": [
+          "doubao",
+          "zhipu"
+        ],
+        "passed": 2,
+        "configured": 6
       }
     }
   ]

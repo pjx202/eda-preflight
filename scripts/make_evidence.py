@@ -306,32 +306,55 @@ def main() -> int:
            {"before": fixes.get("before"), "after": fixes.get("after"),
             "board_edits_needed": fixes.get("board_edits_needed")})
 
-    print("9. single-file HTML report (self-contained)")
+    print("9. single-file HTML report (self-contained, WITH the board drawing)")
+    # Use the multi-net copper board: it has a real 5-point outline and three
+    # networks with real copper. The old sample used live_project, which has
+    # NO pcb_geometry at all -- so it could never contain an SVG. That was a
+    # sample-selection bug, not a renderer bug.
+    html_dir = work / "html_case"
+    run([sys.executable, str(SCRIPTS / "preflight.py"), str(hv),
+         "--declared", str(hv / "declared_hv.json"),
+         "--out", str(html_dir), "--html", "--html-out",
+         str(out / "sample_report.html"),
+         "--title", "eda-preflight 审查报告 · 多网络铜板（R07 实测 1.27mm）"])
     html = out / "sample_report.html"
-    rc, o, e = run([sys.executable, str(SCRIPTS / "report_html.py"),
-                    "--facts", str(loop_dir / "facts.json"),
-                    "--report", str(loop_dir / "report.json"),
-                    "--inferred", str(loop_dir / "inferred.json"),
-                    "--topology", str(loop_dir / "topology.json"),
-                    "--out", str(html),
-                    "--title", "eda-preflight 审查报告 · live_project（样例）"])
     text = html.read_text(encoding="utf-8") if html.exists() else ""
-    external = [tok for tok in ("http://", "https://", "<script src", "<link rel=\"stylesheet\"")
+    # SVG's xmlns="http://www.w3.org/2000/svg" is a namespace identifier,
+    # NOT a network fetch. Only flag constructs that actually request bytes.
+    external = [tok for tok in ("<script src", "<link ", "@import", "url(http")
                 if tok in text]
+    svg_count = text.count("<svg")
+    has_dim = "1.270 mm" in text or "1.27 mm" in text
     ev.add("sample_report.html", html,
-           "单文件 HTML+SVG 报告（0 外部引用）",
-           {"bytes": len(text.encode("utf-8")), "external_refs": external})
+           "单文件 HTML+SVG 报告（0 外部引用，SVG 板图 + 实测标注线）",
+           {"bytes": len(text.encode("utf-8")), "external_refs": external,
+            "svg_count": svg_count, "has_1_27mm_annotation": has_dim})
     if external:
         raise RuntimeError(f"HTML report is not self-contained: {external}")
+    if svg_count < 1:
+        raise RuntimeError("HTML report has NO <svg> -- the board drawing is missing")
 
     print("10. vendor scoreboard")
-    rc, o, e = run([sys.executable, str(SCRIPTS / "model_check_all.py"), "--json"])
-    sb = json.loads(o[o.find("{"):]) if "{" in o else {}
-    dump(out / "model_runs" / "scoreboard.json", sb)
-    ev.add("model_runs/scoreboard.json", out / "model_runs" / "scoreboard.json",
+    # model_check_all.py writes the scoreboard file itself; it does not take
+    # a --json flag. Reading the file it wrote is the honest source -- parsing
+    # its stdout used to overwrite the ledger with {} when no key was set.
+    # model_check_all.py exits 1 when NO vendor was actually executed in
+    # this run (no API keys in the environment). That is not a generator
+    # failure -- its job is still to write the honest ledger from recorded
+    # evidence. Judge the FILE, not the exit code.
+    run([sys.executable, str(SCRIPTS / "model_check_all.py")])
+    sb_path = out / "model_runs" / "scoreboard.json"
+    sb = load(sb_path) if sb_path.exists() else {
+        "tool": "eda-preflight", "kind": "vendor_scoreboard",
+        "error": "model_check_all.py did not produce a scoreboard",
+    }
+    if not sb.get("vendors_configured"):
+        raise RuntimeError(f"scoreboard is empty/invalid: {sb}")
+    ev.add("model_runs/scoreboard.json", sb_path,
            "跨厂商实测记分板",
-           {"verified": (sb.get("verified") or []),
-            "skipped": (sb.get("skipped") or [])})
+           {"verified": (sb.get("vendors_verified") or []),
+            "passed": sb.get("vendors_tested_and_passed"),
+            "configured": len(sb.get("vendors_configured") or [])})
 
     ev.index(out)
     print(f"\nevidence regenerated into {out}")

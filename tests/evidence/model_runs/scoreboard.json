@@ -1,1 +1,81 @@
-{}
+{
+  "tool": "eda-preflight",
+  "kind": "vendor_scoreboard",
+  "summary_zh": "2 家已实测通过 / 4 家待测（待测：dashscope, deepseek, moonshot, openai）",
+  "principle": "A vendor counts only when the check was actually run against that vendor's API and all four assertions passed. A vendor without a passing record is 'skipped', never a pass.",
+  "vendors_configured": [
+    "dashscope",
+    "deepseek",
+    "doubao",
+    "moonshot",
+    "openai",
+    "zhipu"
+  ],
+  "vendors_tested_and_passed": 2,
+  "vendors_verified": [
+    "doubao",
+    "zhipu"
+  ],
+  "vendors_pending": [
+    "dashscope",
+    "deepseek",
+    "moonshot",
+    "openai"
+  ],
+  "desktop_client_records_not_counted": [
+    "doubao__chat.json",
+    "doubao__work.json"
+  ],
+  "results": [
+    {
+      "vendor": "dashscope",
+      "model": "qwen-plus",
+      "status": "skipped",
+      "reason": "environment variable DASHSCOPE_API_KEY not set",
+      "counts_toward_score": false
+    },
+    {
+      "vendor": "deepseek",
+      "model": "deepseek-chat",
+      "status": "skipped",
+      "reason": "environment variable DEEPSEEK_API_KEY not set",
+      "counts_toward_score": false
+    },
+    {
+      "vendor": "doubao",
+      "model": "(请用 --model 指定接入点 ID)",
+      "status": "verified_from_record",
+      "reason": "environment variable ARK_API_KEY not set",
+      "counts_toward_score": true,
+      "record_files": [
+        "doubao__doubao-seed-2-1-pro-260915.json",
+        "doubao__doubao-seed-2-1-pro-260915__v2.json"
+      ]
+    },
+    {
+      "vendor": "moonshot",
+      "model": "moonshot-v1-8k",
+      "status": "skipped",
+      "reason": "environment variable MOONSHOT_API_KEY not set",
+      "counts_toward_score": false
+    },
+    {
+      "vendor": "openai",
+      "model": "gpt-4o-mini",
+      "status": "skipped",
+      "reason": "environment variable OPENAI_API_KEY not set",
+      "counts_toward_score": false
+    },
+    {
+      "vendor": "zhipu",
+      "model": "glm-4-flash",
+      "status": "verified_from_record",
+      "reason": "environment variable ZHIPU_API_KEY not set",
+      "counts_toward_score": true,
+      "record_files": [
+        "zhipu__glm-4-flash__v2.json",
+        "zhipu__glm-4-flashx-250414__v2.json"
+      ]
+    }
+  ]
+}

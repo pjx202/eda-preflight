@@ -239,14 +239,25 @@ def build_fixes(report: dict[str, Any], inferred: dict[str, Any],
         elif rule == "R07":
             actual = ev.get("actual_mm")
             required = ev.get("required_mm")
+            basis = str(ev.get("measurement_basis") or "")
+            measured = basis.startswith("measured_")
             delta = round(float(required) - float(actual), 3) if actual and required else None
+            # Say where the number came from. A hand-entered clearance is a
+            # DECLARATION, not a measurement -- calling it "实测" in the
+            # user-facing change list destroys the evidence chain.
+            val_label = (f"实测 {actual} mm（铜箔边缘对边缘，来自 .epcb2）" if measured
+                         else f"声明值 {actual} mm（未做几何测量，basis={basis or '未提供'}）")
             fix["action"] = (f"把 {ev.get('net_hv')} 的铜箔相对 {ev.get('net_lv')} "
-                             f"再拉开 {delta} mm（实测 {actual} mm，要求 ≥ {required} mm）")
+                             f"再拉开 {delta} mm（{val_label}，要求 ≥ {required} mm）")
             fix["current"] = {"actual_mm": actual, "required_mm": required,
-                              "basis": ev.get("measurement_basis")}
+                              "basis": basis or None,
+                              "value_kind": "measured" if measured else "declared"}
             fix["target"] = {"actual_mm": required}
-            fix["arithmetic"] = (f"实测 {actual} mm（铜箔边缘对边缘，来自 .epcb2）"
-                                 f"，安规要求 {required} mm，差 {delta} mm")
+            fix["arithmetic"] = (f"{val_label}，安规要求 {required} mm，差 {delta} mm")
+            if not measured:
+                fix["also_consider"] = (
+                    "该数值目前来自声明，工具无法从 .epcb2 验证。要得到可回查的实测值，"
+                    "需保证这两个网络在工程里都有真实铜箔，并重新运行审查。")
             fix["apply_kind"] = "board"      # 几何，参数改不了
             fix["apply_target"] = {"kind": "move_copper"}
 

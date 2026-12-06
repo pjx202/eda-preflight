@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-05T08:04:21.980022+00:00",
+  "generated_at": "2026-12-06T10:05:39.471553+00:00",
   "project": {
     "name": "real_nfc_pcb",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\real_nfc_pcb"

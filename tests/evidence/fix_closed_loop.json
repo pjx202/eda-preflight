@@ -10,16 +10,18 @@
         "Q1"
       ],
       "source_finding": "HV 与 GND 间距不足",
-      "action": "把 HV 的铜箔相对 GND 再拉开 1.2 mm（实测 0.8 mm，要求 ≥ 2.0 mm）",
+      "action": "把 HV 的铜箔相对 GND 再拉开 1.2 mm（声明值 0.8 mm（未做几何测量，basis=declared_only_no_pcb_geometry），要求 ≥ 2.0 mm）",
       "current": {
         "actual_mm": 0.8,
         "required_mm": 2.0,
-        "basis": "declared_only_no_pcb_geometry"
+        "basis": "declared_only_no_pcb_geometry",
+        "value_kind": "declared"
       },
       "target": {
         "actual_mm": 2.0
       },
-      "arithmetic": "实测 0.8 mm（铜箔边缘对边缘，来自 .epcb2），安规要求 2.0 mm，差 1.2 mm",
+      "arithmetic": "声明值 0.8 mm（未做几何测量，basis=declared_only_no_pcb_geometry），安规要求 2.0 mm，差 1.2 mm",
+      "also_consider": "该数值目前来自声明，工具无法从 .epcb2 验证。要得到可回查的实测值，需保证这两个网络在工程里都有真实铜箔，并重新运行审查。",
       "apply_kind": "board",
       "apply_target": {
         "kind": "move_copper"
