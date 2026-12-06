@@ -1,19 +1,21 @@
 {
   "tool": "eda-preflight",
   "kind": "vendor_scoreboard",
-  "summary_zh": "2 家已实测通过 / 4 家待测（待测：dashscope, deepseek, moonshot, openai）",
+  "summary_zh": "3 家已实测通过 / 4 家待测（待测：dashscope, deepseek, moonshot, openai）",
   "principle": "A vendor counts only when the check was actually run against that vendor's API and all four assertions passed. A vendor without a passing record is 'skipped', never a pass.",
   "vendors_configured": [
     "dashscope",
     "deepseek",
     "doubao",
+    "hunyuan",
     "moonshot",
     "openai",
     "zhipu"
   ],
-  "vendors_tested_and_passed": 2,
+  "vendors_tested_and_passed": 3,
   "vendors_verified": [
     "doubao",
+    "hunyuan",
     "zhipu"
   ],
   "vendors_pending": [
@@ -36,7 +38,7 @@
     },
     {
       "vendor": "deepseek",
-      "model": "deepseek-chat",
+      "model": "deepseek-flash",
       "status": "skipped",
       "reason": "environment variable DEEPSEEK_API_KEY not set",
       "counts_toward_score": false
@@ -50,6 +52,16 @@
       "record_files": [
         "doubao__doubao-seed-2-1-pro-260915.json",
         "doubao__doubao-seed-2-1-pro-260915__v2.json"
+      ]
+    },
+    {
+      "vendor": "hunyuan",
+      "model": "hy4-flash",
+      "status": "verified_from_record",
+      "reason": "environment variable TOKENHUB_API_KEY not set",
+      "counts_toward_score": true,
+      "record_files": [
+        "hunyuan__hy4flash__v2.json"
       ]
     },
     {

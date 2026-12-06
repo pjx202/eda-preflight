@@ -261,6 +261,26 @@ def test_fix_never_calls_a_declaration_a_measurement() -> None:
     check("R07 声明值不得被写成实测值", ok, detail)
 
 
+def test_reasoning_model_answer_is_not_empty() -> None:
+    """A thinking model must yield a real answer, not a token-burned blank."""
+    path = (ROOT / "tests" / "evidence" / "model_runs" /
+            "hunyuan__hy4flash__v2.json")
+    if not path.exists():
+        check("推理模型必须吐出正文而非烧光 token", False, "record missing")
+        return
+    d = json.loads(path.read_text(encoding="utf-8"))
+    content = d.get("response_text") or ""
+    usage = d.get("usage") or {}
+    reasoning = ((usage.get("completion_tokens_details") or {})
+                 .get("reasoning_tokens") or 0)
+    ok = (bool(d.get("pass")) and len(content) > 200
+          and reasoning == 0 and d.get("model_served") == "hy4-flash")
+    check("推理模型必须吐出正文而非烧光 token", ok,
+          {"content_len": len(content), "reasoning_tokens": reasoning,
+           "no_think": (d.get("request_params") or {}).get("no_think"),
+           "pass": d.get("pass")})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -271,7 +291,8 @@ def main() -> int:
                test_connectivity_matches_editor, test_decoder_against_library,
                test_unit_parsing, test_fix_closed_loop, test_netlist_style_case,
                test_html_has_board_drawing, test_scoreboard_is_a_real_ledger,
-               test_fix_never_calls_a_declaration_a_measurement):
+               test_fix_never_calls_a_declaration_a_measurement,
+               test_reasoning_model_answer_is_not_empty):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

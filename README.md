@@ -297,7 +297,7 @@ lceda-pro invoke --session <sessionId> --ext-uuid eda \
 | **料号解码器** | **5/5 与真实器件库逐项一致** |
 | **闭环复验** | **改参数 before 3 → after 2；需改板项如实列入 `board_edits_needed`** |
 | **HTML 报告** | **单文件、0 外部引用、SVG 含 1.270mm 实测标注线** |
-| **机械断言** | **14/14 通过**（`python scripts/run_tests.py`） |
+| **机械断言** | **15/15 通过**（`python scripts/run_tests.py`） |
 
 ## CI
 
@@ -322,7 +322,7 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 - 覆铜（`FILL`）按其多边形轮廓参与计算，内部挖空与铜皮分割未细分。
 - 本 Skill 不做几何 DRC、不做布局布线、不生成工程；不替代 ERC/DRC。
 - 保留率查表为保守下限，精确分析需厂家 DC-Bias 曲线。
-- 跨厂商实测目前只有 **2 家**通过（豆包方舟 API、智谱 GLM）；DeepSeek 因账户余额为零（HTTP 402）未计分，其余厂商待补密钥。记分板见 `tests/evidence/model_runs/scoreboard.json`（写明「2 家已实测通过 / 4 家待测」），**未实测的不虚报**。
+- 跨厂商实测目前 **3 家**通过（豆包方舟 API、智谱 GLM、腾讯混元 TokenHub）；混元用的是 **WorkBuddy 自己背后的模型**（hy4-flash，关掉深度思考后四项断言全过）。DeepSeek 因账户余额为零（HTTP 402）未计分，其余厂商待补密钥。记分板见 `tests/evidence/model_runs/scoreboard.json`（写明「3 家已实测通过 / 4 家待测」），**未实测的不虚报**。
 
 ## 模型兼容性记录
 
@@ -335,9 +335,10 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 | 字节跳动（豆包，**火山方舟 API**） | `doubao-seed-2-1-pro-260915` | v2 | `ARK_API_KEY=<本机密钥> python scripts/model_check.py --vendor doubao --model doubao-seed-2-1-pro-260915 --slug doubao-seed-2-1-pro-260915__v2` | 四项断言全过，见 `tests/evidence/model_runs/doubao__doubao-seed-2-1-pro-260915__v2.json` |
 | 智谱（GLM，**开放平台 API**） | `glm-4-flashx-250414` | v2 | `ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu --model glm-4-flashx-250414 --slug glm-4-flashx-250414__v2` | 四项断言全过，见 `tests/evidence/model_runs/zhipu__glm-4-flashx-250414__v2.json` |
 | 智谱（GLM，**开放平台 API**） | `glm-4-flash` | v2 | `ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu --model glm-4-flash --slug glm-4-flash__v2` | 四项断言全过，见 `tests/evidence/model_runs/zhipu__glm-4-flash__v2.json` |
+| 腾讯混元（**TokenHub API**） | `hy4-flash` | v2 | `TOKENHUB_API_KEY=<本机密钥> python scripts/model_check.py --vendor hunyuan --slug hy4flash__v2` | 四项断言全过，见 `tests/evidence/model_runs/hunyuan__hy4flash__v2.json`；默认深度思考会烧光 token，配置里已自动加 `--no-think` |
 | 字节跳动（豆包，**客户端路径**） | 豆包（工作模式） | v1 | `python scripts/model_check.py --vendor doubao --model "豆包（工作模式）" --slug work --prompt assets/model_prompt_v1.md --verify-response tests/evidence/model_runs/doubao_work_mode_response.txt` | 四项断言全过，见 `tests/evidence/model_runs/doubao__work.json` |
 
-**计入 API 可复现厂商实测的：字节跳动（豆包）、智谱（GLM）两家**（智谱两款模型属同一厂商，只计一次）。
+**计入 API 可复现厂商实测的：字节跳动（豆包）、智谱（GLM）、腾讯混元三家**（智谱两款模型属同一厂商，只计一次）。
 
 **API 路径与客户端路径的区别**：API 一条命令即可复现生成+判定，因此计入 API 可复现厂商实测；客户端路径的生成步骤是人工粘贴固定提示词，第三方无法原样复现生成过程，只有判定过程可完全复现，故单列展示、不计入 API 兼容分。
 
@@ -355,14 +356,14 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 
 ## 免费能接的 API（实测加分用）
 
-4 家待测里有 **2 家可零成本实测**：阿里云百炼 DashScope（新用户实名 7000 万+ tokens / 90 天）、Moonshot Kimi（新用户实名送券）。另有智谱 GLM-4-Flash 永久免费（已通过）、讯飞 Spark Lite 与商汤 SenseNova 公测免费（需加 vendor 配置）。
+4 家待测里有 **2 家可零成本实测**：阿里云百炼 DashScope（新用户实名 7000 万+ tokens / 90 天）、Moonshot Kimi（新用户实名送券）。另有智谱 GLM-4-Flash 永久免费（已通过）、**腾讯混元 TokenHub 新用户每模型 100 万 tokens / 1 年（已通过）**、讯飞 Spark Lite 与商汤 SenseNova 公测免费（需加 vendor 配置）。
 
-完整清单、领取入口、照敲命令与核实来源见 [](docs/free-api-checklist.md)。
+完整清单、领取入口、照敲命令与核实来源见 [免费 / 可直接接的 API 清单](docs/free-api-checklist.md)。
 
 ### 如何新增一家厂商（一条命令）
 
 ```bash
-export DEEPSEEK_API_KEY=sk-xxx     # 或 MOONSHOT_API_KEY / DASHSCOPE_API_KEY / ZHIPU_API_KEY / OPENAI_API_KEY
+export DEEPSEEK_API_KEY=sk-xxx     # 或 MOONSHOT_API_KEY / DASHSCOPE_API_KEY / ZHIPU_API_KEY / OPENAI_API_KEY / TOKENHUB_API_KEY
 python scripts/model_check.py --vendor deepseek
 ```
 

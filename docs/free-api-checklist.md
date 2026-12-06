@@ -1,13 +1,14 @@
 # 免费 / 可直接接的 API 清单（2026-12-06 核实）
 
 > 只写核实过的事实，不猜。来源见文末。
-> 目标是给 `eda-preflight` 补厂商实测数：**目前 2 家已过（豆包、智谱），4 家待测**。
+> 目标是给 `eda-preflight` 补厂商实测数：**目前 3 家已过（豆包、智谱、腾讯混元），4 家待测**。
 
 ## 结论先行：有四家"真免费"，两家"要花钱"
 
 | 厂商 | 免费性质 | 够不够跑一次实测 | 项目里已接 | 建议 |
 |---|---|---|---|---|
 | **智谱 GLM** | `GLM-4-Flash` **永久免费** | ✅ 已通过 | ✅ | 已计入，不用动 |
+| **腾讯混元 TokenHub** | 新用户实名 **每模型 100 万 tokens / 1 年** | ✅ **已通过** | ✅ | WorkBuddy 自己背后的模型，已计入 |
 | **阿里云百炼 DashScope** | 新用户实名 **7000万+ tokens / 90天** | ✅ 绰绰有余 | ✅ | **第一优先，零成本** |
 | **讯飞星火** | `Spark Lite` **永久免费**（QPS 2） | ✅ 够 | ❌ 需加 vendor | 想再多一家就接 |
 | **商汤 SenseNova** | Token Plan **公测全免费**（1500次/5小时） | ✅ 够 | ❌ 需加 vendor | OpenAI 兼容，好接 |
@@ -18,6 +19,25 @@
 
 **豆包原问题"有没有免费可以接的 API"的答案**：
  DashScope（阿里云百炼）、Moonshot（Kimi）在项目的 4 家待测名单里，且都能**零成本实测通过**——这两个是性价比最高的加分。
+
+## 腾讯混元（已实测通过，WorkBuddy 自己背后的模型）
+
+**领取入口**（三步，全程三分钟）：
+
+1. https://cloud.tencent.com/product/tokenhub — 注册 + 实名（硬门槛）
+2. https://console.cloud.tencent.com/tokenhub/models — 右上角「新用户福利 免费体验」→ 勾 **Hy4** → 立即领取（每模型 100 万 tokens / 1 年）
+3. https://console.cloud.tencent.com/tokenhub/apikey — 创建 Key，范围选「全选」，**Secret Key 只显示一次，立刻复制**
+
+**一条命令实测**（配置已内置 `hy4-flash` + `--no-think`，不用记任何 flag）：
+
+```bash
+export TOKENHUB_API_KEY=sk-你的key
+python scripts/model_check.py --vendor hunyuan --slug hy4flash__v2
+```
+
+**踩过的坑（已修，写成断言）**：混元 hy 系列默认**深度思考**，不关的话会把 `max_tokens` 全烧在 `reasoning_tokens`，`content` 返回空字符串，四项断言挂三项。官方 `thinking: {"type":"disabled"}` + `reasoning_effort: "no_think"` 两个字段都要发，配置里已自动带上。回归断言「推理模型必须吐出正文而非烧光 token」会卡住这个坑。
+
+> 口径提醒：TokenHub 一个 Key 还能调 DeepSeek / Kimi / GLM 等第三方模型，但从这里调它们**不应**算作对应厂商的独立实测——赛事口径按厂商计，走各自官网 endpoint 才算。本项目只把混元自家 `hy4-flash` 计入。
 
 ## 照着敲（这两条命令决定能不能加分）
 

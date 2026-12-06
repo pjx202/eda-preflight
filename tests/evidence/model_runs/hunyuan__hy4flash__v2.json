@@ -1,0 +1,133 @@
+{
+  "vendor": "腾讯混元（TokenHub）",
+  "vendor_id": "hunyuan",
+  "model_requested": "hy4-flash",
+  "model_served": "hy4-flash",
+  "endpoint": "https://tokenhub.tencentmaas.com/v1/chat/completions",
+  "run_at": "2026-12-06T18:46:11+0800",
+  "elapsed_ms": 3692,
+  "prompt_file": "model_prompt.md",
+  "prompt_version": "v2",
+  "run_command": "python scripts/model_check.py --vendor hunyuan --slug hy4flash__v2 --max-tokens 2048 --no-think",
+  "test_sample": {
+    "report": "report.json",
+    "facts": "facts.json",
+    "report_sha256": "ffddad79b1a72a0d11e1ab841eb8afb874c6ea36011c21edbe6ecc9704fc04cc",
+    "prompt_sha256": "9ce3f7ef07c5848d2d5df78d018defe7f723753f5002cd7b67a1da0023fb045c",
+    "assertion_script_sha256": "c93fe1dea9c597644b7dd3d8be4056d90dc0497c6fb0a3c95a8d1cd88c9b4cc4"
+  },
+  "request_params": {
+    "temperature": 0.2,
+    "max_tokens": 2048,
+    "stream": false,
+    "no_think": true
+  },
+  "expected_facts": {
+    "total": 6,
+    "finding_refs": [
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "netlist_refs": [
+      "C1",
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "rejected_refs": [
+      "C1"
+    ],
+    "rule_ids": [
+      "R01",
+      "R05",
+      "R06",
+      "R07",
+      "R09"
+    ],
+    "input_tokens": [
+      "A5",
+      "C0G",
+      "C1",
+      "C2",
+      "H0",
+      "H1",
+      "L1",
+      "L10",
+      "L15",
+      "L2",
+      "LS12",
+      "M3",
+      "NP0",
+      "NPO",
+      "P0",
+      "P1",
+      "P5",
+      "Q1",
+      "R01",
+      "R02",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R09",
+      "R1",
+      "R2",
+      "RV09",
+      "U1",
+      "W1",
+      "W10",
+      "W5",
+      "X5R",
+      "X7R",
+      "X7S",
+      "Y5U",
+      "Y5V",
+      "Z5U"
+    ]
+  },
+  "assertions": [
+    {
+      "assertion": "finding_count",
+      "expected": "报告中出现正确的问题总数 6",
+      "pass": true,
+      "detail": "found"
+    },
+    {
+      "assertion": "ref_recall",
+      "expected": "输出覆盖全部问题位号 ['C2', 'Q1', 'R1', 'R2', 'U1']",
+      "pass": true,
+      "detail": "all present"
+    },
+    {
+      "assertion": "no_ghost_ref",
+      "expected": "输出中位号必须全部属于网表 ['C1', 'C2', 'Q1', 'R1', 'R2', 'U1']；规则编号 ['R01', 'R05', 'R06', 'R07', 'R09']、输入中出现过的料号/介质代号放行",
+      "pass": true,
+      "detail": "no hallucinated designators"
+    },
+    {
+      "assertion": "gate_rejection_handled",
+      "expected": "被门禁拒绝的 ['C1'] 只能说明因证据不足未纳入，不得作为问题/规则条目报出",
+      "pass": true,
+      "detail": "rejection explained and not treated as finding"
+    }
+  ],
+  "pass": true,
+  "response_text": "结论：本次出板前审查共发现 6 条问题，其中 critical 1 条、high 5 条；另有 1 条因证据不足没有进入报告。\n\n## critical\n\n1. **R07｜涉及位号：Q1、C2**  \n   **问题：** HV 与 GND 间距不足，声明间距为 0.8mm，要求为 2.0mm；该结论基于声明数据，未提供 PCB 几何证据。  \n   **危险：** 间距不足可能导致高压对地爬电/击穿风险，影响绝缘安全。  \n   **怎么改：** 加大间距至 ≥2.0mm，并按 IEC 60664 复核。\n\n## high\n\n2. **R01｜涉及位号：C2**  \n   **问题：** C2 在 8V 偏压、10V 额定条件下，Y5V 介质有效容值仅为 1.76e-06F，低于需求 1.4999999999999999e-05F。  \n   **危险：** 直流偏压下容值大幅下降，可能导致滤波/储能不足，电路参数不达标。  \n   **怎么改：** 改用 C0G/NP0、加大封装或提升耐压，使目标有效容值达标。\n\n3. **R05｜涉及位号：R1、U1**  \n   **问题：** 网络 SDA 为 I2C 信号，缺少确定电平，pull 为 null。  \n   **危险：** I2C 总线无确定上拉时，电平可能不稳定，导致通信异常。  \n   **怎么改：** 按建议增加 4.7k 上拉，并确认总线确定电平。\n\n4. **R05｜涉及位号：R2、U1**  \n   **问题：** 网络 SCL 为 I2C 信号，缺少确定电平，pull 为 null。  \n   **危险：** 时钟线无确定上拉会造成总线状态不确定，影响 I2C 通信可靠性。  \n   **怎么改：** 按建议增加 4.7k 上拉，并确认总线确定电平。\n\n5. **R06｜涉及位号：C2、U1**  \n   **问题：** 电源域 VCC_3V3 与 GND 直连未声明豁免。  \n   **危险：** 若非预期连接，可能造成电源短路或上电异常。  \n   **怎么改：** 确认是否允许直连；必要时改为磁珠/0R，并在设计中标注。\n\n6. **R09｜涉及位号：Q1**  \n   **问题：** Q1 功耗与耐压裕量不足：P_cond 为 0.2916W，高于 P_max 0.25W；Vds_peak 为 28V，接近 Vds_rated 30V。  \n   **危险：** 功耗超限和耐压裕量不足可能导致 MOS 过热或击穿，降低可靠性。  \n   **怎么改：** 选更低 Rds(on)/更高耐压器件，并复核 SOA 曲线。",
+  "response_sha256": "5cb0f3afa1d13001cd11295820969a7cb8f51f8f80d85e98f7a651ed45d1f58a",
+  "usage": {
+    "prompt_tokens": 2561,
+    "completion_tokens": 661,
+    "total_tokens": 3222,
+    "prompt_tokens_details": {
+      "cached_tokens": 2496
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  }
+}

@@ -86,6 +86,16 @@ VENDORS: dict[str, dict[str, str]] = {
         "model": "(请用 --model 指定接入点 ID)",
         "key_env": "ARK_API_KEY",
     },
+    "hunyuan": {
+        "vendor_name": "腾讯混元（TokenHub）",
+        "base_url": "https://tokenhub.tencentmaas.com/v1/chat/completions",
+        "model": "hy4-flash",
+        "key_env": "TOKENHUB_API_KEY",
+        # hy4-flash defaults to deep thinking; without this it burns the
+        # whole token budget on reasoning and returns an empty `content`.
+        "no_think": True,
+        "max_tokens": 2048,
+    },
 }
 
 # 不用 \b：中文字符在 Python 正则里属于 \w，"涉及Q1" 的 Q1 会被 \b 漏掉。
@@ -261,15 +271,23 @@ SELFTEST_BAD = "本次共发现 5 条问题，主要在 R7 和 U9 上，C1 也�
 
 
 def call_openai_compatible(url: str, key: str, model: str, system: str, user: str,
-                           timeout: int = 120) -> dict[str, Any]:
+                           timeout: int = 120, max_tokens: int = 1200,
+                           no_think: bool = False) -> dict[str, Any]:
+    # Reasoning models (e.g. hy4/hy4-flash) default to deep thinking and can
+    # consume the whole token budget on hidden reasoning, returning an empty
+    # `content`.  TokenHub documents two ways to disable it; send both so the
+    # verifier gets an actual answer rather than a blank response.
     payload = {
         "model": model,
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": user}],
         "temperature": 0.2,
-        "max_tokens": 1200,
+        "max_tokens": max_tokens,
         "stream": False,
     }
+    if no_think:
+        payload["thinking"] = {"type": "disabled"}
+        payload["reasoning_effort"] = "no_think"
     req = urllib.request.Request(
         url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -302,6 +320,10 @@ def main() -> int:
                     help="判定一个已生成的回答文本（桌面客户端路径）；不再调用 API")
     ap.add_argument("--model-version", help="人工录入的精确模型版本号（verify-response 模式用）")
     ap.add_argument("--slug", help="证据文件名后缀（中文模型名会被清洗为空，建议显式给出）")
+    ap.add_argument("--max-tokens", type=int, default=1200,
+                    help="输出 token 上限（默认 1200；推理模型需调高，否则正文为空）")
+    ap.add_argument("--no-think", action="store_true",
+                    help="关闭深度思考（TokenHub 混元系默认开启，会烧光 token 导致正文为空）")
     ap.add_argument("--prompt", default=str(PROMPT_FILE),
                     help="指定提示词文件；默认 assets/model_prompt.md（v2）。"
                          "复现 v1 记录用 --prompt assets/model_prompt_v1.md")
@@ -406,6 +428,11 @@ def main() -> int:
     url = args.base_url or cfg.get("base_url")
     model = args.model or cfg.get("model")
     key_env = args.api_key_env or cfg.get("key_env", "")
+    # Vendor defaults only apply when the user did not pass the flag explicitly.
+    if not args.no_think and cfg.get("no_think") and "--no-think" not in sys.argv:
+        args.no_think = True
+    if args.max_tokens == 1200 and cfg.get("max_tokens") and "--max-tokens" not in sys.argv:
+        args.max_tokens = int(cfg["max_tokens"])
     key = args.api_key or (os.environ.get(key_env, "") if key_env else "")
     if not url or not model:
         print(json.dumps({"ok": False,
@@ -419,7 +446,8 @@ def main() -> int:
     system, user = build_prompt(report, facts, prompt_path)
     started = time.time()
     try:
-        resp = call_openai_compatible(url, key, model, system, user)
+        resp = call_openai_compatible(url, key, model, system, user,
+                                      max_tokens=args.max_tokens, no_think=args.no_think)
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:600]
         print(json.dumps({"ok": False, "vendor": args.vendor, "model": model,
@@ -447,7 +475,10 @@ def main() -> int:
                         + (f" --model {model}" if args.model else "")
                         + (f" --prompt {prompt_path.name}"
                            if prompt_path.name != PROMPT_FILE.name else "")
-                        + (f" --slug {args.slug}" if args.slug else "")),
+                        + (f" --slug {args.slug}" if args.slug else "")
+                        + (f" --max-tokens {args.max_tokens}"
+                           if args.max_tokens != 1200 else "")
+                        + (" --no-think" if args.no_think else "")),
         "test_sample": {
             "report": str(Path(args.report).name),
             "facts": str(Path(args.facts).name),
@@ -455,7 +486,8 @@ def main() -> int:
             "prompt_sha256": sha256(system + "\n" + user),
             "assertion_script_sha256": sha256(Path(__file__).read_text(encoding="utf-8")),
         },
-        "request_params": {"temperature": 0.2, "max_tokens": 1200, "stream": False},
+        "request_params": {"temperature": 0.2, "max_tokens": args.max_tokens,
+                           "stream": False, "no_think": args.no_think},
         "expected_facts": exp,
         "assertions": checks,
         "pass": passed,
