@@ -61,6 +61,12 @@ VENDORS: dict[str, dict[str, str]] = {
         "base_url": "https://api.moonshot.cn/v1/chat/completions",
         # moonshot-v1-8k was retired; official model list now ships the K3 line.
         "model": "kimi-k3.1-pro",
+        # K3 reasoning models reject any temperature other than 1 and cannot
+        # disable thinking; official guidance is reasoning_effort=low plus a
+        # generous output budget so the answer is not truncated.
+        "temperature": 1.0,
+        "reasoning_effort": "low",
+        "max_tokens": 4096,
         "key_env": "MOONSHOT_API_KEY",
     },
     "dashscope": {
@@ -273,7 +279,9 @@ SELFTEST_BAD = "本次共发现 5 条问题，主要在 R7 和 U9 上，C1 也�
 
 def call_openai_compatible(url: str, key: str, model: str, system: str, user: str,
                            timeout: int = 120, max_tokens: int = 1200,
-                           no_think: bool = False) -> dict[str, Any]:
+                           no_think: bool = False,
+                           temperature: float = 0.2,
+                           reasoning_effort: str | None = None) -> dict[str, Any]:
     # Reasoning models (e.g. hy4/hy4-flash) default to deep thinking and can
     # consume the whole token budget on hidden reasoning, returning an empty
     # `content`.  TokenHub documents two ways to disable it; send both so the
@@ -282,10 +290,12 @@ def call_openai_compatible(url: str, key: str, model: str, system: str, user: st
         "model": model,
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": user}],
-        "temperature": 0.2,
+        "temperature": temperature,
         "max_tokens": max_tokens,
         "stream": False,
     }
+    if reasoning_effort:
+        payload["reasoning_effort"] = reasoning_effort
     if no_think:
         payload["thinking"] = {"type": "disabled"}
         payload["reasoning_effort"] = "no_think"
@@ -325,6 +335,10 @@ def main() -> int:
                     help="输出 token 上限（默认 1200；推理模型需调高，否则正文为空）")
     ap.add_argument("--no-think", action="store_true",
                     help="关闭深度思考（TokenHub 混元系默认开启，会烧光 token 导致正文为空）")
+    ap.add_argument("--temperature", type=float, default=0.2,
+                    help="采样温度（默认 0.2；Kimi K3 系列只接受 1）")
+    ap.add_argument("--reasoning-effort", default=None,
+                    help="推理强度（Kimi K3: low/high/max，默认 max；low 可省 token）")
     ap.add_argument("--prompt", default=str(PROMPT_FILE),
                     help="指定提示词文件；默认 assets/model_prompt.md（v2）。"
                          "复现 v1 记录用 --prompt assets/model_prompt_v1.md")
@@ -434,6 +448,11 @@ def main() -> int:
         args.no_think = True
     if args.max_tokens == 1200 and cfg.get("max_tokens") and "--max-tokens" not in sys.argv:
         args.max_tokens = int(cfg["max_tokens"])
+    if args.temperature == 0.2 and cfg.get("temperature") and "--temperature" not in sys.argv:
+        args.temperature = float(cfg["temperature"])
+    if not args.reasoning_effort and cfg.get("reasoning_effort") \
+            and "--reasoning-effort" not in sys.argv:
+        args.reasoning_effort = cfg["reasoning_effort"]
     key = args.api_key or (os.environ.get(key_env, "") if key_env else "")
     if not url or not model:
         print(json.dumps({"ok": False,
@@ -448,7 +467,9 @@ def main() -> int:
     started = time.time()
     try:
         resp = call_openai_compatible(url, key, model, system, user,
-                                      max_tokens=args.max_tokens, no_think=args.no_think)
+                                      max_tokens=args.max_tokens, no_think=args.no_think,
+                                      temperature=args.temperature,
+                                      reasoning_effort=args.reasoning_effort)
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:600]
         print(json.dumps({"ok": False, "vendor": args.vendor, "model": model,
@@ -479,6 +500,10 @@ def main() -> int:
                         + (f" --slug {args.slug}" if args.slug else "")
                         + (f" --max-tokens {args.max_tokens}"
                            if args.max_tokens != 1200 else "")
+                        + (f" --temperature {args.temperature}"
+                           if args.temperature != 0.2 else "")
+                        + (f" --reasoning-effort {args.reasoning_effort}"
+                           if args.reasoning_effort else "")
                         + (" --no-think" if args.no_think else "")),
         "test_sample": {
             "report": str(Path(args.report).name),
@@ -487,8 +512,9 @@ def main() -> int:
             "prompt_sha256": sha256(system + "\n" + user),
             "assertion_script_sha256": sha256(Path(__file__).read_text(encoding="utf-8")),
         },
-        "request_params": {"temperature": 0.2, "max_tokens": args.max_tokens,
-                           "stream": False, "no_think": args.no_think},
+        "request_params": {"temperature": args.temperature, "max_tokens": args.max_tokens,
+                           "stream": False, "no_think": args.no_think,
+                           "reasoning_effort": args.reasoning_effort},
         "expected_facts": exp,
         "assertions": checks,
         "pass": passed,

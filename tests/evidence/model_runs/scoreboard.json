@@ -1,7 +1,7 @@
 {
   "tool": "eda-preflight",
   "kind": "vendor_scoreboard",
-  "summary_zh": "3 家已实测通过 / 4 家待测（待测：dashscope, deepseek, moonshot, openai）",
+  "summary_zh": "4 家已实测通过 / 3 家待测（待测：dashscope, deepseek, openai）",
   "principle": "A vendor counts only when the check was actually run against that vendor's API and all four assertions passed. A vendor without a passing record is 'skipped', never a pass.",
   "vendors_configured": [
     "dashscope",
@@ -12,16 +12,16 @@
     "openai",
     "zhipu"
   ],
-  "vendors_tested_and_passed": 3,
+  "vendors_tested_and_passed": 4,
   "vendors_verified": [
     "doubao",
     "hunyuan",
+    "moonshot",
     "zhipu"
   ],
   "vendors_pending": [
     "dashscope",
     "deepseek",
-    "moonshot",
     "openai"
   ],
   "desktop_client_records_not_counted": [
@@ -66,10 +66,13 @@
     },
     {
       "vendor": "moonshot",
-      "model": "moonshot-v1-8k",
-      "status": "skipped",
+      "model": "kimi-k3.1-pro",
+      "status": "verified_from_record",
       "reason": "environment variable MOONSHOT_API_KEY not set",
-      "counts_toward_score": false
+      "counts_toward_score": true,
+      "record_files": [
+        "moonshot__kimi-k3.1-pro__v2.json"
+      ]
     },
     {
       "vendor": "openai",

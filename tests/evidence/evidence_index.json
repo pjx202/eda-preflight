@@ -180,10 +180,12 @@
       "result": {
         "verified": [
           "doubao",
+          "hunyuan",
+          "moonshot",
           "zhipu"
         ],
-        "passed": 2,
-        "configured": 6
+        "passed": 4,
+        "configured": 7
       }
     }
   ]

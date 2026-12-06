@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T10:05:41.426757+00:00",
+  "generated_at": "2026-12-06T11:53:16.513788+00:00",
   "project": {
     "name": "known_good_mos",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_mos"

@@ -281,6 +281,24 @@ def test_reasoning_model_answer_is_not_empty() -> None:
            "pass": d.get("pass")})
 
 
+def test_k3_thinking_budget_is_configured() -> None:
+    """Kimi K3 cannot disable thinking: low effort + a real budget is mandatory."""
+    path = (ROOT / "tests" / "evidence" / "model_runs" /
+            "moonshot__kimi-k3.1-pro__v2.json")
+    if not path.exists():
+        check("K3 必须降低推理强度并留足输出预算", False, "record missing")
+        return
+    d = json.loads(path.read_text(encoding="utf-8"))
+    params = d.get("request_params") or {}
+    content = d.get("response_text") or ""
+    ok = (bool(d.get("pass")) and len(content) > 200
+          and params.get("reasoning_effort") == "low"
+          and (params.get("max_tokens") or 0) >= 4096
+          and params.get("temperature") == 1)
+    check("K3 必须降低推理强度并留足输出预算", ok,
+          {"params": params, "content_len": len(content), "pass": d.get("pass")})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -292,7 +310,8 @@ def main() -> int:
                test_unit_parsing, test_fix_closed_loop, test_netlist_style_case,
                test_html_has_board_drawing, test_scoreboard_is_a_real_ledger,
                test_fix_never_calls_a_declaration_a_measurement,
-               test_reasoning_model_answer_is_not_empty):
+               test_reasoning_model_answer_is_not_empty,
+               test_k3_thinking_budget_is_configured):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001
