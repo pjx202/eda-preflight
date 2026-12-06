@@ -179,12 +179,13 @@
       "what": "跨厂商实测记分板",
       "result": {
         "verified": [
+          "dashscope",
           "doubao",
           "hunyuan",
           "moonshot",
           "zhipu"
         ],
-        "passed": 4,
+        "passed": 5,
         "configured": 7
       }
     }

@@ -322,7 +322,7 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 - 覆铜（`FILL`）按其多边形轮廓参与计算，内部挖空与铜皮分割未细分。
 - 本 Skill 不做几何 DRC、不做布局布线、不生成工程；不替代 ERC/DRC。
 - 保留率查表为保守下限，精确分析需厂家 DC-Bias 曲线。
-- 跨厂商实测目前 **4 家**通过（豆包方舟 API、智谱 GLM、腾讯混元 TokenHub、Moonshot Kimi）；混元用的是 **WorkBuddy 自己背后的模型**（hy4-flash，关掉深度思考后四项断言全过），Kimi 用 `kimi-k3.1-pro`（K3 思考关不掉，官方口径是 `reasoning_effort=low` + 充足输出预算）。DeepSeek 因账户余额为零（HTTP 402）未计分，其余厂商待补密钥。记分板见 `tests/evidence/model_runs/scoreboard.json`（写明「4 家已实测通过 / 3 家待测」），**未实测的不虚报**。
+- 跨厂商实测目前 **5 家**通过（豆包方舟 API、智谱 GLM、腾讯混元 TokenHub、Moonshot Kimi、阿里云百炼 DashScope）；混元用的是 **WorkBuddy 自己背后的模型**（hy4-flash，关掉深度思考后四项断言全过），Kimi 用 `kimi-k3.1-pro`（K3 思考关不掉，官方口径是 `reasoning_effort=low` + 充足输出预算）。DeepSeek 因账户余额为零（HTTP 402）未计分，其余厂商待补密钥。记分板见 `tests/evidence/model_runs/scoreboard.json`（写明「5 家已实测通过 / 2 家待测」），**未实测的不虚报**。
 
 ## 模型兼容性记录
 
@@ -336,10 +336,11 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 | 智谱（GLM，**开放平台 API**） | `glm-4-flashx-250414` | v2 | `ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu --model glm-4-flashx-250414 --slug glm-4-flashx-250414__v2` | 四项断言全过，见 `tests/evidence/model_runs/zhipu__glm-4-flashx-250414__v2.json` |
 | 智谱（GLM，**开放平台 API**） | `glm-4-flash` | v2 | `ZHIPU_API_KEY=<本机密钥> python scripts/model_check.py --vendor zhipu --model glm-4-flash --slug glm-4-flash__v2` | 四项断言全过，见 `tests/evidence/model_runs/zhipu__glm-4-flash__v2.json` |
 | 腾讯混元（**TokenHub API**） | `hy4-flash` | v2 | `TOKENHUB_API_KEY=<本机密钥> python scripts/model_check.py --vendor hunyuan --slug hy4flash__v2` | 四项断言全过，见 `tests/evidence/model_runs/hunyuan__hy4flash__v2.json`；默认深度思考会烧光 token，配置里已自动加 `--no-think` |
+| 阿里云百炼（**DashScope API**） | `qwen-flash` | v2 | `DASHSCOPE_API_KEY=<本机密钥> python scripts/model_check.py --vendor dashscope --slug qwen-flash__v2` | 四项断言全过，见 `tests/evidence/model_runs/dashscope__qwen-flash__v2.json`；新用户免费额度覆盖，`qwen-plus` 需单独开通 |
 | Moonshot（Kimi，**开放平台 API**） | `kimi-k3.1-pro` | v2 | `MOONSHOT_API_KEY=<本机密钥> python scripts/model_check.py --vendor moonshot --slug kimi-k3.1-pro__v2` | 四项断言全过，见 `tests/evidence/model_runs/moonshot__kimi-k3.1-pro__v2.json`；`moonshot-v1-8k` 已下线，K3 思考关不掉，配置用 `reasoning_effort=low` + 4096 输出预算 |
 | 字节跳动（豆包，**客户端路径**） | 豆包（工作模式） | v1 | `python scripts/model_check.py --vendor doubao --model "豆包（工作模式）" --slug work --prompt assets/model_prompt_v1.md --verify-response tests/evidence/model_runs/doubao_work_mode_response.txt` | 四项断言全过，见 `tests/evidence/model_runs/doubao__work.json` |
 
-**计入 API 可复现厂商实测的：字节跳动（豆包）、智谱（GLM）、腾讯混元、Moonshot（Kimi）四家**（智谱两款模型属同一厂商，只计一次）。
+**计入 API 可复现厂商实测的：字节跳动（豆包）、智谱（GLM）、腾讯混元、Moonshot（Kimi）、阿里云百炼五家**（智谱两款模型属同一厂商，只计一次）。
 
 **API 路径与客户端路径的区别**：API 一条命令即可复现生成+判定，因此计入 API 可复现厂商实测；客户端路径的生成步骤是人工粘贴固定提示词，第三方无法原样复现生成过程，只有判定过程可完全复现，故单列展示、不计入 API 兼容分。
 
@@ -357,7 +358,7 @@ python scripts/make_evidence.py    # 一条命令重生成全部证据
 
 ## 免费能接的 API（实测加分用）
 
-待测 3 家里 **DashScope 可零成本实测**：阿里云百炼（新用户实名 7000 万+ tokens / 90 天）。已通过的免费厂商有四家：智谱 GLM-4-Flash（永久免费）、**腾讯混元 TokenHub**（每模型 100 万 tokens / 1 年）、**Moonshot Kimi**（新用户实名送券，15 元 / 30 天口径以控制台为准）、豆包方舟（每模型 50 万 + 每日 200 万刷新）。讯飞 Spark Lite 与商汤 SenseNova 公测免费（需加 vendor 配置）。
+待测只剩 DeepSeek 与 OpenAI（都无免费层）。已通过的免费厂商有五家：阿里云百炼（新用户实名 7000 万+ tokens / 90 天）、智谱 GLM-4-Flash（永久免费）、**腾讯混元 TokenHub**（每模型 100 万 tokens / 1 年）、**Moonshot Kimi**（新用户实名送券，15 元 / 30 天口径以控制台为准）、豆包方舟（每模型 50 万 + 每日 200 万刷新）。讯飞 Spark Lite 与商汤 SenseNova 公测免费（需加 vendor 配置）。
 
 完整清单、领取入口、照敲命令与核实来源见 [免费 / 可直接接的 API 清单](docs/free-api-checklist.md)。
 

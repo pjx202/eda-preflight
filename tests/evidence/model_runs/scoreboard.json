@@ -1,7 +1,7 @@
 {
   "tool": "eda-preflight",
   "kind": "vendor_scoreboard",
-  "summary_zh": "4 家已实测通过 / 3 家待测（待测：dashscope, deepseek, openai）",
+  "summary_zh": "5 家已实测通过 / 2 家待测（待测：deepseek, openai）",
   "principle": "A vendor counts only when the check was actually run against that vendor's API and all four assertions passed. A vendor without a passing record is 'skipped', never a pass.",
   "vendors_configured": [
     "dashscope",
@@ -12,15 +12,15 @@
     "openai",
     "zhipu"
   ],
-  "vendors_tested_and_passed": 4,
+  "vendors_tested_and_passed": 5,
   "vendors_verified": [
+    "dashscope",
     "doubao",
     "hunyuan",
     "moonshot",
     "zhipu"
   ],
   "vendors_pending": [
-    "dashscope",
     "deepseek",
     "openai"
   ],
@@ -31,10 +31,13 @@
   "results": [
     {
       "vendor": "dashscope",
-      "model": "qwen-plus",
-      "status": "skipped",
+      "model": "qwen-flash",
+      "status": "verified_from_record",
       "reason": "environment variable DASHSCOPE_API_KEY not set",
-      "counts_toward_score": false
+      "counts_toward_score": true,
+      "record_files": [
+        "dashscope__qwen-flash__v2.json"
+      ]
     },
     {
       "vendor": "deepseek",

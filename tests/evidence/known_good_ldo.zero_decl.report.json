@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T11:53:15.833320+00:00",
+  "generated_at": "2026-12-06T11:54:41.471016+00:00",
   "project": {
     "name": "known_good_ldo",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\bench\\cases\\known_good_ldo"

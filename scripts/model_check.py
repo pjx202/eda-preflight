@@ -72,7 +72,9 @@ VENDORS: dict[str, dict[str, str]] = {
     "dashscope": {
         "vendor_name": "阿里云百炼（Qwen）",
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
-        "model": "qwen-plus",
+        # qwen-flash is covered by the new-user free quota; qwen-plus required
+        # a separate activation and returned 403 on a fresh workspace key.
+        "model": "qwen-flash",
         "key_env": "DASHSCOPE_API_KEY",
     },
     "zhipu": {

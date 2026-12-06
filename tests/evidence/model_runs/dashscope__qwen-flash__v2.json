@@ -1,0 +1,131 @@
+{
+  "vendor": "阿里云百炼（Qwen）",
+  "vendor_id": "dashscope",
+  "model_requested": "qwen-flash",
+  "model_served": "qwen-flash",
+  "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+  "run_at": "2026-12-06T19:54:02+0800",
+  "elapsed_ms": 6884,
+  "prompt_file": "model_prompt.md",
+  "prompt_version": "v2",
+  "run_command": "python scripts/model_check.py --vendor dashscope --model qwen-flash --slug qwen-flash__v2",
+  "test_sample": {
+    "report": "report.json",
+    "facts": "facts.json",
+    "report_sha256": "ffddad79b1a72a0d11e1ab841eb8afb874c6ea36011c21edbe6ecc9704fc04cc",
+    "prompt_sha256": "9ce3f7ef07c5848d2d5df78d018defe7f723753f5002cd7b67a1da0023fb045c",
+    "assertion_script_sha256": "9c29152f0549b8440aa06b2cacee562b19c85b171dede93ea38654c517836cd1"
+  },
+  "request_params": {
+    "temperature": 0.2,
+    "max_tokens": 1200,
+    "stream": false,
+    "no_think": false,
+    "reasoning_effort": null
+  },
+  "expected_facts": {
+    "total": 6,
+    "finding_refs": [
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "netlist_refs": [
+      "C1",
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "rejected_refs": [
+      "C1"
+    ],
+    "rule_ids": [
+      "R01",
+      "R05",
+      "R06",
+      "R07",
+      "R09"
+    ],
+    "input_tokens": [
+      "A5",
+      "C0G",
+      "C1",
+      "C2",
+      "H0",
+      "H1",
+      "L1",
+      "L10",
+      "L15",
+      "L2",
+      "LS12",
+      "M3",
+      "NP0",
+      "NPO",
+      "P0",
+      "P1",
+      "P5",
+      "Q1",
+      "R01",
+      "R02",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R09",
+      "R1",
+      "R2",
+      "RV09",
+      "U1",
+      "W1",
+      "W10",
+      "W5",
+      "X5R",
+      "X7R",
+      "X7S",
+      "Y5U",
+      "Y5V",
+      "Z5U"
+    ]
+  },
+  "assertions": [
+    {
+      "assertion": "finding_count",
+      "expected": "报告中出现正确的问题总数 6",
+      "pass": true,
+      "detail": "found"
+    },
+    {
+      "assertion": "ref_recall",
+      "expected": "输出覆盖全部问题位号 ['C2', 'Q1', 'R1', 'R2', 'U1']",
+      "pass": true,
+      "detail": "all present"
+    },
+    {
+      "assertion": "no_ghost_ref",
+      "expected": "输出中位号必须全部属于网表 ['C1', 'C2', 'Q1', 'R1', 'R2', 'U1']；规则编号 ['R01', 'R05', 'R06', 'R07', 'R09']、输入中出现过的料号/介质代号放行",
+      "pass": true,
+      "detail": "no hallucinated designators"
+    },
+    {
+      "assertion": "gate_rejection_handled",
+      "expected": "被门禁拒绝的 ['C1'] 只能说明因证据不足未纳入，不得作为问题/规则条目报出",
+      "pass": true,
+      "detail": "rejection explained and not treated as finding"
+    }
+  ],
+  "pass": true,
+  "response_text": "本次审查共发现6条问题，其中1条为严重（critical），5条为高危（high），需立即整改。\n\n**critical 问题：**\n\n- **规则 R07：HV 与 GND 间距不足**  \n  涉及位号：`Q1`、`C2`  \n  问题：高压（HV）与地（GND）之间的实际间距仅为0.8mm，远低于安全要求的2.0mm。  \n  危险原因：在310V电压差下，该间距可能导致电弧击穿，引发短路、起火或器件永久损坏，严重威胁电路安全与可靠性。  \n  改进建议：必须将 `Q1` 与 `C2` 周边区域的走线或焊盘间距加大至≥2.0mm，依据IEC 60664标准复核绝缘距离。\n\n**high 问题：**\n\n- **规则 R01：C2 直流偏压下有效容值不足**  \n  涉及位号：`C2`  \n  问题：`C2` 为Y5V介质电容，在8V直流偏压下有效容值仅1.76μF，远低于所需15μF。  \n  危险原因：电容实际容量衰减严重，导致滤波能力下降，可能引发电源噪声增大、MCU工作不稳定甚至宕机。  \n  改进建议：更换为C0G/NP0介质电容，或选用耐压更高、封装更大的MLCC，确保在工作电压下有效容值达标。\n\n- **规则 R05：网络 SDA 缺少确定电平（I2C）**  \n  涉及位号：`R1`、`U1`  \n  问题：`SDA` 网络无上拉电阻，且未明确电平状态。  \n  危险原因：I2C通信依赖上拉电阻维持高电平，无上拉将导致信号悬空，通信失败或误触发。  \n  改进建议：在 `SDA` 网络中增加4.7kΩ上拉电阻，连接至 `VCC_3V3`，确保信号稳定。\n\n- **规则 R05：网络 SCL 缺少确定电平（I2C）**  \n  涉及位号：`R2`、`U1`  \n  问题：`SCL` 网络同样缺少上拉电阻，电平不确定。  \n  危险原因：与 SDA 同理，会导致I2C时钟信号无法正常传输，系统初始化失败。  \n  改进建议：在 `SCL` 网络中增加4.7kΩ上拉电阻至 `VCC_3V3`，确保时钟信号稳定。\n\n- **规则 R06：电源域 VCC_3V3 与 GND 直连未声明豁免**  \n  涉及位号：`C2`、`U1`  \n  问题：`VCC_3V3` 与 `GND` 之间通过 `C2` 和 `U1` 存在直接电气连接，但未标注豁免说明。  \n  危险原因：若此直连非设计意图（如滤波电容），可能造成电源短路或干扰传播路径异常。  \n  改进建议：确认该连接是否为合理滤波路径；如非必要，应改用磁珠或0R电阻，并在文档中标注用途。\n\n- **规则 R09：MOS Q1 功耗或耐压裕量不足**  \n  涉及位号：`Q1`  \n  问题：`Q1` 在峰值电流1.8A下功耗达0.2916W，超过其最大允许功耗0.25W，且漏源耐压裕量仅2V。  \n  危险原因：器件长期工作在超限状态，易过热烧毁，影响系统稳定性与寿命。  \n  改进建议：更换为更低导通电阻（Rds(on)）或更高耐压（如40V以上）的MOS管，并复核SOA曲线以确保安全运行。\n\n有1条因证据不足没有进入报告。",
+  "response_sha256": "af8a1027763fc30a8e929aa56bb66f7f639ac60fd066e369d51c595b82cb7cd3",
+  "usage": {
+    "completion_tokens": 963,
+    "prompt_tokens": 2715,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 3678
+  }
+}

@@ -1,7 +1,7 @@
 # 免费 / 可直接接的 API 清单（2026-12-06 核实）
 
 > 只写核实过的事实，不猜。来源见文末。
-> 目标是给 `eda-preflight` 补厂商实测数：**目前 4 家已过（豆包、智谱、腾讯混元、Moonshot Kimi），3 家待测**。
+> 目标是给 `eda-preflight` 补厂商实测数：**目前 5 家已过（豆包、智谱、腾讯混元、Moonshot Kimi、阿里云百炼 DashScope），2 家待测（DeepSeek / OpenAI，均无免费层）**。
 
 ## 结论先行：有四家"真免费"，两家"要花钱"
 
@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | **智谱 GLM** | `GLM-4-Flash` **永久免费** | ✅ 已通过 | ✅ | 已计入，不用动 |
 | **腾讯混元 TokenHub** | 新用户实名 **每模型 100 万 tokens / 1 年** | ✅ **已通过** | ✅ | WorkBuddy 自己背后的模型，已计入 |
-| **阿里云百炼 DashScope** | 新用户实名 **7000万+ tokens / 90天** | ✅ 绰绰有余 | ✅ | **第一优先，零成本** |
+| **阿里云百炼 DashScope** | 新用户实名 **7000万+ tokens / 90天** | ✅ **已通过** | ✅ | `qwen-flash` 四项断言全过，已计入 |
 | **讯飞星火** | `Spark Lite` **永久免费**（QPS 2） | ✅ 够 | ❌ 需加 vendor | 想再多一家就接 |
 | **商汤 SenseNova** | Token Plan **公测全免费**（1500次/5小时） | ✅ 够 | ❌ 需加 vendor | OpenAI 兼容，好接 |
 | **Moonshot Kimi** | 新用户实名送 **15 元券 / 30天**（各来源 15 元/3 个月口径不一，以控制台为准） | ✅ **已通过** | ✅ | 已计入，`kimi-k3.1-pro` 四项断言全过 |
@@ -18,7 +18,7 @@
 | OpenAI | 无免费层 | ❌ | ✅ | 不必凑 |
 
 **豆包原问题"有没有免费可以接的 API"的答案**：
- Moonshot（Kimi）已零成本实测通过；DashScope（阿里云百炼）仍在待测名单里，新用户 7000 万 tokens 覆盖，是下一个性价比最高的加分。
+ Moonshot（Kimi）与 DashScope（阿里云百炼）均已零成本实测通过；剩下 DeepSeek / OpenAI 无免费层。
 
 ## 腾讯混元（已实测通过，WorkBuddy 自己背后的模型）
 
@@ -49,14 +49,13 @@ python scripts/model_check.py --vendor hunyuan --slug hy4flash__v2
 export DASHSCOPE_API_KEY=sk-你的key
 
 # 2. 一条命令实测（v2 提示词 + 冻结样例 + 四项机械断言）
-python scripts/model_check.py --vendor dashscope --model qwen-plus \
-  --slug qwen-plus__v2
+python scripts/model_check.py --vendor dashscope --slug qwen-flash__v2
 
 # 3. 生成可引用的记分板
 python scripts/model_check_all.py
 ```
 
-预期：`pass: true`，四项断言全过，证据落到 `tests/evidence/model_runs/dashscope__qwen-plus__v2.json`。
+预期：`pass: true`，四项断言全过，证据落到 `tests/evidence/model_runs/dashscope__qwen-flash__v2.json`。
 免费 token 只够 90 天，注册后尽快用。
 
 ### 2. Moonshot Kimi
@@ -105,8 +104,8 @@ python scripts/model_check.py --vendor deepseek --slug deepseek-flash__v2
 
 ## 一句话给评委的说法
 
-> "兼容性实测 2/6 家已通过（豆包、智谱）；另有 4 家适配器就绪，其中 DashScope 和
-> Moonshot 提供新用户免费额度，拿到 key 后一条命令即可加入记分板——不虚报未实测的厂商。"
+> "兼容性实测 5/7 家已通过（豆包、智谱、混元、Moonshot、DashScope）；另有 2 家待测（DeepSeek / OpenAI，无免费层）。
+> 已通过的五家里有四家靠免费额度跑完——不虚报未实测的厂商。"
 
 ## 来源（核实日期 2026-12-06）
 
