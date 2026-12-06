@@ -14,7 +14,7 @@
 
     # 其它厂商（同一个脚本，只换 --vendor）
     export MOONSHOT_API_KEY=...
-    python scripts/model_check.py --vendor moonshot --model moonshot-v1-8k
+    python scripts/model_check.py --vendor moonshot   # 默认 kimi-k3.1-pro
 
     # 任意 OpenAI 兼容端点
     python scripts/model_check.py --vendor custom --base-url https://x/v1/chat/completions \
@@ -59,7 +59,8 @@ VENDORS: dict[str, dict[str, str]] = {
     "moonshot": {
         "vendor_name": "Moonshot AI（Kimi）",
         "base_url": "https://api.moonshot.cn/v1/chat/completions",
-        "model": "moonshot-v1-8k",
+        # moonshot-v1-8k was retired; official model list now ships the K3 line.
+        "model": "kimi-k3.1-pro",
         "key_env": "MOONSHOT_API_KEY",
     },
     "dashscope": {

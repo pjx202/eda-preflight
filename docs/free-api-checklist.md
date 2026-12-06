@@ -66,16 +66,16 @@ python scripts/model_check_all.py
 # 1. 控制台创建 API Key
 export MOONSHOT_API_KEY=sk-你的key
 
-# 2. 一条命令实测
-python scripts/model_check.py --vendor moonshot --model moonshot-v1-8k \
-  --slug moonshot-v1-8k__v2
+# 2. 一条命令实测（默认模型 kimi-k3.1-pro 已内置）
+python scripts/model_check.py --vendor moonshot --slug kimi-k3.1-pro__v2
 
 # 3. 记分板
 python scripts/model_check_all.py
 ```
 
-> `moonshot-v1-8k` 是项目默认配置。若该模型在新账户下不可用，控制台看现行模型 ID，
-> 用 `--model <现行ID>` 覆盖即可，脚本本身不用改。
+> **`moonshot-v1-8k` 已下线**（官方模型列表明确列入"已下线模型"），项目配置已改为现行
+> `kimi-k3.1-pro`。若新用户券不覆盖该模型，控制台看现行模型 ID，用 `--model <现行ID>`
+> 覆盖即可，脚本本身不用改。K2 系列 2026 年 12 月底全面下线，别选。
 
 ### 3. （可选）DeepSeek — 已修好过时的模型名
 
