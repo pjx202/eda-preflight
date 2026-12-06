@@ -24,8 +24,10 @@ WHAT IS AND IS NOT DERIVABLE
 DERIVABLE from real files:
   * device role (LED / capacitor / resistor / potentiometer / MOS / IC /
     varistor) from Manufacturer Part + Description + FootprintName
-  * capacitor dielectric and rated voltage from the capacitor series code
-    (Samsung CLxx / Murata GRM / TDK C-series and their Chinese equivalents)
+  * capacitor dielectric and rated voltage from VERIFIED capacitor series
+    codes only (Samsung CLxx, plus explicit "10uF/25V/X7R" forms). Codes
+    that are not verified (Murata GRM / TDK C-series) are NOT decoded —
+    asking is always preferred over guessing.
   * capacitor nominal value from the same code
   * resistor value from the series code
   * power-domain membership from net-name naming convention
@@ -263,10 +265,18 @@ def decode_resistor(part: str) -> dict[str, Any] | None:
 # ---------------------------------------------------------------------------
 POWER_PATTERNS = [
     (r"^(?:V?BUS|USB_?VBUS|VBUS)$", "usb_vbus", 5.0),
-    (r"^(?:3V3|VCC_?3V3|VDD_?3V3|3\.3V)$", "dc_rail", 3.3),
-    (r"^(?:5V|VCC_?5V|VDD_?5V|VIN_?5V|5\.0V)$", "dc_rail", 5.0),
-    (r"^(?:1V8|VCC_?1V8|1\.8V)$", "dc_rail", 1.8),
-    (r"^(?:2V5|2\.5V)$", "dc_rail", 2.5),
+    # A leading "+" is a common schematic-net prefix ("+3V3", "+1V8") and
+    # does not change the semantics. All voltages here are UNambiguous:
+    # the name states the rail exactly. Fuzzy names (AVDD, VDD_CORE) are
+    # deliberately absent — L3 must earn those from a regulator instead.
+    (r"^(?:\+?3V3|VCC_?3V3|VDD_?3V3|3\.3V)$", "dc_rail", 3.3),
+    (r"^(?:\+?5V|VCC_?5V|VDD_?5V|VIN_?5V|5\.0V)$", "dc_rail", 5.0),
+    (r"^(?:\+?1V8|VCC_?1V8|VDD_?1V8|1\.8V)$", "dc_rail", 1.8),
+    (r"^(?:\+?1V5|VCC_?1V5|VDD_?1V5|1\.5V)$", "dc_rail", 1.5),
+    (r"^(?:\+?1V2|VCC_?1V2|VDD_?1V2|1\.2V)$", "dc_rail", 1.2),
+    (r"^(?:1V05|VCC_?1V05|1\.05V)$", "dc_rail", 1.05),
+    (r"^(?:0V9|VCC_?0V9|0\.9V)$", "dc_rail", 0.9),
+    (r"^(?:2V5|VCC_?2V5|2\.5V)$", "dc_rail", 2.5),
     (r"^(?:12V|VCC_?12V|VIN_?12V)$", "dc_rail", 12.0),
     (r"^(?:24V|VCC_?24V)$", "dc_rail", 24.0),
     (r"^(?:GND|AGND|DGND|PGND|SGND|VSS|0V|地)$", "ground", 0.0),

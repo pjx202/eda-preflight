@@ -469,6 +469,42 @@ def test_l4_mos_ratings_only_one_question() -> None:
           {"mos": m, "questions": qs})
 
 
+def test_l2_exact_names_only() -> None:
+    """L2 reads only unambiguous rail names; fuzzy ones are left to L3."""
+    import infer  # noqa: PLC0415  (SCRIPTS already on sys.path)
+    exact = {"+3V3": 3.3, "1V2": 1.2, "VDD_1V5": 1.5, "0V9": 0.9}
+    fuzzy = ("AVDD", "VDD_CORE", "NET_001")
+    got = {n: infer.classify_net(n).get("voltage") for n in exact}
+    fuzzy_voltage = {n: infer.classify_net(n).get("voltage") for n in fuzzy}
+    ok = (all(abs(got[n] - v) < 1e-9 for n, v in exact.items())
+          and all(v is None for v in fuzzy_voltage.values()))
+    check("L2：确定写法(+3V3/1V2)读出电压，模糊名不硬猜", ok,
+          {"exact": got, "fuzzy": fuzzy_voltage})
+
+
+def test_l1_unverified_codes_are_not_decoded() -> None:
+    """L1 must not GUESS numeric fields from unverified vendor codes.
+
+    A literal industry-standard dielectric token (X7R/X5R...) written in the
+    part string is a fact, not a guess — it may be read. Capacitance and
+    rated voltage from an unverified Murata/TDK ordering code must stay
+    None so the tool asks instead of inventing numbers.
+    """
+    import infer  # noqa: PLC0415
+    got = {p: infer.decode_capacitor(p) for p in
+           ("GRM188R71H104KA93D", "C2012X7R1H105K", "TDK_C0603")}
+    # No numeric value or voltage may be derived from any unverified code.
+    no_numbers = all(
+        not v or (v.get("value_f") is None and v.get("vrated") is None)
+        for v in got.values())
+    src = (SCRIPTS / "infer.py").read_text(encoding="utf-8")
+    doc = src[:src.index("import ")] if "import " in src else src
+    overclaim = "Murata GRM / TDK C-series and their Chinese equivalents" in doc
+    ok = no_numbers and not overclaim
+    check("L1：未验证料号不猜容值/耐压，注释也不吹牛", ok,
+          {"decoded": got, "doc_overclaim": overclaim})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -487,7 +523,9 @@ def main() -> int:
                test_l4_ldo_not_mistaken_for_mos,
                test_l4_divider_fully_derived,
                test_l4_r03_judges_without_declaration,
-               test_l4_mos_ratings_only_one_question):
+               test_l4_mos_ratings_only_one_question,
+               test_l2_exact_names_only,
+               test_l1_unverified_codes_are_not_decoded):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

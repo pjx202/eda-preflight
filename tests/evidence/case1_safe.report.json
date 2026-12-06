@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T12:27:10.511941+00:00",
+  "generated_at": "2026-12-06T12:37:00.412951+00:00",
   "project": {
     "name": "live_project",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project"

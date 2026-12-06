@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-06T12:27:11.151492+00:00",
+  "generated_at": "2026-12-06T12:37:01.081197+00:00",
   "project": {
     "name": "hv_clearance_pcb",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\hv_clearance_pcb"

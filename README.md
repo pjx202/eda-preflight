@@ -53,7 +53,7 @@
 | 2 | `connectivity.py` | **`.esch2` 几何**（导线端点 / T 型 / 交叉 / 网名） | 「哪些脚接哪条网」 |
 | 3 | `infer.py` | 网表字段 + 重建的连通性 | 介质、耐压、封装、工作点、电源域、IC 引脚归属 |
 
-**参数三源交叉验证**：库器件数据 > 网表 description > 料号解码。三源不一致时记入 `evidence.decoder_disagreements`，**绝不静默替换**。料号解码器（Samsung CL 编码、3 位 EIA、RC 0603 系列）已与**真实器件库**逐项比对，`tests/evidence/decoder_check.json` 固化 5/5 一致。
+**参数三源交叉验证**：库器件数据 > 网表 description > 料号解码。三源不一致时记入 `evidence.decoder_disagreements`，**绝不静默替换**。料号解码器（Samsung CL 编码、3 位 EIA、RC 0603 系列）已与**真实器件库**逐项比对，`tests/evidence/decoder_check.json` 固化 5/5 一致。未验证的私有编码（Murata GRM / TDK 料号码）**不解码数值**——只认料号里字面写出的标准介质代码（X7R 等），容值与耐压一律追问，不用私有码硬猜。L2 网络名只认确定写法（`+3V3`、`1V2`、`VDD_1V5`），模糊名（`AVDD`、`VDD_CORE`）留给 L3 从稳压器推，不硬猜。
 
 **工作电压（L2 网络名 + L3 稳压器传播）**：先从网络名读电压；读不到则从稳压器 datasheet 字段读**固定输出**（`输出电压:3.3V`），沿真实连通图的 VOUT 脚赋给整条网络上的电容，来源与依据写入 `vdc_source` / `vdc_basis`。可调范围（`0.8~3.3V`）与料号后缀**不反解**；网络名与稳压器冲突时**两侧都不用**、只问一个精准问题。实测：把 `known_good_ldo` 网络名改成 `NET_A/NET_B/NET_C`，C2/C3 仍自动得到 3.3V，只在 C1 上问 1 个数。
 
@@ -209,14 +209,14 @@ python scripts/preflight.py <陌生工程目录> --html
 | **料号解码器** | **5/5 与真实器件库逐项一致** |
 | **闭环复验** | **改参数 before 3 → after 2；需改板项如实列入 `board_edits_needed`** |
 | **HTML 报告** | **单文件、0 外部引用、SVG 含 1.270mm 实测标注线** |
-| **机械断言** | **22/22 通过**（`python scripts/run_tests.py`） |
+| **机械断言** | **24/24 通过**（`python scripts/run_tests.py`） |
 
 ## CI
 
 `.github/workflows/ci.yml` 在 Python 3.10 / 3.12 上自动跑：三案例断言、bench 假阳性回归、解码器一致性、HTML 与 fix 产物存在性，并把证据上传为 artifact。评审可以自己点 badge 复现。
 
 ```bash
-python scripts/run_tests.py        # 22 条机械断言
+python scripts/run_tests.py        # 24 条机械断言
 python scripts/bench.py --verbose  # 假阳性回归
 python scripts/decoder_check.py    # 解码器 vs 真实库
 python scripts/make_evidence.py    # 一条命令重生成全部证据
