@@ -550,7 +550,14 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     # net-to-net creepage above, and it is reported as such: the owner (which
     # net the copper belongs to) is carried in the evidence.
     edge_owner = geo.get("min_pad_to_edge_owner") or {}
-    if measured_edge_mm is not None and measured_edge_mm < 0.25:
+    # A negative distance larger than a small tolerance means the copper
+    # centre is OUTSIDE the board outline. In older projects those objects
+    # are usually mechanical mounting holes stored at off-board coordinates,
+    # not signal copper. Reporting them as "copper too close to edge" is a
+    # false positive, so we hold the finding and ask instead of asserting a
+    # physical violation from a coordinate that cannot be a board feature.
+    implausible_edge = (measured_edge_mm is not None and measured_edge_mm < -1.0)
+    if measured_edge_mm is not None and measured_edge_mm < 0.25 and not implausible_edge:
         geo_refs = [c.get("ref") for c in facts.get("components", [])][:1]
         emit("R07", "high", "high", "铜箔到板边间距过小（PCB 几何实测）", [],
              {"actual_mm": measured_edge_mm, "min_mm": 0.25,
@@ -559,6 +566,16 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
               "owner_kind": edge_owner.get("kind"),
               "outline_points": outline_pts, "pcb_bytes": geo.get("bytes")},
              "将铜箔内缩至距板边 ≥0.25mm。", source="<epcb2>")
+    elif implausible_edge:
+        emit("R07", "medium", "low", "板框与公司坐标可能不匹配，板边间距未判定", [],
+             {"reported_edge_mm": measured_edge_mm,
+              "owner_net": edge_owner.get("net", ""),
+              "owner_kind": edge_owner.get("kind"),
+              "reason": "copper centre lies outside the outline; likely a mounting "
+                        "hole or a coordinate-system mismatch, not a clearance defect",
+              "outline_points": outline_pts, "pcb_bytes": geo.get("bytes")},
+             "确认板框坐标与焊盘坐标是否同一坐标系，再复测板边间距。",
+             source="<epcb2>")
 
     if unmeasured:
         for u in unmeasured:

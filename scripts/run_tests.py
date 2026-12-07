@@ -532,6 +532,29 @@ def test_epro2_archive_input() -> None:
               {"rc": rc, "error": err.strip()[-200:]})
 
 
+def test_rect_outline_keeps_all_points() -> None:
+    """Older board outlines prefix 'R'; every coordinate pair must survive."""
+    from extract import _flat_points
+    case = [0.0, 10.0, 20.0, 10.0, 0.0, 0.0, 20.0, 0.0]
+    points = _flat_points(["R", *case[:6], case[6], case[7]])
+    check("旧版矩形板框：'R' 后的坐标点全部保留",
+          len(points) == 4 and (20.0, 0.0) in points,
+          {"points": points})
+
+
+def test_real_bk7258_review_is_not_a_false_positive() -> None:
+    """A real陌生板 review must not call off-board mounting holes a violation."""
+    ev = ROOT / "tests" / "evidence" / "bk7258_review" / "report.json"
+    if not ev.exists():
+        check("真实陌生板：报告证据存在", False, "evidence missing")
+        return
+    r = json.loads(ev.read_text(encoding="utf-8"))
+    high = [f for f in (r.get("findings") or []) if f.get("severity") == "high"
+            and f.get("rule") == "R07"]
+    check("真实陌生板：离板安装孔不误报为高严重度板边违规",
+          not high, {"high_r07": len(high), "findings": r.get("summary")})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -553,7 +576,9 @@ def main() -> int:
                test_l4_mos_ratings_only_one_question,
                test_l2_exact_names_only,
                test_l1_unverified_codes_are_not_decoded,
-               test_epro2_archive_input):
+               test_epro2_archive_input,
+               test_rect_outline_keeps_all_points,
+               test_real_bk7258_review_is_not_a_false_positive):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

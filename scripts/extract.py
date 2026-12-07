@@ -49,7 +49,12 @@ def _is_copper_layer(lid: Any, layer_names: dict[int, str]) -> bool:
 
 
 def _flat_points(path: Any) -> list[tuple[float, float]]:
-    """Parse a POLY 'path' (flat [x, y, 'L', x2, y2, ...]) into points."""
+    """Parse a POLY 'path' (flat [x, y, 'L', x2, y2, ...]) into points.
+
+    Older board outlines prefix the path with 'R' (rectangle/polyline marker)
+    followed by literal corner pairs. The marker is a string and is skipped
+    naturally by the numeric filter; the coordinate pairs must all be kept.
+    """
     nums = [float(v) for v in (path or []) if isinstance(v, (int, float))]
     return [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
 

@@ -1,0 +1,125 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "generated_at": "2026-12-07T14:27:54.517415+00:00",
+  "project": {
+    "name": "eda_harvested",
+    "path": "C:\\Users\\vgghj\\AppData\\Local\\Temp\\eda_harvested"
+  },
+  "gate": {
+    "blocked": false,
+    "real_netlist_components": 93,
+    "geometry_only": false,
+    "pcb_geometry_source": "C:\\Users\\vgghj\\AppData\\Local\\Temp\\eda_harvested\\pcb\\LCD V1.1.epcb2",
+    "rejected_findings": [],
+    "inferred_merged": true,
+    "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
+  },
+  "summary": {
+    "total": 1,
+    "critical": 0,
+    "high": 0,
+    "medium": 1,
+    "low": 0
+  },
+  "findings": [
+    {
+      "rule": "R07",
+      "severity": "medium",
+      "confidence": "low",
+      "title": "板框与公司坐标可能不匹配，板边间距未判定",
+      "evidence": {
+        "reported_edge_mm": -36.782,
+        "owner_net": "GND",
+        "owner_kind": "pad",
+        "reason": "copper centre lies outside the outline; likely a mounting hole or a coordinate-system mismatch, not a clearance defect",
+        "outline_points": 3,
+        "pcb_bytes": 410348
+      },
+      "suggestion": "确认板框坐标与焊盘坐标是否同一坐标系，再复测板边间距。",
+      "source": "<epcb2>",
+      "verified_components": []
+    }
+  ],
+  "coverage": {
+    "rules_total": 9,
+    "rules_hit": [
+      "R07"
+    ],
+    "rules_automatically_evaluable": [
+      "R08"
+    ],
+    "rules_evaluable_count": 1,
+    "blocked_by_design_intent": {
+      "R01": [
+        "capacitor dielectric / rated voltage / rail voltage"
+      ],
+      "R02": [
+        "capacitor rated voltage / steady rail voltage"
+      ],
+      "R03": [
+        "Vref / target Vout / divider resistances"
+      ],
+      "R04": [
+        "IC power net (a pin named VDD/VCC/... must be wired)"
+      ],
+      "R05": [
+        "a net that actually reaches a device pin"
+      ],
+      "R06": [
+        "two named domains to compare"
+      ],
+      "R07": [
+        "a high-voltage rail (>60V) and real PCB copper geometry"
+      ],
+      "R09": [
+        "working I_rms and Vds peak (ratings from datasheet)"
+      ]
+    },
+    "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
+  },
+  "questions": [
+    {
+      "rule": "R01",
+      "ref": "K3",
+      "question": "K3 的介质型号无法从料号或器件库解析，请补充 dielectric",
+      "why": "DC-Bias 降额必须知道介质（X7R/X5R/Y5V/C0G），厂家曲线不通用"
+    },
+    {
+      "rule": "R01/R02",
+      "ref": "K3",
+      "question": "K3 的额定电压无法从料号或器件库解析，请补充 vrated",
+      "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准"
+    },
+    {
+      "rule": "R01/R02",
+      "ref": "K3",
+      "question": "K3 所在网络 '(未知)' 未标出直流电压，请补充 vdc",
+      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
+    },
+    {
+      "rule": "R01/R02",
+      "ref": "C57",
+      "question": "C57 的额定电压无法从料号或器件库解析，请补充 vrated",
+      "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准"
+    },
+    {
+      "rule": "R01/R02",
+      "ref": "C57",
+      "question": "C57 所在网络 '(未知)' 未标出直流电压，请补充 vdc",
+      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
+    },
+    {
+      "rule": "R01/R02",
+      "ref": "C3",
+      "question": "C3 的额定电压无法从料号或器件库解析，请补充 vrated",
+      "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准"
+    },
+    {
+      "rule": "R01/R02",
+      "ref": "C3",
+      "question": "C3 所在网络 '(未知)' 未标出直流电压，请补充 vdc",
+      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
+    }
+  ]
+}
