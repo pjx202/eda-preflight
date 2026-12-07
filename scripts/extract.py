@@ -218,21 +218,59 @@ def extract_sheet(path: Path) -> dict[str, Any]:
         if t == "ATTR" and p.get("partId"):
             attrs.setdefault(str(p["partId"]), {})[p.get("key")] = p.get("value")
 
+    # V3 archives (.epro2) store the placed instance as COMPONENT{id, partId}
+    # and hang Designator / Value / Device ATTRs off the INSTANCE id.
+    # V2 folders (.eprj3) hang them directly off the PART id. Support both.
+    comp_part: dict[str, str] = {}
+    for h, c in recs:
+        if h.get("type") == "COMPONENT" and h.get("id") and c.get("partId"):
+            comp_part[str(h["id"])] = str(c["partId"])
+    for h, p in recs:
+        if h.get("type") != "ATTR":
+            continue
+        pid = str(p.get("partId") or "")
+        if not pid and p.get("parentId"):
+            pid = comp_part.get(str(p["parentId"]), "")
+        if pid:
+            attrs.setdefault(pid, {})[p.get("key")] = p.get("value")
+
     parts: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for p in types.get("PART", []):
         title = str(p.get("title", ""))
-        if not re.search(r"\.\d+$", title):
+        pid = title if re.search(r"\.\d+$", title) else str(p.get("id") or "")
+        if not pid or pid in seen:
             continue
-        pid = title
         designator = attrs.get(pid, {}).get("Designator", "")
-        parts.append({"partId": pid, "part": title.rsplit(".", 1)[0],
-                      "ref": str(designator) if designator else "", "attrs": attrs.get(pid, {})})
+        if not designator:
+            continue
+        seen.add(pid)
+        parts.append({"partId": pid, "part": title.rsplit(".", 1)[0] if title else pid,
+                      "ref": str(designator), "attrs": attrs.get(pid, {})})
+    # V3 COMPONENT records themselves can introduce a part that has no
+    # separate PART record in the combined schematic stream.
+    for c in types.get("COMPONENT", []):
+        pid = str(c.get("partId") or "")
+        if not pid or pid in seen:
+            continue
+        designator = attrs.get(pid, {}).get("Designator", "")
+        if not designator:
+            continue
+        seen.add(pid)
+        dev = attrs.get(pid, {}).get("DeviceName") or pid
+        if isinstance(dev, str) and dev.startswith("{"):
+            try:
+                dev = json.loads(dev).get("name", pid)
+            except ValueError:
+                dev = pid
+        parts.append({"partId": pid, "part": str(dev), "ref": str(designator),
+                      "attrs": attrs.get(pid, {})})
 
     pins: list[dict[str, Any]] = []
     for p in types.get("PIN", []):
         pid = str(p.get("partId", ""))
         m = re.match(r"^(.*)\.(\d+)$", pid)
-        pins.append({"partId": m.group(1) if m else pid,
+        pins.append({"partId": pid,
                      "number": m.group(2) if m else "", "name": str(p.get("pinName", "")),
                      "x": p.get("x"), "y": p.get("y"), "raw_id": pid})
 
@@ -528,7 +566,24 @@ def extract(project: Path) -> dict[str, Any]:
             if not ref:
                 continue
             comp = next((c for c in result["components"] if c["ref"] == ref), None)
-            if comp:
+            if comp is None and "netlist_source" not in result["evidence"] and "?" not in ref:
+                # V3 .epro2 archives have no separate editor_netlist.json, but
+                # the SYMBOL ATTRs carry the same vendor-grade facts
+                # (Manufacturer Part / Supplier Part / Footprint). Use them
+                # instead of requiring a hand-written declaration. Library
+                # placeholders ("U?") are NOT real instances and must stay
+                # silent on a known-good board.
+                a = part.get("attrs") or {}
+                comp = {"ref": ref,
+                        "part": str(a.get("Manufacturer Part") or part.get("part") or ""),
+                        "footprint": str(a.get("Footprint") or ""),
+                        "datasheet": str(a.get("Datasheet") or ""),
+                        "supplier_part": str(a.get("Supplier Part") or ""),
+                        "description": str(a.get("Description") or ""),
+                        "props": dict(a), "net_id": ""}
+                result["components"].append(comp)
+                result["source_files"].append(str(sch))
+            if comp is not None:
                 comp["partId"] = part["partId"]
                 comp["pins"] = [p for p in s["pins"] if p["partId"] == part["partId"]]
 

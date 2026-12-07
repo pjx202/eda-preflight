@@ -29,6 +29,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +58,8 @@ def stage(name: str, args: list[str]) -> tuple[bool, str, str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight end-to-end audit")
-    ap.add_argument("project", help="project folder (.eprj3) or fixture folder")
+    ap.add_argument("project", help="project folder (.eprj3), fixture folder, "
+                                    "or V3 .epro2 archive")
     ap.add_argument("--out", default=None, help="output folder (default: <project>/_preflight)")
     ap.add_argument("--declared", help="optional declaration JSON (optional!)")
     ap.add_argument("--library", help="optional library.json from library_lookup.py")
@@ -71,12 +73,35 @@ def main() -> int:
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
 
-    project = Path(args.project).resolve()
-    if not project.exists():
-        print(json.dumps({"ok": False, "error": f"project not found: {project}"},
+    given = Path(args.project).resolve()
+    if not given.exists():
+        print(json.dumps({"ok": False, "error": f"project not found: {given}"},
                          ensure_ascii=False), file=sys.stderr)
         return 2
-    out_dir = Path(args.out).resolve() if args.out else (project / "_preflight")
+
+    temp_ctx: tempfile.TemporaryDirectory[str] | None = None
+    source_archive: Path | None = None
+    if given.is_file() and given.suffix.lower() == ".epro2":
+        sys.path.insert(0, str(SCRIPTS))
+        from unpack_epro2 import unpack  # local import: only needed for archives
+        temp_ctx = tempfile.TemporaryDirectory(prefix="eda-preflight-epro2-")
+        source_archive = given
+        project = unpack(given, Path(temp_ctx.name))
+        default_out = given.parent / f"{given.stem}_preflight"
+    elif given.is_file() and given.suffix.lower() in {".eprj2", ".epro"}:
+        print(json.dumps({
+            "ok": False,
+            "error": ("旧版单文件工程不能直接读取。请在嘉立创EDA专业版中打开它，"
+                      "再用 文件 → 另存为/导出 → 本地工程归档(.epro2) 导出，"
+                      "然后把 .epro2 路径传给本工具。"),
+            "given": str(given),
+        }, ensure_ascii=False), file=sys.stderr)
+        return 2
+    else:
+        project = given
+        default_out = given / "_preflight"
+
+    out_dir = Path(args.out).resolve() if args.out else default_out
     out_dir.mkdir(parents=True, exist_ok=True)
 
     facts = out_dir / "facts.json"
@@ -181,6 +206,7 @@ def main() -> int:
     payload = {
         "ok": True,
         "project": str(project),
+        "source_archive": str(source_archive) if source_archive else None,
         "out_dir": str(out_dir),
         "findings": rep.get("summary", {}),
         "rules_hit": (rep.get("coverage") or {}).get("rules_hit", []),

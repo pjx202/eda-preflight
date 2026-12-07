@@ -8,7 +8,9 @@
 
 ## 一句话说明
 
-面向嘉立创EDA专业版 `.eprj3` 工程的 WorkBuddy Skill / 命令行工具：读取**真实编辑器导出的网表**与**真实 PCB 几何**（`.epcb2`），执行 9 条参数级安全裕量规则（R01–R09），输出带计算过程、带真实器件定位、带复现命令的审查报告。
+面向嘉立创EDA专业版 `.eprj3` 工程目录或 V3 `.epro2` 归档的 WorkBuddy Skill / 命令行工具：读取**真实编辑器导出的网表**与**真实 PCB 几何**（`.epcb2`），执行 9 条参数级安全裕量规则（R01–R09），输出带计算过程、带真实器件定位、带复现命令的审查报告。
+
+**输入格式**：直接传 `.eprj3` 目录或 `.epro2` 归档（自动解包到临时目录，绝不写回工程）。旧版 `.eprj2` / `.epro` 是单文件 SQLite，工具会给出明确导出指引：在专业版打开后走 **文件 → 另存为/导出 → 本地工程归档(.epro2)**，再把 `.epro2` 交给工具。
 
 **不填 `declared.json` 也能审**：工具从 `.esch2` 几何重建连通性，四层自动取参（L1 料号/库 → L2 网络名 → L3 稳压器输出传播 → L4 分压/MOS 拓扑反推），陌生板丢进来直接给「本板可自动评估 N/9 条」。结论可一键转成**可执行改版清单**并自动复跑，输出**单文件 HTML + SVG 报告**。
 
@@ -36,8 +38,8 @@
 
 ```bash
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill；命令行用法见下
-python scripts/preflight.py <工程目录> --html --fix --apply
-python scripts/run_tests.py                       # 期望 24/24
+python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
+python scripts/run_tests.py                       # 期望 25/25
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 

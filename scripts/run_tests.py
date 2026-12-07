@@ -18,6 +18,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -505,6 +506,32 @@ def test_l1_unverified_codes_are_not_decoded() -> None:
           {"decoded": got, "doc_overclaim": overclaim})
 
 
+def test_epro2_archive_input() -> None:
+    """A V3 .epro2 archive must unpack into the folder layout we already read."""
+    case = ROOT / "tests" / "fixtures" / "real_nfc_pcb"
+    with tmp() as td:
+        archive = Path(td) / "demo.epro2"
+        sch = (case / "sch" / "Schematic1" / "P1.esch2").read_text(
+            encoding="utf-8", errors="replace")
+        pcb = (case / "pcb" / "PCB1.epcb2").read_text(
+            encoding="utf-8", errors="replace")
+        log = ('{"type":"DOCHEAD","ticket":192}||'
+               '{"docType":"SCH_PAGE","uuid":"case"}|\n' + sch +
+               '{"type":"DOCHEAD","ticket":193}||'
+               '{"docType":"PCB","uuid":"case"}|\n' + pcb)
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("demo.epru", log)
+        dest = Path(td) / "unpacked"
+        rc, out, err = run([sys.executable, str(SCRIPTS / "unpack_epro2.py"),
+                            str(archive), "--out", str(dest)])
+        ok = (rc == 0
+              and (dest / "sch" / "Schematic1" / "P1.esch2").exists()
+              and (dest / "pcb" / "PCB1.epcb2").exists()
+              and json_out(out).get("ok") is True)
+        check("V3 .epro2 归档可直接解包给后续管线", ok,
+              {"rc": rc, "error": err.strip()[-200:]})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -525,7 +552,8 @@ def main() -> int:
                test_l4_r03_judges_without_declaration,
                test_l4_mos_ratings_only_one_question,
                test_l2_exact_names_only,
-               test_l1_unverified_codes_are_not_decoded):
+               test_l1_unverified_codes_are_not_decoded,
+               test_epro2_archive_input):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001
