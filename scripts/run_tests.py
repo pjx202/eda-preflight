@@ -915,6 +915,36 @@ def test_partial_coverage_is_not_called_clear() -> None:
           {"state": v.get("state"), "reasons": reasons[:120]})
 
 
+def test_footprint_canvas_origin_is_subtracted() -> None:
+    """Pad coords are canvas coords; the component sits at CANVAS origin."""
+    from unpack_epro2 import _footprint_library
+    text = "\n".join([
+        '{"type":"DOCHEAD","id":"d1"}||{"docType":"FOOTPRINT","uuid":"fp1"}|',
+        '{"type":"CANVAS","id":"e1"}||{"originX":289.8854,"originY":-10}|',
+        '{"type":"PAD","id":"e2"}||{"num":"1","centerX":289.8854,"centerY":-10,'
+        '"defaultPad":{"width":40,"height":40,"padType":"ELLIPSE"}}|',
+    ])
+    lib = _footprint_library(text)
+    p = (lib.get("fp1") or [{}])[0]
+    cx, cy = p.get("centerX"), p.get("centerY")
+    check("封装焊盘减去 CANVAS 原点（漏减会让整块封装偏移）",
+          cx is not None and cy is not None
+          and abs(float(cx)) < 1e-6 and abs(float(cy)) < 1e-6,
+          {"centerX": cx, "centerY": cy})
+
+
+def test_evidence_json_is_valid() -> None:
+    """Every file under tests/evidence must parse: a broken one proves nothing."""
+    import json as _json
+    bad = []
+    for p in sorted((ROOT / "tests" / "evidence").rglob("*.json")):
+        try:
+            _json.loads(p.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            bad.append(f"{p.relative_to(ROOT)}: {exc}")
+    check("tests/evidence 下每个 JSON 都能解析", not bad, {"bad": bad[:3]})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -956,7 +986,9 @@ def main() -> int:
                test_outline_coverage_gate_withholds_board_edge,
                test_report_scrubs_local_paths,
                test_preflight_refuses_a_folder_without_a_project,
-               test_partial_coverage_is_not_called_clear):
+               test_partial_coverage_is_not_called_clear,
+               test_footprint_canvas_origin_is_subtracted,
+               test_evidence_json_is_valid):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

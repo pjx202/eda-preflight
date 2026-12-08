@@ -124,15 +124,36 @@ def _id_parts(rid: Any) -> list[str]:
 
 
 def _footprint_library(text: str) -> dict[str, list[dict[str, Any]]]:
-    """uuid -> PAD records of that footprint, in library-local coordinates."""
+    """uuid -> PAD records of that footprint, relative to its own origin.
+
+    Pad coordinates inside a FOOTPRINT doc are canvas coordinates, while a
+    COMPONENT's x/y is that canvas's ORIGIN, not (0,0). The doc states the
+    offset in its CANVAS record. Ignoring it shifts every pad of the part by
+    that vector -- invisible on symmetric parts (origin 0,0) and catastrophic
+    on the rest: a screw pad placed 290 mil off lands on top of a signal pin
+    and manufactures a negative clearance. Normalise here, once, so every
+    consumer can treat pad coordinates as origin-relative.
+    """
     lib: dict[str, list[dict[str, Any]]] = {}
     for doc in _documents(text):
         if doc["type"] != "FOOTPRINT" or not doc["uuid"]:
             continue
-        pads = [b for h, b in _records(doc["lines"])
+        recs = _records(doc["lines"])
+        ox = oy = 0.0
+        for h, b in recs:
+            if h.get("type") == "CANVAS":
+                ox = float(b.get("originX") or 0.0)
+                oy = float(b.get("originY") or 0.0)
+                break
+        pads = [b for h, b in recs
                 if h.get("type") == "PAD" and b.get("centerX") is not None]
-        if pads:
-            lib[doc["uuid"]] = pads
+        if not pads:
+            continue
+        if ox or oy:
+            for p in pads:
+                p["centerX"] = float(p["centerX"]) - ox
+                p["centerY"] = float(p["centerY"]) - oy
+        lib[doc["uuid"]] = pads
     return lib
 
 
