@@ -654,6 +654,44 @@ def test_rejected_board_rule_has_explicit_scope() -> None:
           {"board_rejections": len(board), "scope": [x.get("scope") for x in board]})
 
 
+def test_duplicate_pcb_view_is_not_stacked() -> None:
+    """Two identical PCB views must not be emitted twice into .epcb2."""
+    import tempfile
+    from unpack_epro2 import _documents, _pcb_signature
+    lines = [
+        '{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"a"}|',
+        '{"type":"LINE","id":"L1"}||{"netName":"A","startX":0,"startY":0,"endX":10,"endY":0,"width":10,"layerId":1}|',
+        '{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"b"}|',
+        '{"type":"LINE","id":"L1"}||{"netName":"A","startX":0,"startY":0,"endX":10,"endY":0,"width":10,"layerId":1}|',
+    ]
+    docs = _documents("\n".join(lines))
+    pcbs = [d for d in docs if d["type"] == "PCB"]
+    sigs = [_pcb_signature(d) for d in pcbs]
+    check("重复 PCB 视图按内容签名去重，不叠加自己的铜",
+          len(pcbs) == 2 and sigs[0] == sigs[1] and sigs[0] is not None,
+          {"views": len(pcbs), "signatures": [s[:8] if s else None for s in sigs]})
+
+
+def test_cross_layer_copper_is_not_a_clearance_hit() -> None:
+    """Top and bottom copper may overlap in XY; only same-layer pairs count."""
+    import tempfile
+    from extract import extract_pcb
+    doc = [
+        '{"type":"DOCHEAD"}||{"docType":"PCB","uuid":"x"}|',
+        '{"type":"LAYER","id":"[\\"LAYER\\",1]"}||{"layerId":1,"layerType":"TOP"}|',
+        '{"type":"LAYER","id":"[\\"LAYER\\",2]"}||{"layerId":2,"layerType":"BOTTOM"}|',
+        '{"type":"LINE","id":"L1"}||{"netName":"A","startX":0,"startY":0,"endX":100,"endY":0,"width":10,"layerId":1}|',
+        '{"type":"LINE","id":"L2"}||{"netName":"B","startX":0,"startY":0,"endX":100,"endY":0,"width":10,"layerId":2}|',
+    ]
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "PCB1.epcb2"
+        p.write_text("\n".join(doc) + "\n", encoding="utf-8")
+        g = extract_pcb(p)
+    neg = g["measurement_integrity"]["negative_cross_net_gap_count"]
+    check("跨层铜箔重叠不算负间距（顶层从底层上方穿过合法）",
+          neg == 0, {"negative_gaps": neg, "traces": len(g["traces"])})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -683,7 +721,9 @@ def main() -> int:
                test_no_net_evidence_blocks_cross_net_table,
                test_real_report_has_no_negative_clearance,
                test_zero_findings_is_not_a_clean_verdict,
-               test_rejected_board_rule_has_explicit_scope):
+               test_rejected_board_rule_has_explicit_scope,
+               test_duplicate_pcb_view_is_not_stacked,
+               test_cross_layer_copper_is_not_a_clearance_hit):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

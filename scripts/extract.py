@@ -399,6 +399,7 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             continue
         hw, hh = w / 2, h / 2
         copper.append({"kind": "pad", "net": c["net"], "num": c.get("num"),
+                       "layer": c.get("layer"),
                        "x": x, "y": y, "half_width": max(hw, hh),
                        "segs": [(x - hw, y - hh, x + hw, y - hh),
                                 (x + hw, y - hh, x + hw, y + hh),
@@ -411,6 +412,7 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             continue
         r = d / 2
         copper.append({"kind": "via", "net": c["net"], "num": None,
+                       "layer": None,
                        "x": x, "y": y, "half_width": r,
                        "segs": [(x - r, y, x + r, y)]})
     for t in traces:
@@ -420,6 +422,7 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         if not segs:
             continue
         copper.append({"kind": "trace", "net": t["net"], "num": None,
+                       "layer": t.get("layer"),
                        "x": pts[0][0], "y": pts[0][1],
                        "half_width": float(t["width"]) / 2,
                        "segs": segs})
@@ -428,6 +431,7 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             segs = [(poly[i][0], poly[i][1], poly[(i + 1) % len(poly)][0],
                      poly[(i + 1) % len(poly)][1]) for i in range(len(poly))]
             copper.append({"kind": "pour", "net": pr["net"], "num": None,
+                           "layer": pr.get("layer"),
                            "x": poly[0][0], "y": poly[0][1], "half_width": 0.0,
                            "segs": segs, "polys": [poly]})
 
@@ -481,6 +485,10 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         for j in range(i + 1, len(copper)):
             a, b = copper[i], copper[j]
             if not a["net"] or not b["net"] or a["net"] == b["net"]:
+                continue
+            la, lb = a.get("layer"), b.get("layer")
+            if (la is not None and lb is not None and la != lb
+                    and a["kind"] != "via" and b["kind"] != "via"):
                 continue
             edge_mil, pa, pb = _gap(a, b)
             if edge_mil is None:

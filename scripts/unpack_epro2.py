@@ -57,6 +57,31 @@ def _documents(text: str) -> list[dict[str, Any]]:
     return docs
 
 
+def _pcb_signature(doc: dict[str, Any]) -> str | None:
+    """Fingerprint a PCB document by its copper/outline record ids.
+
+    Two views of one physical board (normal + assembly drawing) differ only
+    in metadata/title but repeat the same LINE/VIA/PAD/POLY records. A
+    signature over those record ids catches that duplicate without relying
+    on Chinese text in document titles.
+    """
+    import hashlib
+    ids: list[str] = []
+    for line in doc.get("lines") or []:
+        if "||" not in line or not line.startswith('{"type":'):
+            continue
+        head = line.split("||", 1)[0]
+        try:
+            h = json.loads(head)
+        except json.JSONDecodeError:
+            continue
+        if h.get("type") in {"LINE", "VIA", "PAD", "POLY", "FILL", "NET"}:
+            ids.append(str(h.get("id") or ""))
+    if not ids:
+        return None
+    return hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()
+
+
 def unpack(archive: Path, dest: Path) -> Path:
     """Extract .epro2 into dest and return dest."""
     archive = Path(archive).resolve()
@@ -78,11 +103,22 @@ def unpack(archive: Path, dest: Path) -> Path:
 
     sch_lines: list[str] = []
     pcb_lines: list[str] = []
+    seen_pcb: set[str] = set()
     for doc in _documents(text):
         body = "\n".join(doc["lines"]) + "\n"
         if doc["type"] in SCH_DOC_TYPES:
             sch_lines.append(body)
         elif doc["type"] in PCB_DOC_TYPES:
+            # A V3 archive may carry the SAME board twice under different
+            # document titles (e.g. "<board>" and "<board>_贴片图", assembly
+            # view). Their copper records are byte-identical. Emitting both
+            # stacks every trace on top of itself and fabricates hundreds of
+            # "negative clearance" hits. Keep one copy per distinct content.
+            sig = _pcb_signature(doc)
+            if sig is not None:
+                if sig in seen_pcb:
+                    continue
+                seen_pcb.add(sig)
             pcb_lines.append(body)
 
     if not sch_lines and not pcb_lines:
