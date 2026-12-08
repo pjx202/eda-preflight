@@ -1003,6 +1003,41 @@ def test_plus_prefixed_rails_are_power_rails() -> None:
           not bad and not good, {"missed": bad, "false_positive": good})
 
 
+def test_runtime_prerequisite_is_declared_and_enforced() -> None:
+    """A Skill is a manual, not a runtime: it must name the interpreter it needs.
+
+    Two failure modes are checked here. The documents must state the floor and
+    the substitute command (a Mac has `python3`, Windows has `python`), and the
+    entry point must refuse to run -- not crash, not report a clean board --
+    when the interpreter is too old.
+    """
+    import subprocess
+    skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    reqs = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+    entry = (ROOT / "scripts" / "preflight.py").read_text(encoding="utf-8")
+
+    missing = []
+    if "前置条件" not in skill:
+        missing.append("SKILL.md 没有「前置条件」小节")
+    for needle in ("3.10", "python3"):
+        if needle not in skill:
+            missing.append(f"SKILL.md 未提到 {needle}")
+    if "不许假装已检查" not in skill and "不许静默" not in skill:
+        missing.append("SKILL.md 没有规定缺解释器时的失败行为")
+    if "3.10" not in readme or "3.10" not in reqs:
+        missing.append("README / requirements.txt 的版本下限不是 3.10")
+    if "MIN_PYTHON" not in entry or "--self-check" not in entry:
+        missing.append("preflight.py 没有版本守卫 / --self-check")
+
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "preflight.py"),
+                        "--self-check"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    check("运行前置条件写进文档、并有一条自检命令能当场证明环境够用",
+          not missing and r.returncode == 0 and '"ok": true' in r.stdout,
+          {"missing": missing, "rc": r.returncode, "out": r.stdout[:160]})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -1049,7 +1084,8 @@ def main() -> int:
                test_evidence_json_is_valid,
                test_record_ids_are_scoped_per_document,
                test_symbol_pins_are_placed_with_rotation,
-               test_plus_prefixed_rails_are_power_rails):
+               test_plus_prefixed_rails_are_power_rails,
+               test_runtime_prerequisite_is_declared_and_enforced):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

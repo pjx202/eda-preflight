@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,49 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
+
+# The one environment fact this tool cannot take for granted. A Skill is only a
+# manual: the scripts are run by whatever interpreter the host happens to have.
+MIN_PYTHON = (3, 10)
+
+
+def self_check() -> int:
+    """Report the interpreter and whether the five stages can be imported.
+
+    This exists so that "no Python / wrong Python" fails with a sentence that
+    says so, instead of a stack trace or -- worse -- a run that looks clean
+    because nothing executed.
+    """
+    info: dict[str, Any] = {
+        "tool": "eda-preflight",
+        "python": sys.version.split()[0],
+        "executable": sys.executable,
+        "platform": f"{platform.system()} {platform.machine()}",
+        "required": f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]}+",
+        "dependencies": "standard library only -- never run pip install",
+    }
+    ok = True
+    if sys.version_info < MIN_PYTHON:
+        ok = False
+        info["error"] = (
+            f"python {info['python']} is older than the required {info['required']}; "
+            "install a newer interpreter from https://www.python.org/downloads/ "
+            "and run the audit again. Do not expect a verdict from this run."
+        )
+    stages = ["extract", "connectivity", "infer", "audit", "report_html"]
+    sys.path.insert(0, str(SCRIPTS))
+    loaded: dict[str, str] = {}
+    for name in stages:
+        try:
+            __import__(name)
+            loaded[name] = "ok"
+        except Exception as exc:  # noqa: BLE001 - the point is to name the failure
+            loaded[name] = f"{type(exc).__name__}: {exc}"
+            ok = False
+    info["stages"] = loaded
+    info["ok"] = ok
+    print(json.dumps(info, ensure_ascii=False, indent=2))
+    return 0 if ok else 2
 
 
 def run(args: list[str]) -> tuple[int, str, str]:
@@ -58,8 +102,11 @@ def stage(name: str, args: list[str]) -> tuple[bool, str, str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight end-to-end audit")
-    ap.add_argument("project", help="project folder (.eprj3), fixture folder, "
-                                    "or V3 .epro2 archive")
+    ap.add_argument("project", nargs="?", help="project folder (.eprj3), fixture folder, "
+                                               "or V3 .epro2 archive")
+    ap.add_argument("--self-check", action="store_true",
+                    help="print the interpreter, the required version and whether all "
+                         "five stages import; exit 2 if the environment cannot run the tool")
     ap.add_argument("--out", default=None,
                     help="output folder (default: ./<project-name>_preflight, "
                          "never inside the project)")
@@ -74,6 +121,11 @@ def main() -> int:
                     help="apply the parameter-level fixes and re-audit (needs --fix)")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
+
+    if args.self_check:
+        return self_check()
+    if not args.project:
+        ap.error("a project path is required (or pass --self-check to test the environment)")
 
     given = Path(args.project).resolve()
     if not given.exists():
@@ -259,4 +311,13 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.version_info < MIN_PYTHON:
+        print(
+            f"eda-preflight needs Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]}+; this "
+            f"interpreter is {sys.version.split()[0]} ({sys.executable}). "
+            "Install a newer Python from https://www.python.org/downloads/ and retry. "
+            "Nothing was audited in this run.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
     raise SystemExit(main())

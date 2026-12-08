@@ -28,6 +28,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # Proves the environment gate works on the versions we claim to support:
+      # it prints the interpreter and refuses to go on if it is below the floor.
+      - name: 运行前置条件自检
+        run: python scripts/preflight.py --self-check
+
       - name: 安装依赖
         run: |
           python -m pip install --upgrade pip

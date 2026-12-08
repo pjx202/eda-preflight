@@ -15,6 +15,24 @@ agent_created: true
 - 本 Skill 检查「参数是否落在物理边界内」。
 - 二者互补，不互相替代；报告中不得声称"替代 DRC"。
 
+## 前置条件（执行任何命令之前先确认）
+
+本文件是**说明书**，不携带运行时。真正执行 `scripts/*.py` 的是宿主环境的解释器，所以**先确认解释器存在，再动手**：
+
+| 检查 | 命令 | 通过条件 |
+|---|---|---|
+| 1. 找解释器 | 先 `python3 --version`；`command not found` 再试 `python --version` | 打印 `Python 3.10.x` 或更高 |
+| 2. 自检整条链路 | `python3 scripts/preflight.py --self-check` | 打印 `OK`，并列 5 个 stage 全部可导入 |
+| 3. 依赖 | 不需要执行 | **只依赖标准库，不要 `pip install` 任何包** |
+
+**失败时的行为（硬性要求，不许静默）**：
+
+- 两个命令都是 `command not found` → **停**。明确告诉用户「本机没有 Python，本工具需要 Python 3.10+，只依赖标准库」，给出 <https://www.python.org/downloads/>，然后结束本轮。**不许假装已检查、不许编造审查结果、不许降级成「看起来没问题」。**
+- 版本低于 3.10 → **停**，报出实际版本号与要求版本，不要尝试运行（标准库行为与语法可能不同）。
+- `--self-check` 返回非 0 → 把它的**原始输出**贴给用户，不要吞掉、不要只说自己「试过了」。
+
+**命令里的 `python` 是占位符**：Windows 通常叫 `python`，macOS / Linux 新版通常只有 `python3`。下面所有命令若本机 `python` 不存在，**等价替换为 `python3`**。
+
 ## 铁律（违反即停止）
 
 1. **只读**：绝不对用户 `.eprj3` 工程目录写入任何文件。`.eprj3` 与编辑器双向同步，并发写会损坏工程。所有产物写入独立工作目录。
@@ -39,6 +57,7 @@ agent_created: true
 ```bash
 python scripts/preflight.py "<path>.eprj3" --html --fix --apply
 # extract → connectivity → infer → audit → HTML 报告 → 改参数 → 自动复跑 → 再出一次 HTML
+# 本机没有 python 时换成 python3（macOS/Linux 常见）；两者都没有见「前置条件」，停下并告知用户。
 ```
 
 退出码：0 = 无问题，1 = 有 finding（可直接用于 CI 门禁）。

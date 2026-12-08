@@ -81,12 +81,15 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 
 ```bash
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill（Windows: %USERPROFILE%\.workbuddy\skills\）
+python scripts/preflight.py --self-check          # 先确认解释器能跑整条链路，打印 OK 再往下
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 50/50
+python scripts/run_tests.py                       # 期望 51/51
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 
-无第三方依赖（Python 3.10+）；CLI 取数需嘉立创EDA专业版 4.1.79+。夹具证据由 `python scripts/make_evidence.py` 一条命令重生成；开源板证据来自公开 `.epro2` 实测，原始工程不入库，SHA256 与复现命令见 `tests/evidence/open_platform/source.json`。逐条复现命令与每步期望数字见 [`tests/README.md`](tests/README.md)。
+命令里的 `python` 是占位符：**Windows 通常叫 `python`，macOS / Linux 新版通常只有 `python3`**，不存在就整条替换。两个都没有 → 本工具跑不了，装一个 Python 3.10+ 再来（见下条）；此时任何"审查通过"都不成立。
+
+无第三方依赖（Python 3.10+，CI 在 3.10 与 3.12 上跑，**不需要 `pip install` 任何东西**）；CLI 取数需嘉立创EDA专业版 4.1.79+。夹具证据由 `python scripts/make_evidence.py` 一条命令重生成；开源板证据来自公开 `.epro2` 实测，原始工程不入库，SHA256 与复现命令见 `tests/evidence/open_platform/source.json`。逐条复现命令与每步期望数字见 [`tests/README.md`](tests/README.md)。
 
 **不联网也能跑**：9 条规则是纯规则引擎，不需要网络或任何 API key；LLM 只用于解释与追问，模型挂了规则结论照旧。
 
@@ -104,6 +107,12 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 
 Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SKILL.md`](SKILL.md)；它不新增任何能力，只是把上面的 CLI 调用包成对话入口。
+
+**但要说清一件事：Skill 是说明书，不是运行时。** `SKILL.md` 本身不执行任何代码，真正跑 `scripts/*.py` 的是**宿主环境的解释器**。所以"要不要装 Python"的正确问法是"跑这个 Skill 的环境里有没有 Python 3.10+"：
+
+- WorkBuddy / 豆包这类本地 Agent：宿主自带解释器，用户全程不用装（本文档实测环境为 Python 3.13）。
+- 纯云端 Agent、或只装了 `python3` 的 macOS / Linux：命令里的 `python` 要换成 `python3`。
+- 两者都没有：**跑不了**。此时 `SKILL.md` 要求 Agent 停下并明确告诉你缺 Python，**不许静默失败、不许给出一份"看起来没问题"的结论**——这也是本工具对用户唯一的承诺：不知道就说不知道。
 
 ### 调用边界（`SKILL.md` 固定）
 
@@ -142,7 +151,7 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 | 料号解码器 | 三星 CL 5/5 与真实器件库逐项一致（`decoder_check.json`）；国巨/国产 3/3 断言 |
 | 闭环复验 | 改参数 before 3 → after 2，需改板项进 `board_edits_needed` |
 | HTML 报告 | 单文件、0 外部引用、SVG 含 1.270mm 实测标注线 |
-| 机械断言 | **50/50**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、符号库引脚按旋转放置、记录 id 按文档隔离、+3V3 类电源轨识别、板框覆盖率门禁、报告不泄漏本机路径、无工程文件必须报错、部分评估不判 clear、封装 CANVAS 原点、证据 JSON 可解析 |
+| 机械断言 | **51/51**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、符号库引脚按旋转放置、记录 id 按文档隔离、+3V3 类电源轨识别、板框覆盖率门禁、报告不泄漏本机路径、无工程文件必须报错、部分评估不判 clear、封装 CANVAS 原点、证据 JSON 可解析、运行前置条件已声明且自检可用 |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 

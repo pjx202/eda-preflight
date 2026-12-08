@@ -4,7 +4,11 @@
 # somebody else's build, on somebody else's machine, without asking them to
 # set up an environment first.
 #
-#   python >= 3.9
+#   python >= 3.10
+#
+# 3.10 is what CI actually runs (3.10 and 3.12); it is the version we are willing
+# to name. `python scripts/preflight.py --self-check` prints the interpreter you
+# have and refuses to run below this floor instead of failing halfway.
 #
 # Optional, only needed for the device-library lookup:
 #   the EasyEDA Pro CLI (lceda-pro) with a signed-in account
