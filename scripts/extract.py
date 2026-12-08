@@ -80,6 +80,12 @@ def _ring_closed(pts: list[tuple[float, float]], tol: float = 1.0) -> bool:
     return math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= tol
 
 
+def _ring_is_closed(r: dict[str, Any]) -> bool:
+    """Closed either because the geometry says so, or because the primitive is
+    inherently closed (a rectangle has no separate closing vertex)."""
+    return bool(r.get("closed_by_shape")) or _ring_closed(r["pts"])
+
+
 def _bbox_overlap(a: dict[str, float] | None, b: dict[str, float] | None) -> float:
     """Overlapping area of two axis-aligned boxes (0 when disjoint)."""
     if not a or not b:
@@ -90,13 +96,30 @@ def _bbox_overlap(a: dict[str, float] | None, b: dict[str, float] | None) -> flo
 
 
 def _fill_polys(path: Any) -> list[list[tuple[float, float]]]:
-    """Parse a FILL 'path' ([[x, y, 'L', ...], ...]) into closed polygons."""
+    """Parse a FILL / POUR 'path' into closed polygons.
+
+    A path element is either a point stream (["L", x, y, ...]) or a rectangle
+    primitive ["R", x, y, width, height, rotation, corner_radius]. Reading the
+    rectangle's width/height as COORDINATES manufactures a triangle somewhere
+    near the origin -- which then drags the copper bounding box to (0,0) and
+    makes every board-edge number garbage.
+    """
     polys: list[list[tuple[float, float]]] = []
     for poly in (path or []):
-        if isinstance(poly, list):
-            pts = _flat_points(poly)
-            if len(pts) >= 3:
-                polys.append(pts)
+        if not isinstance(poly, list) or not poly:
+            continue
+        if isinstance(poly[0], str) and poly[0] == "R":
+            nums = [float(v) for v in poly if isinstance(v, (int, float))]
+            if len(nums) < 4:
+                continue
+            x, y, w, h = nums[:4]
+            if w == 0 or h == 0:
+                continue
+            polys.append([(x, y), (x + w, y), (x + w, y - h), (x, y - h)])
+            continue
+        pts = _flat_points(poly)
+        if len(pts) >= 3:
+            polys.append(pts)
     return polys
 
 
@@ -379,6 +402,8 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             pads.append({"net": str(p.get("netName") or ""), "num": str(p.get("num") or ""),
                          "x": p.get("centerX"), "y": p.get("centerY"),
                          "width": d.get("width"), "height": d.get("height"),
+                         "shape": str(d.get("padType") or ""),
+                         "hole": p.get("hole"),
                          "layer": p.get("layerId")})
         elif t == "VIA" and p.get("centerX") is not None:
             vias.append({"net": str(p.get("netName") or ""),
@@ -410,8 +435,10 @@ def extract_pcb(path: Path) -> dict[str, Any]:
                         outline_holes.append({"cx": nums[0], "cy": nums[1], "r": nums[2]})
                     continue
                 if kind == "R":
-                    # ["R", x1, y1, x2, y2, corner1, corner2]: take the four
-                    # corners, ignore the trailing radius parameters.
+                    # ["R", a, b, c, d, rotation, corner_radius]: what a..d
+                    # MEAN differs between editor builds — two opposite
+                    # corners, or one corner plus width/height. Keep the raw
+                    # numbers and let the copper cloud below decide.
                     if len(nums) < 4:
                         continue
                     x1, y1, x2, y2 = nums[:4]
@@ -419,7 +446,13 @@ def extract_pcb(path: Path) -> dict[str, Any]:
                 else:
                     ring_pts = _flat_points(raw_path)
                 if len(ring_pts) >= 2:
-                    outline_rings.append({"kind": kind, "pts": ring_pts})
+                    # A rectangle primitive IS a closed loop: its four corners
+                    # are the whole boundary, with no duplicate closing vertex.
+                    # Requiring "last point == first point" here rejected every
+                    # rectangular board outline the editor writes as ["R", ...].
+                    outline_rings.append({"kind": kind, "pts": ring_pts,
+                                          "r_params": tuple(nums[:4]) if kind == "R" else None,
+                                          "closed_by_shape": kind == "R"})
             elif _is_copper_layer(lid, layer_names):
                 pts = _flat_points(p.get("path"))
                 if len(pts) >= 2:
@@ -438,7 +471,7 @@ def extract_pcb(path: Path) -> dict[str, Any]:
     bbox = None
     main_ring: dict[str, Any] | None = None
     if outline_rings:
-        closed = [r for r in outline_rings if _ring_closed(r["pts"])]
+        closed = [r for r in outline_rings if _ring_is_closed(r)]
         pool = closed or outline_rings
         main_ring = max(pool, key=lambda r: _ring_area(r["pts"]))
         outline_pts = main_ring["pts"]
@@ -455,6 +488,17 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
             continue
         hw, hh = w / 2, h / 2
+        shape = str(c.get("shape") or "").upper()
+        if shape in ("ELLIPSE", "CIRCLE", "ROUND") and abs(w - h) < 1e-6:
+            # A round pad is a circle, not a square. Treating it as its
+            # bounding box adds up to 41% of phantom copper at the corners and
+            # turns a legal 0.15mm clearance into a "negative" gap.
+            copper.append({"kind": "pad", "net": c["net"], "num": c.get("num"),
+                           "layer": c.get("layer"),
+                           "x": x, "y": y, "half_width": hw,
+                           "edge_segs": False,
+                           "segs": [(x, y, x, y)]})
+            continue
         copper.append({"kind": "pad", "net": c["net"], "num": c.get("num"),
                        "layer": c.get("layer"),
                        "x": x, "y": y, "half_width": max(hw, hh),
@@ -593,6 +637,51 @@ def extract_pcb(path: Path) -> dict[str, Any]:
                 cys.extend((s[1], s[3]))
         copper_bbox = {"xmin": min(cxs), "xmax": max(cxs),
                        "ymin": min(cys), "ymax": max(cys)}
+    # ---- Resolve what a rectangular ["R", a, b, c, d] outline MEANS --------
+    # Editor builds disagree: some store two opposite corners, others one
+    # corner plus width/height. Rather than hard-code one guess per version,
+    # score each reading by how much of the board's own copper it encloses.
+    # The winner is reported, so a reader can see which reading was used.
+    copper_points: list[tuple[float, float]] = []
+    for c in copper:
+        for sg in c["segs"]:
+            copper_points.append((sg[0], sg[1]))
+            copper_points.append((sg[2], sg[3]))
+
+    def _coverage(box: dict[str, float]) -> float:
+        if not copper_points:
+            return 0.0
+        hit = sum(1 for x, y in copper_points
+                  if box["xmin"] - 1.0 <= x <= box["xmax"] + 1.0
+                  and box["ymin"] - 1.0 <= y <= box["ymax"] + 1.0)
+        return hit / len(copper_points)
+
+    rect_reading = "corners"
+    outline_coverage = None
+    if main_ring is not None and main_ring.get("r_params"):
+        a, b, c_, d_ = main_ring["r_params"]
+        readings = [("corners", (a, b, c_, d_)),
+                    ("corner+size-y-down", (a, b, a + c_, b - d_)),
+                    ("corner+size-y-up", (a, b, a + c_, b + d_))]
+        scored: list[tuple[float, float, str, dict[str, float]]] = []
+        for name, (ax, ay, bx, by) in readings:
+            box = {"xmin": min(ax, bx), "xmax": max(ax, bx),
+                   "ymin": min(ay, by), "ymax": max(ay, by)}
+            cov = _coverage(box)
+            area = (box["xmax"] - box["xmin"]) * (box["ymax"] - box["ymin"])
+            scored.append((cov, -area, name, box))
+        cov, _neg_area, name, box = max(scored, key=lambda t: (t[0], t[1]))
+        if copper_points and cov > 0.5:
+            rect_reading = name
+            outline_coverage = round(cov, 4)
+            main_ring = {"kind": "R", "closed_by_shape": True,
+                         "pts": [(box["xmin"], box["ymin"]), (box["xmax"], box["ymin"]),
+                                 (box["xmax"], box["ymax"]), (box["xmin"], box["ymax"])]}
+            outline_pts = main_ring["pts"]
+            bbox = _ring_bbox(outline_pts)
+    if outline_coverage is None and bbox:
+        outline_coverage = round(_coverage(bbox), 4)
+
     # Bounding boxes can still touch at one corner while the copper as a whole
     # lives in a different coordinate system. Compare the CENTRE of the copper
     # cloud with the board ring instead: if it falls outside the ring's box,
@@ -642,13 +731,15 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         "negative_cross_net_gap_count": sum(1 for p in pairs if p["edge_mil"] < 0),
         "outline_unique_points": len(unique_outline),
         "outline_closed": bool(main_ring
-                               and _ring_closed(main_ring["pts"])
+                               and _ring_is_closed(main_ring)
                                and abs(outline_area) > 0),
         "outline_rings": len(outline_rings),
+        "outline_rect_reading": rect_reading,
         "outline_holes": len(outline_holes),
         "outline_bbox": bbox,
         "copper_bbox": copper_bbox,
         "outline_coordinate_mismatch": coordinate_mismatch,
+        "outline_coverage": outline_coverage,
     }
 
     return {"path": str(path), "bytes": path.stat().st_size,
@@ -656,11 +747,12 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             "traces": traces, "pours": pours,
             "measurement_integrity": integrity,
             "outline_points": len(outline_pts), "outline_layer": "OUTLINE (layerId=11)",
+            "outline_rect_reading": rect_reading,
             # the actual board polygon, so a report can DRAW the board
             "outline_polygon": [[float(x), float(y)] for x, y in outline_pts],
             # every OUTLINE primitive, kept separate: edge / cut-out / hole
             "outline_rings": [{"kind": r["kind"], "points": len(r["pts"]),
-                               "closed": _ring_closed(r["pts"]),
+                               "closed": _ring_is_closed(r),
                                "bbox": _ring_bbox(r["pts"])}
                               for r in outline_rings],
             "outline_holes": outline_holes,
@@ -728,9 +820,20 @@ def evaluate_geometry_gate(facts: dict[str, Any],
 
     outline_pts = int(geo.get("outline_points") or 0)
     mismatch = bool(integ.get("outline_coordinate_mismatch"))
-    edge_ok = bool(integ.get("outline_closed")) and outline_pts >= 4 and not mismatch
+    coverage = integ.get("outline_coverage")
+    # Any copper outside the outline means the outline is partial (panel, or a
+    # connector that really overhangs) -- not that the pad is a defect. Board
+    # edge conclusions need the whole board, so one stray object is enough to
+    # withhold them. Under-claiming beats a fabricated "-6.6 mm off board".
+    coverage_bad = coverage is not None and float(coverage) < 0.999
+    edge_ok = (bool(integ.get("outline_closed")) and outline_pts >= 4
+               and not mismatch and not coverage_bad)
     if not edge_ok:
-        if mismatch:
+        if coverage_bad:
+            reasons.append(
+                "板框只覆盖 %.1f%% 的铜箔，有铜落在板框外（可能是拼版或多板工程），"
+                "板边间距未判定" % (float(coverage) * 100.0))
+        elif mismatch:
             ob = integ.get("outline_bbox") or {}
             cb = integ.get("copper_bbox") or {}
             reasons.append(

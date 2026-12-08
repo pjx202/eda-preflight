@@ -1,0 +1,59 @@
+{
+  "case": "editor 4.1.126 unified .epru archive (single-file project)",
+  "format": {
+    "archive": ".epro2 (ZIP) containing ONE .epru document log",
+    "documents_inside_epru": 238,
+    "document_types": {
+      "SYMBOL": 78,
+      "DEVICE": 78,
+      "FOOTPRINT": 69,
+      "SCH_PAGE": 4,
+      "PCB": 2,
+      "PANEL": 2,
+      "BOARD": 1,
+      "SCH": 1,
+      "CONFIG": 1,
+      "BLOB": 1,
+      "FONT": 1
+    },
+    "pads_live_in": "FOOTPRINT documents (library-local coordinates), NOT in the PCB document",
+    "pcb_document_carries": ["COMPONENT placement", "PAD_NET wiring", "LINE/VIA copper", "POLY outline"]
+  },
+  "read_back": {
+    "components": 58,
+    "schematic_wires": 564,
+    "pads_expanded_from_footprints": 1065,
+    "pad_net_bindings": 1090,
+    "vias": 438,
+    "traces": 3049,
+    "pcb_copper_nets": 226,
+    "footprints_in_library": 69,
+    "outline": {
+      "primitive": "POLY layerId=11, path ['R', x, y, w, h, rot, corner_radius]",
+      "reading_auto_resolved": "corner+size-y-down",
+      "points": 4,
+      "size_mm": [80.0, 49.0],
+      "copper_coverage": 0.998
+    }
+  },
+  "verdict": {
+    "state": "indeterminate",
+    "findings": 0,
+    "gate_status": "unmeasured",
+    "reasons": [
+      "引脚级连通图为 0；跨网络结论仅依据 .epcb2 的铜网络属性",
+      "跨网络铜箔边缘间距出现 66 个负值，违反物理不变量，判定为解析失败",
+      "板框只覆盖 99.8% 的铜箔，有铜落在板框外（可能是拼版或多板工程），板边间距未判定"
+    ],
+    "note": "0 findings here means NOT CLEARED: the cross-net table and the board-edge table were both withheld."
+  },
+  "defects_found_and_fixed_while_reading_it": [
+    "PAD_NET record id is the JSON text of an array inside a STRING; a list-only reader matched zero pads",
+    "pad mirroring must apply to BOTTOM-side components only; a global mirror misplaced ~7% of pads",
+    "["R", a, b, c, d] means corner+size in this build, two opposite corners in older ones - resolved by copper coverage",
+    "FILL/POUR reuse the same ["R", ...] primitive; reading w/h as coordinates dragged the copper bbox to x=0",
+    "a rectangle primitive has no closing vertex, yet it is a closed board edge"
+  ],
+  "reproduction": "python scripts/preflight.py <project>.epro2 --out <dir> --html",
+  "note_on_source": "原始工程不入库；本文件只记录工具自己的读数与判定，不含位号、料号或几何文件。"
+}

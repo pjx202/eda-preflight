@@ -34,6 +34,12 @@ from typing import Any
 
 SCH_DOC_TYPES = {"SYMBOL", "DEVICE", "SCH", "SCH_PAGE", "BLOB", "GROUP"}
 PCB_DOC_TYPES = {"PCB", "FONT"}
+# Editor 4.1.126+ keeps pad copper in FOOTPRINT library documents and stores
+# only placement (COMPONENT) + pad-to-net wiring (PAD_NET) in the PCB document.
+# Expanding each placement against its footprint is the only way to get real
+# board pads; skipping it yields pads=0 and a clearance table that silently
+# covers traces and vias only.
+PAIR_TYPES = {"COMPONENT", "ATTR", "PAD_NET", "LINE", "PAD"}
 
 
 def _documents(text: str) -> list[dict[str, Any]]:
@@ -82,6 +88,206 @@ def _pcb_signature(doc: dict[str, Any]) -> str | None:
     return hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()
 
 
+def _records(lines: list[str]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """Parse 'head||payload|' log lines into (head, payload) pairs."""
+    out: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for line in lines:
+        if "||" not in line or not line.startswith('{"type"'):
+            continue
+        head, payload = line.split("||", 1)
+        try:
+            h = json.loads(head)
+            b = json.loads(payload.rstrip("|"))
+        except ValueError:
+            continue
+        out.append((h, b))
+    return out
+
+
+def _id_parts(rid: Any) -> list[str]:
+    """Record ids are either real JSON arrays or the SAME array as a string.
+
+    EasyEDA writes some ids as ``["PAD_NET","e0","1","ie1"]`` (a list) and
+    others as that exact text inside a string. Both appear in ONE file, so a
+    reader that only accepts lists silently drops every pad-to-net binding.
+    """
+    if isinstance(rid, list):
+        return [str(x) for x in rid]
+    if isinstance(rid, str) and rid.strip().startswith("["):
+        try:
+            val = json.loads(rid)
+        except ValueError:
+            return []
+        if isinstance(val, list):
+            return [str(x) for x in val]
+    return []
+
+
+def _footprint_library(text: str) -> dict[str, list[dict[str, Any]]]:
+    """uuid -> PAD records of that footprint, in library-local coordinates."""
+    lib: dict[str, list[dict[str, Any]]] = {}
+    for doc in _documents(text):
+        if doc["type"] != "FOOTPRINT" or not doc["uuid"]:
+            continue
+        pads = [b for h, b in _records(doc["lines"])
+                if h.get("type") == "PAD" and b.get("centerX") is not None]
+        if pads:
+            lib[doc["uuid"]] = pads
+    return lib
+
+
+def _place(x: float, y: float, comp: dict[str, Any], mirror: str, sign: int
+           ) -> tuple[float, float]:
+    """Footprint-local point -> board point for one placed component."""
+    import math
+    lx, ly = float(x), float(y)
+    # Only a component mounted on the BOTTOM side is mirrored. Applying the
+    # same mirror to top-side parts swaps their pads left/right, which lands
+    # real traces on foreign pads and fabricates clearance hits.
+    if int(comp.get("layerId") or 1) == 2:
+        if mirror == "y":
+            lx = -lx
+        elif mirror == "x":
+            ly = -ly
+    a = math.radians(float(comp.get("angle") or 0.0) * sign)
+    cx, cy = math.cos(a), math.sin(a)
+    return (float(comp.get("x") or 0.0) + lx * cx - ly * cy,
+            float(comp.get("y") or 0.0) + lx * cy + ly * cx)
+
+
+def _score_layout(pads: list[tuple[float, float, str]],
+                  ends: dict[str, list[tuple[float, float]]],
+                  bbox: dict[str, float] | None) -> float:
+    """Agreement score for one mirror/rotation convention.
+
+    Two independent facts must line up for a convention to be right: pads must
+    land inside the board outline, and a pad must sit on a copper track of its
+    own net (tracks end ON pads). Wrong conventions score near zero.
+    """
+    if not pads:
+        return -1.0
+    inside = 0
+    if bbox:
+        for x, y, _net in pads:
+            if (bbox["xmin"] - 1 <= x <= bbox["xmax"] + 1
+                    and bbox["ymin"] - 1 <= y <= bbox["ymax"] + 1):
+                inside += 1
+    hit = 0
+    for x, y, net in pads:
+        if not net:
+            continue
+        for ex, ey in ends.get(net, ())[:80]:
+            if abs(ex - x) <= 3.0 and abs(ey - y) <= 3.0:
+                hit += 1
+                break
+    return inside / max(1, len(pads)) + hit / max(1, len(pads))
+
+
+def _expand_placed_pads(doc: dict[str, Any],
+                        lib: dict[str, list[dict[str, Any]]]) -> tuple[list[str], int]:
+    """Emit a PAD record per placed pad, from COMPONENT + PAD_NET + footprint.
+
+    Returns (record lines, placed pad count). The transform convention is not
+    guessed: all mirror/rotation candidates are scored against the board's own
+    copper, and the best one wins. That keeps the expansion correct even if the
+    editor changes its rotation sign.
+    """
+    recs = _records(doc["lines"])
+    if any(h.get("type") == "PAD" for h, _ in recs):
+        # Older archives already carry placed pads; never double them.
+        return [], 0
+    comps: dict[str, dict[str, Any]] = {}
+    attrs: dict[str, dict[str, str]] = {}
+    padnets: dict[tuple[str, str], str] = {}
+    ends: dict[str, list[tuple[float, float]]] = {}
+    for h, b in recs:
+        t = h.get("type")
+        rid = h.get("id")
+        if t == "COMPONENT" and isinstance(rid, str):
+            comps[rid] = b
+        elif t == "ATTR":
+            pid, key = b.get("parentId"), b.get("key")
+            if pid and key in ("Footprint", "Designator"):
+                attrs.setdefault(str(pid), {})[str(key)] = str(b.get("value") or "")
+        elif t == "PAD_NET":
+            parts = _id_parts(rid)
+            if len(parts) >= 3:
+                padnets[(parts[1], parts[2])] = str(b.get("padNet") or "")
+        elif t == "LINE" and b.get("startX") is not None and b.get("netName"):
+            net = str(b["netName"])
+            ends.setdefault(net, []).extend([(b["startX"], b["startY"]),
+                                             (b["endX"], b["endY"])])
+    placed_comps = [(cid, c, attrs.get(cid, {}).get("Footprint", ""))
+                    for cid, c in comps.items()]
+    placed_comps = [(cid, c, fp) for cid, c, fp in placed_comps if fp in lib]
+    if not placed_comps:
+        return [], 0
+
+    # Score against the copper's own extent: tracks were drawn on the board,
+    # so any transform that scatters pads away from them is wrong.
+    bbox = None
+    if ends:
+        ex = [pt[0] for pts in ends.values() for pt in pts]
+        ey = [pt[1] for pts in ends.values() for pt in pts]
+        bbox = {"xmin": min(ex), "xmax": max(ex), "ymin": min(ey), "ymax": max(ey)}
+
+    best: tuple[float, str, int] | None = None
+    for mirror in ("y", "x", "none"):
+        for sign in (1, -1):
+            probe: list[tuple[float, float, str]] = []
+            for cid, comp, _fp in placed_comps:
+                for pad in lib[_fp]:
+                    net = padnets.get((cid, str(pad.get("num") or "")), "")
+                    px, py = _place(pad["centerX"], pad["centerY"], comp, mirror, sign)
+                    probe.append((px, py, net))
+            score = _score_layout(probe, ends, bbox)
+            if best is None or score > best[0]:
+                best = (score, mirror, sign)
+    _score, mirror, sign = best if best else (0.0, "y", 1)
+
+    lines: list[str] = []
+    for cid, comp, fp in placed_comps:
+        bottom = int(comp.get("layerId") or 1) == 2
+        for pad in lib[fp]:
+            num = str(pad.get("num") or "")
+            net = padnets.get((cid, num), "")
+            if not net or not num:
+                continue
+            px, py = _place(pad["centerX"], pad["centerY"], comp, mirror, sign)
+            d = pad.get("defaultPad") or {}
+            w = float(d.get("width") or 0.0)
+            hh = float(d.get("height") or 0.0)
+            ang = (float(comp.get("angle") or 0.0) + float(pad.get("padAngle") or 0.0)) % 180.0
+            if 45.0 < ang < 135.0:
+                w, hh = hh, w
+            through = bool(pad.get("hole"))
+            payload = {
+                "netName": net, "num": num,
+                # A plated hole spans every copper layer, so it carries no
+                # single layer id -- the clearance pass then compares it
+                # against all layers instead of skipping it as "other layer".
+                "layerId": None if through else (2 if bottom else 1),
+                "centerX": round(px, 4), "centerY": round(py, 4),
+                "padAngle": 0,
+                "defaultPad": {"padType": str(d.get("padType") or "RECT"),
+                               "width": w, "height": hh,
+                               "radius": d.get("radius")},
+                "plated": bool(pad.get("plated")),
+                "hole": pad.get("hole"),
+            }
+            head = json.dumps({"type": "PAD", "id": f"px{cid}.{num}"}, ensure_ascii=False)
+            lines.append(head + "||" + json.dumps(payload, ensure_ascii=False) + "|\n")
+    return lines, len(lines)
+
+
+_LAST: dict[str, Any] = {}
+
+
+def last_stats() -> dict[str, Any]:
+    """Stats of the most recent unpack() call (placed pads, docs kept)."""
+    return dict(_LAST)
+
+
 def unpack(archive: Path, dest: Path) -> Path:
     """Extract .epro2 into dest and return dest."""
     archive = Path(archive).resolve()
@@ -104,6 +310,8 @@ def unpack(archive: Path, dest: Path) -> Path:
     sch_lines: list[str] = []
     pcb_lines: list[str] = []
     seen_pcb: set[str] = set()
+    lib = _footprint_library(text)
+    placed_pads = 0
     for doc in _documents(text):
         body = "\n".join(doc["lines"]) + "\n"
         if doc["type"] in SCH_DOC_TYPES:
@@ -119,7 +327,11 @@ def unpack(archive: Path, dest: Path) -> Path:
                 if sig in seen_pcb:
                     continue
                 seen_pcb.add(sig)
+            pad_lines, count = _expand_placed_pads(doc, lib)
+            placed_pads += count
             pcb_lines.append(body)
+            if pad_lines:
+                pcb_lines.append("".join(pad_lines))
 
     if not sch_lines and not pcb_lines:
         raise ValueError(f"no SCH/PCB documents found in {archive.name}")
@@ -131,6 +343,11 @@ def unpack(archive: Path, dest: Path) -> Path:
         pcb_dir = dest / "pcb"
         pcb_dir.mkdir(parents=True, exist_ok=True)
         (pcb_dir / "PCB1.epcb2").write_text("".join(pcb_lines), encoding="utf-8")
+    _LAST.clear()
+    _LAST.update({"footprints_in_library": len(lib),
+                  "placed_pads": placed_pads,
+                  "sch_documents": len(sch_lines),
+                  "pcb_documents": len(seen_pcb)})
     return dest
 
 
@@ -142,7 +359,7 @@ def main() -> int:
     try:
         dest = unpack(Path(args.archive), Path(args.out))
         print(json.dumps({"ok": True, "archive": str(Path(args.archive).resolve()),
-                          "out": str(dest)}, ensure_ascii=False))
+                          "out": str(dest), **last_stats()}, ensure_ascii=False))
     except Exception as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False),
               file=sys.stderr)

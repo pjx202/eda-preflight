@@ -768,6 +768,102 @@ def test_outline_copper_mismatch_blocks_board_edge() -> None:
           and any("坐标范围不重叠" in r for r in g["reasons"]), g)
 
 
+def test_rect_outline_primitive_counts_as_closed() -> None:
+    """A rectangle primitive has no closing vertex but IS a closed edge."""
+    import tempfile
+    from extract import extract_pcb
+    doc = ['{"type":"DOCHEAD"}||{"docType":"PCB"}|',
+           '{"type":"POLY","id":"e256"}||{"layerId":11,"polyType":"BOARD_OUTLINE",'
+           '"path":["R",1965,4725,3149.6063,1929.1339,0,157.4803]}|']
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "PCB1.epcb2"
+        p.write_text("\n".join(doc) + "\n", encoding="utf-8")
+        g = extract_pcb(p)
+    integ = g["measurement_integrity"]
+    check("矩形板框图元（无重复闭合点）判为闭合板框",
+          integ["outline_closed"] and g["outline_points"] == 4,
+          {"closed": integ["outline_closed"], "points": g["outline_points"]})
+
+
+def test_fill_rect_primitive_is_not_read_as_coordinates() -> None:
+    """FILL/POUR 'path' may hold ["R",x,y,w,h,..]; w/h are sizes, not points."""
+    import tempfile
+    from extract import extract_pcb
+    doc = ['{"type":"DOCHEAD"}||{"docType":"PCB"}|',
+           '{"type":"LAYER","id":"[\\"LAYER\\",1]"}||{"layerId":1,"layerType":"TOP"}|',
+           '{"type":"FILL","id":"f1"}||{"netName":"GND","layerId":1,"fillStyle":"SOLID",'
+           '"path":[["R",2691.7047,3440,143.2953,95,0,11.811]]}|']
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "PCB1.epcb2"
+        p.write_text("\n".join(doc) + "\n", encoding="utf-8")
+        g = extract_pcb(p)
+    cb = g["measurement_integrity"]["copper_bbox"] or {}
+    check("FILL 的矩形图元按矩形解析，宽高不当坐标（铜包围盒不被拉到原点）",
+          bool(g["pours"]) and cb.get("xmin", 0) > 2000 and cb.get("ymin", 0) > 3000,
+          {"pours": len(g["pours"]), "copper_bbox": cb})
+
+
+def test_pad_net_string_id_expands_footprint_pads() -> None:
+    """4.1.126 keeps pads in FOOTPRINT docs; PAD_NET ids are STRINGS of JSON."""
+    import tempfile, json, zipfile
+    from unpack_epro2 import unpack
+    from extract import extract_pcb
+    fp = ['{"type":"DOCHEAD","ticket":1}||{"docType":"FOOTPRINT","uuid":"FP1",'
+          '"editorVersion":"4.1.126"}|',
+          '{"type":"PAD","id":"p1"}||{"netName":"","num":"1","centerX":10,"centerY":0,'
+          '"padAngle":0,"hole":null,"layerId":1,'
+          '"defaultPad":{"padType":"RECT","width":20,"height":10}}|']
+    pcb = ['{"type":"DOCHEAD","ticket":2}||{"docType":"PCB","uuid":"P1",'
+           '"editorVersion":"4.1.126"}|',
+           '{"type":"LAYER","id":"[\\"LAYER\\",1]"}||{"layerId":1,"layerType":"TOP"}|',
+           '{"type":"POLY","id":"o1"}||{"layerId":11,"polyType":"BOARD_OUTLINE",'
+           '"path":["R",0,0,2000,2000,0,0]}|',
+           '{"type":"COMPONENT","id":"e0"}||{"layerId":1,"x":1000,"y":1000,"angle":0}|',
+           '{"type":"ATTR","id":"a1"}||{"parentId":"e0","key":"Footprint","value":"FP1"}|',
+           '{"type":"ATTR","id":"a2"}||{"parentId":"e0","key":"Designator","value":"R1"}|',
+           '{"type":"PAD_NET","id":"[\\"PAD_NET\\",\\"e0\\",\\"1\\",\\"ie1\\"]"}'
+           '||{"padNet":"N1","padLen":0}|',
+           '{"type":"LINE","id":"t1"}||{"netName":"N1","startX":1010,"startY":1000,'
+           '"endX":1100,"endY":1000,"width":5,"layerId":1}|']
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        zpath = td / "case.epro2"
+        with zipfile.ZipFile(zpath, "w") as zf:
+            zf.writestr("case.epru", "\n".join(fp + pcb) + "\n")
+        out = unpack(zpath, td / "out")
+        g = extract_pcb(out / "pcb" / "PCB1.epcb2")
+    pads = g["pads"]
+    ok = (len(pads) == 1 and abs(pads[0]["x"] - 1010) < 0.01
+          and abs(pads[0]["y"] - 1000) < 0.01 and pads[0]["net"] == "N1")
+    check("封装库焊盘按元件位置展开，PAD_NET 字符串 id 能解析出网络",
+          ok, {"pads": pads[:2]})
+
+
+def test_outline_coverage_gate_withholds_board_edge() -> None:
+    """Copper outside the outline => board edge is not measurable."""
+    import tempfile
+    from extract import extract_pcb, evaluate_geometry_gate
+    doc = ['{"type":"DOCHEAD"}||{"docType":"PCB"}|',
+           '{"type":"LAYER","id":"[\\"LAYER\\",1]"}||{"layerId":1,"layerType":"TOP"}|',
+           '{"type":"POLY","id":"o1"}||{"layerId":11,"polyType":"BOARD_OUTLINE",'
+           '"path":["R",0,0,2000,2000,0,0]}|',
+           '{"type":"LINE","id":"t1"}||{"netName":"A","startX":100,"startY":100,'
+           '"endX":900,"endY":100,"width":5,"layerId":1}|',
+           '{"type":"LINE","id":"t2"}||{"netName":"B","startX":5000,"startY":5000,'
+           '"endX":5100,"endY":5000,"width":5,"layerId":1}|']
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "PCB1.epcb2"
+        p.write_text("\n".join(doc) + "\n", encoding="utf-8")
+        g = extract_pcb(p)
+    facts = {"pcb_geometry": g}
+    gate = evaluate_geometry_gate(facts, {"nets": {"A": {}}})
+    reasons = " ".join(gate.get("reasons") or [])
+    check("板框覆盖不到全部铜箔时不判板边（写明覆盖率，不出板外数值）",
+          gate["board_edge_trusted"] is False and "只覆盖" in reasons,
+          {"coverage": g["measurement_integrity"].get("outline_coverage"),
+           "reasons": reasons[:120]})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -802,7 +898,11 @@ def main() -> int:
                test_cross_layer_copper_is_not_a_clearance_hit,
                test_pad_edge_is_not_double_counted,
                test_outline_rings_are_not_merged,
-               test_outline_copper_mismatch_blocks_board_edge):
+               test_outline_copper_mismatch_blocks_board_edge,
+               test_rect_outline_primitive_counts_as_closed,
+               test_fill_rect_primitive_is_not_read_as_coordinates,
+               test_pad_net_string_id_expands_footprint_pads,
+               test_outline_coverage_gate_withholds_board_edge):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

@@ -4,6 +4,7 @@
 
 > **夹具来源说明**：`fixtures/real_nfc_pcb/` 是用户提供的课程工程（原题含学校名称），仅作离线几何解析夹具使用，不含第三方商业资料。若权利人希望撤下，可直接删除该目录，几何规则改用 `fixtures/hv_clearance_pcb/` 复现。
 
+> **4.1.126 单文件归档证据**：`evidence/open_platform_126/summary.json` 记录的是一块编辑器 4.1.126 的单文件 `.epru` 工程实测读数（238 个文档、1065 个从封装库展开的焊盘、66 个负间距 → 整表未判定）。不含位号、料号、几何文件或本地路径。
 > **开源工程证据**：`evidence/open_platform/` 来自立创开源硬件平台（OSHWHub）公开工程「CyberDuck 低成本桌面级多模态具身智能开发平台」（作者 birdd）。仓库只保存本工具生成的报告与图形摘录，不含原始工程文件；归档 SHA256 与复现命令见 `source.json`。README 首屏两图均出自这块板。
 
 > **夹具证据由 `python scripts/make_evidence.py` 一条命令重生成。**
@@ -41,7 +42,7 @@
 | **单文件 HTML 报告** | 报告要能直接发出去 | 0 外部引用 | **0 外部引用，含 1.270mm 实测标注线** ✅ | `evidence/sample_report.html` |
 | CLI 真实接入 | 编辑器内建工程+导出网表 | ok=true, 6 器件 | **通过** ✅ | `evidence/live_build_raw.txt` |
 | CLI selftest | 连通性与 API 可调用 | ok=true, 版本非空 | **4.1.93** ✅ | `evidence/selftest_evidence.json` |
-| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **38/38** ✅ | `python scripts/run_tests.py` |
+| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **42/42** ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）
 

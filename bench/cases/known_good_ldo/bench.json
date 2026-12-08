@@ -111,5 +111,5 @@
     }
   ],
   "self_check": "editor netlist matched the spec pin-by-pin",
-  "source_project": "C:\\Users\\vgghj\\Documents\\LCEDA-Pro\\projects\\preflight_bench_known_good_ldo_1796457705848"
+  "source_project": "<本地 LCEDA-Pro>/preflight_bench_known_good_ldo_1796457705848"
 }
