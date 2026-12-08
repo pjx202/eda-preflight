@@ -1,0 +1,17 @@
+{
+  "board": "CyberDuck 低成本桌面级多模态具身智能开发平台（公开开源工程）",
+  "origin": "立创开源硬件平台 OSHWHub 推荐工程，作者 birdd；来源由用户截图确认",
+  "input_file": "P 低成本桌面级多模态具身智能开发平台_2026-12-08.epro2",
+  "input_sha256": "f715109afd46490c5a8a00b7e6c494a1c5bdc4cf67653e89ff446db2c8ed7f80",
+  "input_bytes": 2424933,
+  "distribution": "仓库只保留本工具生成的报告与图形摘录，不分发原始工程文件",
+  "reproduce": "python scripts/preflight.py <该 .epro2 路径> --out <目录> --html",
+  "key_numbers": {
+    "components": 19,
+    "outline_points": 21,
+    "pcb_copper_nets": 25,
+    "blocked_negative_gaps": 14,
+    "findings": 1,
+    "verdict": "findings"
+  }
+}

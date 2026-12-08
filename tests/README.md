@@ -4,10 +4,10 @@
 
 > **夹具来源说明**：`fixtures/real_nfc_pcb/` 是用户提供的课程工程（原题含学校名称），仅作离线几何解析夹具使用，不含第三方商业资料。若权利人希望撤下，可直接删除该目录，几何规则改用 `fixtures/hv_clearance_pcb/` 复现。
 
-> **第三方旧工程证据**：`evidence/bk7258_review/` 取自一块第三方参考设计，仅用于验证「几何证据不足时拒绝出结论」这一门禁行为，不是原创作品展示，也不作为交付案例。README 首屏板图已换成自制的 NFC 工程。该目录保留了原始报告（含第三方料号与几何数据）；若需完全移除，删目录后同步移除依赖它的 3 条断言即可。
+> **开源工程证据**：`evidence/open_platform/` 来自立创开源硬件平台（OSHWHub）公开工程「CyberDuck 低成本桌面级多模态具身智能开发平台」（作者 birdd）。仓库只保存本工具生成的报告与图形摘录，不含原始工程文件；归档 SHA256 与复现命令见 `source.json`。README 首屏两图均出自这块板。
 
-> **本目录全部证据由 `python scripts/make_evidence.py` 一条命令重生成。**
-> 任何一个数字都不是手写的：脚本跑真实夹具、真实解码器、真实 bench、真实闭环，然后把产物写进 `evidence/`。CI 也会跑这条命令。
+> **夹具证据由 `python scripts/make_evidence.py` 一条命令重生成。**
+> 任何一个数字都不是手写的：脚本跑真实夹具、真实解码器、真实 bench、真实闭环，然后把产物写进 `evidence/`。CI 也会跑这条命令。`open_platform/` 例外——它来自公开 `.epro2` 实测，原始工程不入库，SHA256 见 `source.json`。
 
 本目录含**三套真实夹具 + 三块真实编辑器内建的 bench 板**：
 
@@ -31,6 +31,8 @@
 | **R07 跨网络实测（多网络铜板）** | 从 PCB 文件自测两个网络之间的铜箔间距 | 命中且来源=epcb2 | **HV_BUS↔GND 实测 1.27mm < 2.0mm，critical** ✅ | `evidence/hv_clearance.report.json` |
 | **R07 合规对照（同块板）** | 同一块板上的合规网络对不应误报 | total = 0 | **0（HV_AUX↔GND 实测 9.454mm）** ✅ | `evidence/hv_clearance_safe.report.json` |
 | **R07 归属诚实性（真实 NFC 工程）** | 测不出来的量不得编数字 | total=0 且报 unmeasured | **0 / unmeasured** ✅ | `evidence/real_nfc_pcb.report.json` |
+| **开源板几何门禁** | 负间距不得进实测表 | 14 个负值全部拦下 | **14 / 未判定 / 0 处负数字** ✅ | `evidence/open_platform/report.json` + `report.html` |
+| **开源板离板过孔不误报** | 板外安装孔不算高严重度板边缺陷 | 只出中等级板级 finding | **1 条 MEDIUM / R07 / 无位号** ✅ | `evidence/open_platform/report.json` |
 | **零声明路径（3 块板）** | 不填 declared.json 也能审 | total=0 且 auto ≥ 5 | **0 / 0 / 0，auto=6** ✅ | `evidence/*_ldo.stm32.mos.zero_decl.report.json`、`evidence/coverage_matrix.json` |
 | **连通性重建 = 编辑器网表** | 离线几何重建不得与编辑器打架 | 逐网络完全一致 | **一致，pin_contacts=20，ambiguities=0** ✅ | `evidence/connectivity_vs_editor.json` |
 | **假阳性回归台** | 已知合规板任何一条报出来就是 FP | 0 命中 | **3/3 全静默** ✅ | `evidence/bench.json` |
@@ -39,7 +41,7 @@
 | **单文件 HTML 报告** | 报告要能直接发出去 | 0 外部引用 | **0 外部引用，含 1.270mm 实测标注线** ✅ | `evidence/sample_report.html` |
 | CLI 真实接入 | 编辑器内建工程+导出网表 | ok=true, 6 器件 | **通过** ✅ | `evidence/live_build_raw.txt` |
 | CLI selftest | 连通性与 API 可调用 | ok=true, 版本非空 | **4.1.93** ✅ | `evidence/selftest_evidence.json` |
-| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **11/11** ✅ | `python scripts/run_tests.py` |
+| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **35/35** ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）
 

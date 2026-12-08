@@ -1,0 +1,104 @@
+{
+  "ok": true,
+  "tool": "eda-preflight",
+  "generated_at": "2026-12-08T10:47:41.770378+00:00",
+  "project": {
+    "name": "开源多模态具身智能开发平台板",
+    "path": "<临时解包目录>"
+  },
+  "geometry_gate": {
+    "status": "trusted",
+    "cross_net_trusted": false,
+    "board_edge_trusted": true,
+    "nets_reconstructed": 0,
+    "pcb_copper_nets": 25,
+    "negative_gap_count": 14,
+    "outline_points": 21,
+    "reasons": [
+      "引脚级连通图为 0；跨网络结论仅依据 .epcb2 的铜网络属性",
+      "跨网络铜箔边缘间距出现 14 个负值，违反物理不变量，判定为解析失败"
+    ]
+  },
+  "gate": {
+    "blocked": false,
+    "real_netlist_components": 19,
+    "geometry_only": false,
+    "pcb_geometry_source": "<临时解包目录>/pcb/PCB1.epcb2",
+    "rejected_findings": [],
+    "inferred_merged": true,
+    "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
+  },
+  "summary": {
+    "total": 1,
+    "critical": 0,
+    "high": 0,
+    "medium": 1,
+    "low": 0
+  },
+  "verdict": {
+    "state": "findings",
+    "findings": 1,
+    "evaluable_rules": 1,
+    "rejected_conclusions": 0,
+    "geometry_gate": "trusted",
+    "reasons": [],
+    "note": "indeterminate means the board was NOT cleared: evidence was gated or no rule could be evaluated. It is not a pass."
+  },
+  "findings": [
+    {
+      "rule": "R07",
+      "severity": "medium",
+      "confidence": "low",
+      "title": "板框与公司坐标可能不匹配，板边间距未判定",
+      "evidence": {
+        "reported_edge_mm": -34.096,
+        "owner_net": "GND",
+        "owner_kind": "via",
+        "reason": "copper centre lies outside the outline; likely a mounting hole or a coordinate-system mismatch, not a clearance defect",
+        "outline_points": 21,
+        "pcb_bytes": 1255729
+      },
+      "suggestion": "确认板框坐标与焊盘坐标是否同一坐标系，再复测板边间距。",
+      "source": "<epcb2>",
+      "verified_components": []
+    }
+  ],
+  "coverage": {
+    "rules_total": 9,
+    "rules_hit": [
+      "R07"
+    ],
+    "rules_automatically_evaluable": [
+      "R08"
+    ],
+    "rules_evaluable_count": 1,
+    "blocked_by_design_intent": {
+      "R01": [
+        "capacitor dielectric / rated voltage / rail voltage"
+      ],
+      "R02": [
+        "capacitor rated voltage / steady rail voltage"
+      ],
+      "R03": [
+        "Vref / target Vout / divider resistances"
+      ],
+      "R04": [
+        "IC power net (a pin named VDD/VCC/... must be wired)"
+      ],
+      "R05": [
+        "a net that actually reaches a device pin"
+      ],
+      "R06": [
+        "two named domains to compare"
+      ],
+      "R07": [
+        "a high-voltage rail (>60V) and real PCB copper geometry"
+      ],
+      "R09": [
+        "working I_rms and Vds peak (ratings from datasheet)"
+      ]
+    },
+    "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
+  },
+  "questions": []
+}

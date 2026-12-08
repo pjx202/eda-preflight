@@ -542,17 +542,19 @@ def test_rect_outline_keeps_all_points() -> None:
           {"points": points})
 
 
-def test_real_bk7258_review_is_not_a_false_positive() -> None:
-    """A real陌生板 review must not call off-board mounting holes a violation."""
-    ev = ROOT / "tests" / "evidence" / "bk7258_review" / "report.json"
+def test_open_board_off_board_hole_is_not_a_false_positive() -> None:
+    """The open-source board's off-outline via must not become a high-severity violation."""
+    ev = ROOT / "tests" / "evidence" / "open_platform" / "report.json"
     if not ev.exists():
-        check("真实陌生板：报告证据存在", False, "evidence missing")
+        check("开源板：报告证据存在", False, "evidence missing")
         return
     r = json.loads(ev.read_text(encoding="utf-8"))
-    high = [f for f in (r.get("findings") or []) if f.get("severity") == "high"
-            and f.get("rule") == "R07"]
-    check("真实陌生板：离板安装孔不误报为高严重度板边违规",
-          not high, {"high_r07": len(high), "findings": r.get("summary")})
+    findings = [f for f in (r.get("findings") or []) if f.get("rule") == "R07"]
+    high = [f for f in findings if f.get("severity") in ("high", "critical")]
+    via = [f for f in findings if (f.get("evidence") or {}).get("owner_kind") == "via"]
+    check("开源板：离板过孔不误报为高严重度板边违规",
+          bool(findings) and not high and bool(via),
+          {"r07": len(findings), "high": len(high), "via": len(via)})
 
 
 def test_decoder_yageo_and_domestic() -> None:
@@ -581,12 +583,12 @@ def test_negative_gap_is_a_parse_failure() -> None:
     facts = {"pcb_geometry": {
         "cross_net_by_pair": {"A|B": {"edge_mm": -0.406}},
         "copper_by_net": {"A": {"trace": 1}, "B": {"trace": 1}},
-        "measurement_integrity": {"negative_cross_net_gap_count": 309,
+        "measurement_integrity": {"negative_cross_net_gap_count": 14,
                                   "outline_closed": True},
         "outline_points": 4}}
     g = evaluate_geometry_gate(facts, {"nets": {}})
     check("负间距判为解析失败，整表标 unmeasured",
-          g["negative_gap_count"] == 309 and not g["cross_net_trusted"]
+          g["negative_gap_count"] == 14 and not g["cross_net_trusted"]
           and any("解析失败" in r for r in g["reasons"]), g)
 
 
@@ -604,16 +606,16 @@ def test_no_net_evidence_blocks_cross_net_table() -> None:
           not g["cross_net_trusted"] and g["pcb_copper_nets"] == 0, g)
 
 
-def test_real_report_has_no_negative_clearance() -> None:
-    """The published HTML of the real陌生板 must contain zero negative gaps."""
+def test_open_board_report_has_no_negative_clearance() -> None:
+    """The published HTML of the open-source board must contain zero negative gaps."""
     import re
-    h = ROOT / "tests" / "evidence" / "bk7258_review" / "report.html"
+    h = ROOT / "tests" / "evidence" / "open_platform" / "report.html"
     if not h.exists():
-        check("真实板报告无负间距", False, "evidence missing")
+        check("开源板报告无负间距", False, "evidence missing")
         return
     text = h.read_text(encoding="utf-8", errors="replace")
     neg = re.findall(r"-\d+\.\d+\s*mm", text)
-    check("真实板报告：负间距不进表，显示未判定",
+    check("开源板报告：负间距不进表，显示未判定",
           not neg and "跨网络铜箔间距：未判定" in text
           and "板边间距未判定" in text,
           {"negative_gaps": len(neg)})
@@ -621,37 +623,40 @@ def test_real_report_has_no_negative_clearance() -> None:
 
 def test_zero_findings_is_not_a_clean_verdict() -> None:
     """0 findings and 0 decidable conclusions must be different states."""
-    base = ROOT / "tests" / "evidence" / "bk7258_review"
-    rj, h = base / "report.json", base / "report.html"
-    if not (rj.exists() and h.exists()):
-        check("0 条不等于无风险", False, "evidence missing")
-        return
-    r = json.loads(rj.read_text(encoding="utf-8"))
+    from audit import audit
+    facts = {"components": [{"ref": "U1", "description": "generic IC"}],
+             "nets": {"N1": ["U1.1"]}}
+    r = audit(facts, inferred={})
     v = r.get("verdict") or {}
-    text = h.read_text(encoding="utf-8", errors="replace")
-    check("证据门禁未通过时写「本次无可判定结论」，不写「没有发现风险项」",
-          v.get("state") == "indeterminate"
-          and "本次无可判定结论（0 条）" in text
-          and "本次审查没有发现风险项" not in text,
-          {"verdict": v.get("state"),
-           "findings": (r.get("summary") or {}).get("total")})
+    total = (r.get("summary") or {}).get("total")
+    check("没有可评估规则时 0 条写 indeterminate，不写 clear",
+          total == 0 and v.get("state") == "indeterminate" and v.get("findings") == 0,
+          {"verdict": v.get("state"), "findings": total})
 
 
 def test_rejected_board_rule_has_explicit_scope() -> None:
     """A board-level rejected finding must not render as an empty refs list."""
-    base = ROOT / "tests" / "evidence" / "bk7258_review"
-    rj, h = base / "report.json", base / "report.html"
-    if not (rj.exists() and h.exists()):
-        check("板级拦截记录标注无位号", False, "evidence missing")
-        return
-    r = json.loads(rj.read_text(encoding="utf-8"))
-    rej = (r.get("gate") or {}).get("rejected_findings") or []
-    board = [x for x in rej if not (x.get("refs") or [])]
-    text = h.read_text(encoding="utf-8", errors="replace")
+    from report_html import render
+    report = {
+        "summary": {"total": 0, "critical": 0, "high": 0, "medium": 0, "low": 0},
+        "findings": [],
+        "coverage": {"rules_total": 9, "rules_hit": [],
+                     "rules_automatically_evaluable": [], "rules_evaluable_count": 0,
+                     "blocked_by_design_intent": {}},
+        "geometry_gate": {"status": "unmeasured", "cross_net_trusted": False,
+                          "board_edge_trusted": False, "pcb_copper_nets": 0,
+                          "negative_gap_count": 0, "reasons": ["证据不足"]},
+        "verdict": {"state": "indeterminate", "findings": 0, "evaluable_rules": 0,
+                    "rejected_conclusions": 1, "geometry_gate": "unmeasured",
+                    "reasons": ["证据不足"], "note": ""},
+        "gate": {"rejected_findings": [
+            {"rule": "R07", "scope": "board", "refs": [], "reason": "证据不足"}]},
+        "questions": [],
+    }
+    h = render({"components": [], "pcb_geometry": {}}, report, {}, {},
+               "t", "facts.json", "report.json")
     check("板级拦截记录显式写「板级（无位号）」",
-          bool(board) and all(x.get("scope") == "board" for x in board)
-          and "板级（无位号）" in text,
-          {"board_rejections": len(board), "scope": [x.get("scope") for x in board]})
+          "板级（无位号）" in h, {"scope": "board"})
 
 
 def test_duplicate_pcb_view_is_not_stacked() -> None:
@@ -715,11 +720,11 @@ def main() -> int:
                test_l1_unverified_codes_are_not_decoded,
                test_epro2_archive_input,
                test_rect_outline_keeps_all_points,
-               test_real_bk7258_review_is_not_a_false_positive,
+               test_open_board_off_board_hole_is_not_a_false_positive,
                test_decoder_yageo_and_domestic,
                test_negative_gap_is_a_parse_failure,
                test_no_net_evidence_blocks_cross_net_table,
-               test_real_report_has_no_negative_clearance,
+               test_open_board_report_has_no_negative_clearance,
                test_zero_findings_is_not_a_clean_verdict,
                test_rejected_board_rule_has_explicit_scope,
                test_duplicate_pcb_view_is_not_stacked,
