@@ -97,7 +97,12 @@ def harvest(project: Path, out: Path) -> dict[str, Any]:
                 call(CLI, ["session", "close", session])
             except Exception:
                 pass
-        code.unlink(missing_ok=True)
+        # On Windows the CLI may still hold the temp .js open for a moment.
+        # A failed cleanup must never turn a successful harvest into an error.
+        try:
+            code.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def main() -> int:
