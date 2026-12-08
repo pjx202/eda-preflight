@@ -8,7 +8,9 @@
 
 **参赛话题**：#嘉立创EDA AI生态热身赛
 
-![真实陌生板 BK7258 报告中的板图（报告内嵌 SVG 原样摘录）](docs/report-preview.svg)
+| 数据：真实板图（报告内嵌 SVG 原样摘录） | 成品：结论区 + 门禁区（真实报告截图） |
+|:---:|:---:|
+| ![BK7258 板图](docs/report-preview.svg) | ![结论与门禁](docs/report-verdict.png) |
 
 **15 秒复现**：
 
@@ -55,7 +57,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 ```bash
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill；命令行用法见下
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 31/31
+python scripts/run_tests.py                       # 期望 33/33
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 
@@ -99,7 +101,7 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 | 料号解码器 | 三星 CL 5/5 与真实器件库逐项一致（`decoder_check.json`）；国巨/国产 3/3 断言 |
 | 闭环复验 | 改参数 before 3 → after 2，需改板项进 `board_edits_needed` |
 | HTML 报告 | 单文件、0 外部引用、SVG 含 1.270mm 实测标注线 |
-| 机械断言 | **31/31**（`scripts/run_tests.py`），含负间距/网络数门禁 |
+| 机械断言 | **33/33**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截显式标注 |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 

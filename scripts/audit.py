@@ -586,12 +586,12 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
 
     if unmeasured:
         for u in unmeasured:
-            rejected.append({"rule": u["rule"], "refs": [],
+            rejected.append({"rule": u["rule"], "refs": [], "scope": "board",
                              "reason": "unmeasured: " + u["reason"],
                              "net_hv": u.get("net_hv"), "net_lv": u.get("net_lv")})
 
     if geo and not ggate["board_edge_trusted"]:
-        rejected.append({"rule": "R07", "refs": [],
+        rejected.append({"rule": "R07", "refs": [], "scope": "board",
                          "reason": "unmeasured: 板框未闭合或证据不足，板边间距未判定"})
 
     for sheet in facts.get("sheets", []):
@@ -671,6 +671,33 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     else:
         auto_rules = hit
         blocked = {}
+    # "0 findings" is not the same statement as "nothing was decidable".
+    # Keep the distinction in the data, so the HTML cannot silently collapse
+    # a gated, unevaluated board into a clean bill of health.
+    gate_reasons: list[str] = []
+    if ggate.get("status") == "unmeasured":
+        gate_reasons.extend(ggate.get("reasons") or [])
+    if inferred is not None and not auto_rules:
+        gate_reasons.append("没有可自动评估的规则，0 条不代表通过")
+    if rejected:
+        gate_reasons.append(f"{len(rejected)} 条结论被证据门禁拦下，未参与结论")
+    if findings:
+        verdict_state = "findings"
+    elif gate_reasons:
+        verdict_state = "indeterminate"
+    else:
+        verdict_state = "clear"
+    verdict = {
+        "state": verdict_state,
+        "findings": len(findings),
+        "evaluable_rules": len(auto_rules),
+        "rejected_conclusions": len(rejected),
+        "geometry_gate": ggate.get("status"),
+        "reasons": gate_reasons,
+        "note": "indeterminate means the board was NOT cleared: evidence was "
+                "gated or no rule could be evaluated. It is not a pass.",
+    }
+
     return {
         "ok": True, "tool": "eda-preflight",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -686,6 +713,7 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         "summary": {"total": len(findings),
                     **{s: sum(1 for f in findings if f["severity"] == s)
                        for s in ("critical", "high", "medium", "low")}},
+        "verdict": verdict,
         "findings": findings,
         "coverage": {
             "rules_total": rules_total,

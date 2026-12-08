@@ -384,6 +384,7 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                      '</div></section>')
 
     # ---------- findings ----------
+    verdict = report.get("verdict") or {}
     if findings:
         fcards = []
         for f in findings:
@@ -417,11 +418,19 @@ def render(facts: dict[str, Any], report: dict[str, Any],
             fc += "</div></div>"
             fcards.append(fc)
         body = "".join(fcards)
+        verdict_tag = f"{len(findings)} 条"
+    elif verdict.get("state") == "indeterminate":
+        why = "；".join(str(x) for x in (verdict.get("reasons") or [])[:3])
+        body = ('<p class="empty"><b>本次无可判定结论（0 条）。</b>'
+                '这不等于"板子没有问题"：证据门禁未通过，或没有规则能被评估，'
+                '0 条只表示没有产出结论。' + esc(why) + '</p>')
+        verdict_tag = "0 条 · 无可判定结论"
     else:
         body = ('<p class="empty">本次审查没有发现风险项。'
                 '注意：这只覆盖上面「已评估」的规则，未评估的规则不等于通过。</p>')
+        verdict_tag = f"{len(findings)} 条"
     parts.append(f'<section class="card"><h2>审查结论'
-                 f'<span class="tag">{len(findings)} 条</span></h2>'
+                 f'<span class="tag">{verdict_tag}</span></h2>'
                  f'<div class="body">{body}</div></section>')
 
     # ---------- questions ----------
@@ -437,16 +446,23 @@ def render(facts: dict[str, Any], report: dict[str, Any],
 
     # ---------- gate ----------
     if rejected:
+        def ref_cell(r: dict[str, Any]) -> str:
+            refs = r.get("refs") or []
+            if refs:
+                return esc("、".join(str(x) for x in refs))
+            return "板级（无位号）" if r.get("scope") == "board" else "—"
+
         rows = "".join(
             f"<tr><td><code>{esc(r.get('rule'))}</code></td>"
-            f"<td>{esc(r.get('refs'))}</td>"
+            f"<td>{ref_cell(r)}</td>"
             f"<td>{esc(r.get('reason'))}</td></tr>" for r in rejected)
         parts.append(f'<section class="card"><h2>门禁拦下的结论'
                      f'<span class="tag">{len(rejected)} 条</span></h2><div class="body">'
                      '<table><thead><tr><th>规则</th><th>涉及位号</th><th>拦截原因</th>'
                      f'</tr></thead><tbody>{rows}</tbody></table>'
                      '<p class="note">这些结论没有被输出：位号在真实网表里不存在、'
-                     '器件真实类型与声明矛盾、或声明与真实连通性冲突。</p></div></section>')
+                     '器件真实类型与声明矛盾、声明与真实连通性冲突；'
+                     '或几何证据未通过门禁（此时为板级规则，无位号）。</p></div></section>')
 
     # ---------- components ----------
     comps = facts.get("components") or []

@@ -619,6 +619,41 @@ def test_real_report_has_no_negative_clearance() -> None:
           {"negative_gaps": len(neg)})
 
 
+def test_zero_findings_is_not_a_clean_verdict() -> None:
+    """0 findings and 0 decidable conclusions must be different states."""
+    base = ROOT / "tests" / "evidence" / "bk7258_review"
+    rj, h = base / "report.json", base / "report.html"
+    if not (rj.exists() and h.exists()):
+        check("0 条不等于无风险", False, "evidence missing")
+        return
+    r = json.loads(rj.read_text(encoding="utf-8"))
+    v = r.get("verdict") or {}
+    text = h.read_text(encoding="utf-8", errors="replace")
+    check("证据门禁未通过时写「本次无可判定结论」，不写「没有发现风险项」",
+          v.get("state") == "indeterminate"
+          and "本次无可判定结论（0 条）" in text
+          and "本次审查没有发现风险项" not in text,
+          {"verdict": v.get("state"),
+           "findings": (r.get("summary") or {}).get("total")})
+
+
+def test_rejected_board_rule_has_explicit_scope() -> None:
+    """A board-level rejected finding must not render as an empty refs list."""
+    base = ROOT / "tests" / "evidence" / "bk7258_review"
+    rj, h = base / "report.json", base / "report.html"
+    if not (rj.exists() and h.exists()):
+        check("板级拦截记录标注无位号", False, "evidence missing")
+        return
+    r = json.loads(rj.read_text(encoding="utf-8"))
+    rej = (r.get("gate") or {}).get("rejected_findings") or []
+    board = [x for x in rej if not (x.get("refs") or [])]
+    text = h.read_text(encoding="utf-8", errors="replace")
+    check("板级拦截记录显式写「板级（无位号）」",
+          bool(board) and all(x.get("scope") == "board" for x in board)
+          and "板级（无位号）" in text,
+          {"board_rejections": len(board), "scope": [x.get("scope") for x in board]})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -646,7 +681,9 @@ def main() -> int:
                test_decoder_yageo_and_domestic,
                test_negative_gap_is_a_parse_failure,
                test_no_net_evidence_blocks_cross_net_table,
-               test_real_report_has_no_negative_clearance):
+               test_real_report_has_no_negative_clearance,
+               test_zero_findings_is_not_a_clean_verdict,
+               test_rejected_board_rule_has_explicit_scope):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

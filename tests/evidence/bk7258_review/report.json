@@ -1,7 +1,7 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-08T09:58:26.823666+00:00",
+  "generated_at": "2026-12-08T10:11:31.213491+00:00",
   "project": {
     "name": "eda_harvested",
     "path": "C:\\Users\\vgghj\\AppData\\Local\\Temp\\eda_harvested"
@@ -29,6 +29,7 @@
       {
         "rule": "R07",
         "refs": [],
+        "scope": "board",
         "reason": "unmeasured: 板框未闭合或证据不足，板边间距未判定"
       }
     ],
@@ -41,6 +42,20 @@
     "high": 0,
     "medium": 0,
     "low": 0
+  },
+  "verdict": {
+    "state": "indeterminate",
+    "findings": 0,
+    "evaluable_rules": 1,
+    "rejected_conclusions": 1,
+    "geometry_gate": "unmeasured",
+    "reasons": [
+      "引脚级连通图为 0；跨网络结论仅依据 .epcb2 的铜网络属性",
+      "跨网络铜箔边缘间距出现 309 个负值，违反物理不变量，判定为解析失败",
+      "板框只有 3 点或未闭合，板边间距未判定",
+      "1 条结论被证据门禁拦下，未参与结论"
+    ],
+    "note": "indeterminate means the board was NOT cleared: evidence was gated or no rule could be evaluated. It is not a pass."
   },
   "findings": [],
   "coverage": {
