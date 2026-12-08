@@ -76,6 +76,14 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                     "blocked_by_design_intent": {},
                     "note": "No project files: nothing could be evaluated.",
                 },
+                "verdict": {
+                    "state": "indeterminate", "findings": 0, "evaluable_rules": 0,
+                    "rejected_conclusions": 0, "geometry_gate": "no_geometry",
+                    "reasons": ["这个目录里没有原理图、网表或 PCB 几何，"
+                                "没有任何东西被检查过"],
+                    "note": "Nothing was read, so nothing was cleared. This is an "
+                            "input error, not a pass.",
+                },
                 "questions": [],
                 "gate": {"blocked": True,
                 "reason": "No components in real editor netlist and no real PCB geometry; refusing to emit findings from declarations alone."}}
@@ -681,6 +689,14 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         gate_reasons.extend(ggate.get("reasons") or [])
     if inferred is not None and not auto_rules:
         gate_reasons.append("没有可自动评估的规则，0 条不代表通过")
+    # A board where most rules never got their numbers is NOT cleared. Saying
+    # "clear" here would be the exact claim this project exists to refuse: the
+    # report would read "no risk" when 8 of 9 rules were never checked.
+    if blocked and not findings:
+        gate_reasons.append(
+            f"只评估了 {len(auto_rules)}/{rules_total} 条规则，"
+            f"另外 {len(blocked)} 条缺设计意图（{', '.join(sorted(blocked))}）未评估，"
+            "不能据此判为无风险")
     if rejected:
         gate_reasons.append(f"{len(rejected)} 条结论被证据门禁拦下，未参与结论")
     if findings:

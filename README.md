@@ -15,13 +15,24 @@
 **左图证明什么**：这是从 `.epcb2` 真实 bbox 画出的诊断图：OUTLINE 主环 `x[-721,696]`、铜箔 `x[-94,4013]`，交集为空、铜中心落在框外——所以板边间距判 `unmeasured`，不拿假板框算 `-34mm`。同一份文件里 7 个 OUTLINE 图元（主环/R 矩形/4 个圆孔）也从未被拼成一个多边形。
 **右图证明什么**：同一块开源板：`0 条 · 无可判定结论`（`indeterminate`），门禁区记下 R07「板级（无位号）」的具体原因；「1/9 条规则自动评估」与「未经检验不等于通过」同时可见。原始工程不进仓库，证据只有本报告与诊断图。
 
-**15 秒复现**：
+**30 秒复现**（两条命令：先看一条真风险，再看证据不足时长什么样）：
 
 ```bash
 git clone https://github.com/pjx202/eda-preflight.git && cd eda-preflight
-python scripts/preflight.py tests/fixtures/hv_clearance_pcb --html
-# 打开 _preflight/report.html
+
+# ① 带设计意图 → 1 条 critical：HV_BUS↔GND 实测 1.27mm < 要求 2.0mm
+python scripts/preflight.py tests/fixtures/hv_clearance_pcb \
+  --declared tests/fixtures/hv_clearance_pcb/declared_hv.json --html
+# 打开 ./hv_clearance_pcb_preflight/report.html
+
+# ② 同一块板，不给设计意图 → indeterminate（只评估 1/9 条），不是"没风险"
+python scripts/preflight.py tests/fixtures/hv_clearance_pcb --html --out hv_no_declared
+# 打开 ./hv_no_declared/report.html，两份报告可以并排看
 ```
+
+产物落在**当前目录**的 `./<工程名>_preflight/`，不会写进你的工程目录（`.eprj3` 与编辑器双向同步，工具全程只读）。
+
+`verdict.state` 的三种取值只有三种含义：`findings` 有风险、`indeterminate` 证据不足未判定、`clear` **九条规则全部评估过且都没命中**——最后一种在缺设计意图的板上不会出现，这是故意的。
 
 ## 一句话说明
 
@@ -62,7 +73,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 ```bash
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill（Windows: %USERPROFILE%\.workbuddy\skills\）
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 43/43
+python scripts/run_tests.py                       # 期望 45/45
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 
@@ -122,7 +133,7 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 | 料号解码器 | 三星 CL 5/5 与真实器件库逐项一致（`decoder_check.json`）；国巨/国产 3/3 断言 |
 | 闭环复验 | 改参数 before 3 → after 2，需改板项进 `board_edits_needed` |
 | HTML 报告 | 单文件、0 外部引用、SVG 含 1.270mm 实测标注线 |
-| 机械断言 | **43/43**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、板框覆盖率门禁、报告不泄漏本机路径 |
+| 机械断言 | **45/45**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、板框覆盖率门禁、报告不泄漏本机路径、无工程文件必须报错、部分评估不判 clear |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 

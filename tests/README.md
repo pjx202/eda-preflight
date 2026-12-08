@@ -2,6 +2,14 @@
 
 所有数字均来自 `evidence/` 下已落盘的 JSON，不是手算或预估。
 
+> **case1 / case2 / case3 怎么跑**：这三个目录里**只有 `declared.json`（设计意图），没有原理图**，它们的输入是 `fixtures/live_project` 的真实网表。两步走：
+> ```bash
+> python scripts/extract.py tests/fixtures/live_project --out live.facts.json
+> python scripts/audit.py --facts live.facts.json \
+>   --declared tests/case2_unsafe/declared.json --out case2.report.json
+> ```
+> 把 `tests/case2_unsafe` 直接传给 `preflight.py` 会被**明确拒绝**（目录里没有工程文件），不会静默输出「0 条」。
+
 > **夹具来源说明**：`fixtures/real_nfc_pcb/` 是用户提供的课程工程（原题含学校名称），仅作离线几何解析夹具使用，不含第三方商业资料。若权利人希望撤下，可直接删除该目录，几何规则改用 `fixtures/hv_clearance_pcb/` 复现。
 
 > **4.1.126 单文件归档证据**：`evidence/open_platform_126/summary.json` 记录的是一块编辑器 4.1.126 的单文件 `.epru` 工程实测读数（238 个文档、1065 个从封装库展开的焊盘、66 个负间距 → 整表未判定）。不含位号、料号、几何文件或本地路径。
@@ -42,7 +50,7 @@
 | **单文件 HTML 报告** | 报告要能直接发出去 | 0 外部引用 | **0 外部引用，含 1.270mm 实测标注线** ✅ | `evidence/sample_report.html` |
 | CLI 真实接入 | 编辑器内建工程+导出网表 | ok=true, 6 器件 | **通过** ✅ | `evidence/live_build_raw.txt` |
 | CLI selftest | 连通性与 API 可调用 | ok=true, 版本非空 | **4.1.93** ✅ | `evidence/selftest_evidence.json` |
-| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **43/43** ✅ | `python scripts/run_tests.py` |
+| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **45/45** ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）
 

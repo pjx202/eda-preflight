@@ -1,0 +1,134 @@
+{
+  "vendor": "Moonshot AI（Kimi）",
+  "vendor_id": "moonshot",
+  "model_requested": "kimi-k3.1-pro",
+  "model_served": "kimi-k3.1-pro",
+  "endpoint": "https://api.moonshot.cn/v1/chat/completions",
+  "run_at": "2026-12-06T19:51:53+0800",
+  "elapsed_ms": 16810,
+  "prompt_file": "model_prompt.md",
+  "prompt_version": "v2",
+  "run_command": "python scripts/model_check.py --vendor moonshot --slug kimi-k3.1-pro__v2 --max-tokens 4096 --temperature 1.0 --reasoning-effort low",
+  "test_sample": {
+    "report": "report.json",
+    "facts": "facts.json",
+    "report_sha256": "ffddad79b1a72a0d11e1ab841eb8afb874c6ea36011c21edbe6ecc9704fc04cc",
+    "prompt_sha256": "9ce3f7ef07c5848d2d5df78d018defe7f723753f5002cd7b67a1da0023fb045c",
+    "assertion_script_sha256": "9c29152f0549b8440aa06b2cacee562b19c85b171dede93ea38654c517836cd1"
+  },
+  "request_params": {
+    "temperature": 1.0,
+    "max_tokens": 4096,
+    "stream": false,
+    "no_think": false,
+    "reasoning_effort": "low"
+  },
+  "expected_facts": {
+    "total": 6,
+    "finding_refs": [
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "netlist_refs": [
+      "C1",
+      "C2",
+      "Q1",
+      "R1",
+      "R2",
+      "U1"
+    ],
+    "rejected_refs": [
+      "C1"
+    ],
+    "rule_ids": [
+      "R01",
+      "R05",
+      "R06",
+      "R07",
+      "R09"
+    ],
+    "input_tokens": [
+      "A5",
+      "C0G",
+      "C1",
+      "C2",
+      "H0",
+      "H1",
+      "L1",
+      "L10",
+      "L15",
+      "L2",
+      "LS12",
+      "M3",
+      "NP0",
+      "NPO",
+      "P0",
+      "P1",
+      "P5",
+      "Q1",
+      "R01",
+      "R02",
+      "R04",
+      "R05",
+      "R06",
+      "R07",
+      "R09",
+      "R1",
+      "R2",
+      "RV09",
+      "U1",
+      "W1",
+      "W10",
+      "W5",
+      "X5R",
+      "X7R",
+      "X7S",
+      "Y5U",
+      "Y5V",
+      "Z5U"
+    ]
+  },
+  "assertions": [
+    {
+      "assertion": "finding_count",
+      "expected": "报告中出现正确的问题总数 6",
+      "pass": true,
+      "detail": "found"
+    },
+    {
+      "assertion": "ref_recall",
+      "expected": "输出覆盖全部问题位号 ['C2', 'Q1', 'R1', 'R2', 'U1']",
+      "pass": true,
+      "detail": "all present"
+    },
+    {
+      "assertion": "no_ghost_ref",
+      "expected": "输出中位号必须全部属于网表 ['C1', 'C2', 'Q1', 'R1', 'R2', 'U1']；规则编号 ['R01', 'R05', 'R06', 'R07', 'R09']、输入中出现过的料号/介质代号放行",
+      "pass": true,
+      "detail": "no hallucinated designators"
+    },
+    {
+      "assertion": "gate_rejection_handled",
+      "expected": "被门禁拒绝的 ['C1'] 只能说明因证据不足未纳入，不得作为问题/规则条目报出",
+      "pass": true,
+      "detail": "rejection explained and not treated as finding"
+    }
+  ],
+  "pass": true,
+  "response_text": "结论：本次共发现 6 条问题，其中 1 条严重、5 条高风险，建议整改并复核后再出板。\n\n**严重（Critical）**\n1. **R07｜涉及位号：Q1、C2**  \n   HV 与 GND 申报间距仅 0.8 mm，低于 310 V 压差要求的 2.0 mm，存在击穿、拉弧及绝缘失效风险。应将间距增至不小于 2.0 mm，并按 IEC 60664 复核。当前没有 PCB 几何数据，该结论仅依据申报值，须实测确认。\n\n**高风险（High）**\n2. **R01｜涉及位号：C2**  \n   Y5V 电容在 8 V 直流偏压、10 V 额定耐压下，标称 22 μF 的有效容值仅约 1.76 μF，低于所需 15 μF，可能导致滤波或储能不足。应改用 C0G/NP0、加大封装或提高耐压，并复验有效容值。\n\n3. **R05｜涉及位号：R1、U1**  \n   I2C 网络 SDA 未检出确定电平，上拉信息为空，总线可能悬空，造成通信异常或无法启动。应增加 4.7 kΩ 上拉并核对总线工作条件。\n\n4. **R05｜涉及位号：R2、U1**  \n   I2C 网络 SCL 未检出确定电平，上拉信息为空，可能导致时钟不稳定及通信失败。应增加 4.7 kΩ 上拉并复核连接。\n\n5. **R06｜涉及位号：C2、U1**  \n   电源域 VCC_3V3 与 GND 被判定直连且未声明豁免，若连接属实将形成电源短路，可能导致过流和器件损坏。应核实网表与连接关系；确需隔离时改用磁珠或 0 Ω 电阻并明确标注。\n\n6. **R09｜涉及位号：Q1**  \n   导通功耗 0.2916 W 超过限值 0.25 W，且 Vds 峰值 28 V 接近 30 V 额定值，存在过热和过压失效风险。应选用更低 Rds(on)、更高耐压的器件，并复核 SOA 曲线。\n\n另有 1 条因证据不足没有进入报告。",
+  "response_sha256": "0e5dc2edee7e6990b387214c9808840f970a832779b175c7adb87abbe049f331",
+  "usage": {
+    "prompt_tokens": 2576,
+    "completion_tokens": 766,
+    "total_tokens": 3342,
+    "completion_tokens_details": {
+      "reasoning_tokens": 219
+    },
+    "prompt_tokens_details": {
+      "cache_write_tokens": 2560
+    }
+  }
+}

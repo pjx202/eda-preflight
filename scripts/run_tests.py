@@ -878,6 +878,43 @@ def test_report_scrubs_local_paths() -> None:
           {"hit_user": "someone" in html, "hit_temp": "AppData" in html})
 
 
+def test_preflight_refuses_a_folder_without_a_project() -> None:
+    """A folder holding only declared.json must fail loudly, never report 0 findings."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "preflight.py"),
+                            str(ROOT / "tests" / "case2_unsafe"),
+                            "--out", td], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+    err = (r.stderr or "") + (r.stdout or "")
+    check("没有工程文件的目录被明确拒绝（不静默输出 0 条）",
+          r.returncode == 2 and "输入不成立" in err,
+          {"rc": r.returncode, "err": err[:120]})
+
+
+def test_partial_coverage_is_not_called_clear() -> None:
+    """1 of 9 rules evaluated must not be summed up as 'no risk'."""
+    import json as _json
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        r = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "preflight.py"),
+             str(ROOT / "tests" / "fixtures" / "hv_clearance_pcb"),
+             "--out", td], capture_output=True, text=True,
+            encoding="utf-8", errors="replace")
+        rep = Path(td) / "report.json"
+        if not rep.exists():
+            check("只评估 1/9 条时不判 clear", False, (r.stderr or "")[:160])
+            return
+        v = (_json.loads(rep.read_text(encoding="utf-8")).get("verdict") or {})
+    reasons = " ".join(v.get("reasons") or [])
+    check("只评估 1/9 条时不判 clear，写 indeterminate 并列出未评估规则",
+          v.get("state") == "indeterminate" and "只评估了" in reasons,
+          {"state": v.get("state"), "reasons": reasons[:120]})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -917,7 +954,9 @@ def main() -> int:
                test_fill_rect_primitive_is_not_read_as_coordinates,
                test_pad_net_string_id_expands_footprint_pads,
                test_outline_coverage_gate_withholds_board_edge,
-               test_report_scrubs_local_paths):
+               test_report_scrubs_local_paths,
+               test_preflight_refuses_a_folder_without_a_project,
+               test_partial_coverage_is_not_called_clear):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

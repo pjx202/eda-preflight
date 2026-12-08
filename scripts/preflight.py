@@ -60,7 +60,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight end-to-end audit")
     ap.add_argument("project", help="project folder (.eprj3), fixture folder, "
                                     "or V3 .epro2 archive")
-    ap.add_argument("--out", default=None, help="output folder (default: <project>/_preflight)")
+    ap.add_argument("--out", default=None,
+                    help="output folder (default: ./<project-name>_preflight, "
+                         "never inside the project)")
     ap.add_argument("--declared", help="optional declaration JSON (optional!)")
     ap.add_argument("--library", help="optional library.json from library_lookup.py")
     ap.add_argument("--html", action="store_true", help="also render the HTML report")
@@ -87,7 +89,7 @@ def main() -> int:
         temp_ctx = tempfile.TemporaryDirectory(prefix="eda-preflight-epro2-")
         source_archive = given
         project = unpack(given, Path(temp_ctx.name))
-        default_out = given.parent / f"{given.stem}_preflight"
+        default_out = Path.cwd() / f"{given.stem}_preflight"
     elif given.is_file() and given.suffix.lower() in {".eprj2", ".epro"}:
         print(json.dumps({
             "ok": False,
@@ -99,7 +101,9 @@ def main() -> int:
         return 2
     else:
         project = given
-        default_out = given / "_preflight"
+        # Never write inside the user's project: .eprj3 is two-way synced with
+        # the editor and a stray folder there is both surprising and unsafe.
+        default_out = Path.cwd() / f"{given.name}_preflight"
 
     out_dir = Path(args.out).resolve() if args.out else default_out
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -118,6 +122,31 @@ def main() -> int:
     if not ok:
         print(json.dumps({"ok": False, "stage": "extract", "error": err},
                          ensure_ascii=False), file=sys.stderr)
+        return 2
+
+    # A folder that yields no netlist and no geometry is an INPUT ERROR, not a
+    # clean board. Producing "0 findings" from it would be the single most
+    # misleading thing this tool could do, so refuse before auditing.
+    try:
+        _fx = json.loads(facts.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        _fx = {}
+    _comps = _fx.get("components") or []
+    _pads = (_fx.get("pcb_geometry") or {}).get("pads") or []
+    _nets = _fx.get("nets") or {}
+    if not _comps and not _pads and not _nets:
+        has_decl = any(p.name.startswith("declared") and p.suffix == ".json"
+                       for p in (project.iterdir() if project.is_dir() else []))
+        hint = ("目录里只有 declared.json，声明不能单独作为输入。"
+                if has_decl else "")
+        print(json.dumps({
+            "ok": False,
+            "stage": "extract",
+            "error": ("这个目录里没有原理图、网表或 PCB 几何，没有任何东西被检查过。"
+                      "这不是「没发现风险」，是输入不成立。" + hint +
+                      "请传入 .eprj3 工程目录，或 .epro2 归档文件。"),
+            "given": str(given),
+        }, ensure_ascii=False), file=sys.stderr)
         return 2
 
     ok, detail, err = stage("connectivity", [py, str(SCRIPTS / "connectivity.py"),

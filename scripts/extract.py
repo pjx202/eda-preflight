@@ -494,13 +494,15 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             # bounding box adds up to 41% of phantom copper at the corners and
             # turns a legal 0.15mm clearance into a "negative" gap.
             copper.append({"kind": "pad", "net": c["net"], "num": c.get("num"),
-                           "layer": c.get("layer"),
+                           "layer": c.get("layer"), "shape": shape,
+                           "width": w, "height": h,
                            "x": x, "y": y, "half_width": hw,
                            "edge_segs": False,
                            "segs": [(x, y, x, y)]})
             continue
         copper.append({"kind": "pad", "net": c["net"], "num": c.get("num"),
-                       "layer": c.get("layer"),
+                       "layer": c.get("layer"), "shape": shape,
+                       "width": w, "height": h,
                        "x": x, "y": y, "half_width": max(hw, hh),
                        # segs already trace the copper EDGE; subtracting the
                        # half-width again would double-count it.
@@ -609,13 +611,24 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             edge_mil, pa, pb = _gap(a, b)
             if edge_mil is None:
                 continue
-            pairs.append({"a": {"kind": a["kind"], "net": a["net"], "num": a.get("num")},
-                          "b": {"kind": b["kind"], "net": b["net"], "num": b.get("num")},
+            pairs.append({"a": {"kind": a["kind"], "net": a["net"], "num": a.get("num"),
+                                "layer": a.get("layer"),
+                                "shape": a.get("shape"), "w": a.get("width"),
+                                "h": a.get("height")},
+                          "b": {"kind": b["kind"], "net": b["net"], "num": b.get("num"),
+                                "layer": b.get("layer"),
+                                "shape": b.get("shape"), "w": b.get("width"),
+                                "h": b.get("height")},
                           "edge_mil": round(edge_mil, 2),
                           "edge_mm": round(edge_mil * 0.0254, 3),
                           "pa": [round(pa[0], 2), round(pa[1], 2)] if pa else None,
                           "pb": [round(pb[0], 2), round(pb[1], 2)] if pb else None})
     pairs.sort(key=lambda p: p["edge_mil"])
+
+    # A negative gap is either a real conflict or a parsing error, and a bare
+    # count cannot tell them apart. Keep the offending pairs verbatim so the
+    # reader can group them by copper type / layer / shape and see the pattern.
+    pairs_negative = [p for p in pairs if p["edge_mil"] < 0][:400]
 
     # Per-net-pair minimum, so a rule can ask "how far is net A from net B?"
     by_pair: dict[str, dict[str, Any]] = {}
@@ -729,6 +742,7 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         outline_area += x1 * y2 - x2 * y1
     integrity = {
         "negative_cross_net_gap_count": sum(1 for p in pairs if p["edge_mil"] < 0),
+        "negative_cross_net_gap_pairs": pairs_negative,
         "outline_unique_points": len(unique_outline),
         "outline_closed": bool(main_ring
                                and _ring_is_closed(main_ring)
