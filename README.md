@@ -60,9 +60,9 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 ## 30 秒复现
 
 ```bash
-cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill；命令行用法见下
+cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill（Windows: %USERPROFILE%\.workbuddy\skills\）
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 42/42
+python scripts/run_tests.py                       # 期望 43/43
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 
@@ -70,14 +70,28 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 
 **不联网也能跑**：9 条规则是纯规则引擎，不需要网络或任何 API key；LLM 只用于解释与追问，模型挂了规则结论照旧。
 
-## 作为 Agent 使用
+## 作为 Agent Skill 使用（推荐路径）
 
-`SKILL.md` 把本工具声明为 WorkBuddy Skill，调用边界固定：
+用法是**说一句话**，不需要知道有 Python、有脚本、有命令行：
+
+```
+1. 把本仓库放到 Agent 的 skills 目录
+   macOS/Linux : cp -r eda-preflight ~/.workbuddy/skills/
+   Windows     : xcopy /E /I eda-preflight %USERPROFILE%\.workbuddy\skills\eda-preflight
+2. 对 Agent 说：「用 eda-preflight 检查 D:\work\我的板.eprj3」
+   （也可以说「这块板出板前有什么风险」，触发词见 SKILL.md 的 description）
+3. Agent 跑完 CLI，把 report.html 路径和「本板可自动评估 N/9 条」一起回给你
+```
+
+Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SKILL.md`](SKILL.md)；它不新增任何能力，只是把上面的 CLI 调用包成对话入口。
+
+### 调用边界（`SKILL.md` 固定）
 
 - **输入**：`.eprj3` 目录 / `.epro2` 归档 / 旧版 `.eprj2`（先走 `harvest_eprj2.py`）。
 - **输出**：`report.json`（结论）、`report.html`（人读）、`fixes.json`（改版清单）。
 - **不作弊**：不手工补位号、不替用户填设计意图；缺证据写 `unmeasured`，只问一个精准问题。
 - **可回查**：每条 finding 带 `measurement_basis` 与复现命令。
+- **不碰工程**：全程只读，任何产物写到独立工作目录。
 
 官方专用 Agent 开放后，适配只在输入层（工程来源），规则与证据门禁不变。
 
@@ -108,7 +122,7 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 | 料号解码器 | 三星 CL 5/5 与真实器件库逐项一致（`decoder_check.json`）；国巨/国产 3/3 断言 |
 | 闭环复验 | 改参数 before 3 → after 2，需改板项进 `board_edits_needed` |
 | HTML 报告 | 单文件、0 外部引用、SVG 含 1.270mm 实测标注线 |
-| 机械断言 | **42/42**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、板框覆盖率门禁 |
+| 机械断言 | **43/43**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、板框覆盖率门禁、报告不泄漏本机路径 |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 

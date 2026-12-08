@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -117,6 +118,29 @@ SVG_W = 1000
 
 def esc(x: Any) -> str:
     return html.escape(str(x if x is not None else ""))
+
+
+_HOME_RE = re.compile(r"^(?:[A-Za-z]:\\Users\\[^\\]+|/home/[^/]+|/Users/[^/]+)", re.I)
+_TEMP_RE = re.compile(
+    r"(?:[A-Za-z]:\\Users\\[^\\]+\\AppData\\Local\\Temp|/tmp|/var/folders/[^/]+/[^/]+/T)",
+    re.I)
+
+
+def display_path(p: Any) -> str:
+    """报告会被公开分发：把本机绝对路径里的用户名与临时目录名压成占位符。
+
+    只改显示，不改语义 —— 读文件仍然用真实路径。
+    """
+    s = str(p if p is not None else "")
+    if not s:
+        return s
+    m = _TEMP_RE.search(s)
+    if m:
+        return "<临时目录>" + s[m.end():]
+    m = _HOME_RE.search(s)
+    if m:
+        return "<用户目录>" + s[m.end():]
+    return s
 
 
 def net_colors(nets: list[str]) -> dict[str, str]:
@@ -485,8 +509,8 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     gate_word = {"trusted": "通过", "unmeasured": "未通过（结论已保留为未判定）",
                  "no_geometry": "无几何"}.get(ggate.get("status"), "未知")
     prov = [
-        ("审查输入（网表/几何）", facts_path),
-        ("结论文件", report_path),
+        ("审查输入（网表/几何）", display_path(facts_path)),
+        ("结论文件", display_path(report_path)),
         ("引脚级连通网络数", f"{len(nets)}"),
         ("引脚-网络接触点", f"{len(topology.get('pin_contacts') or [])}"),
         ("PCB 铜网络数（来自 .epcb2）", f"{ggate.get('pcb_copper_nets', 0)}"),

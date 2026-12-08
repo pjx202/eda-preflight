@@ -864,6 +864,20 @@ def test_outline_coverage_gate_withholds_board_edge() -> None:
            "reasons": reasons[:120]})
 
 
+def test_report_scrubs_local_paths() -> None:
+    """A report is published publicly: it must not print the author's local paths."""
+    from report_html import render
+    facts = {"components": [], "nets": {"N1": ["U1.1"]}}
+    report = {"findings": [], "verdict": {"state": "indeterminate", "findings": 0}}
+    html = render(facts, report, {}, {"nets": {}}, "t",
+                  r"C:\Users\someone\AppData\Local\Temp\run_a\facts.json",
+                  "/home/someone/work/report.json")
+    check("报告不打印本机绝对路径（用户名/临时目录压成占位符）",
+          "someone" not in html and "AppData" not in html
+          and "&lt;临时目录&gt;" in html and "&lt;用户目录&gt;" in html,
+          {"hit_user": "someone" in html, "hit_temp": "AppData" in html})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -902,7 +916,8 @@ def main() -> int:
                test_rect_outline_primitive_counts_as_closed,
                test_fill_rect_primitive_is_not_read_as_coordinates,
                test_pad_net_string_id_expands_footprint_pads,
-               test_outline_coverage_gate_withholds_board_edge):
+               test_outline_coverage_gate_withholds_board_edge,
+               test_report_scrubs_local_paths):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001
