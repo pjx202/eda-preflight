@@ -1,10 +1,22 @@
 # eda-preflight · 出板前参数级安全裕量审查
 
+![ci](https://github.com/pjx202/eda-preflight/actions/workflows/ci.yml/badge.svg)
+
 > **DRC 清零 ≠ 能点亮。**
 >
 > ERC/DRC 回答"连接是否符合规则"，`eda-preflight` 回答"参数是否落在物理边界内"。
 
 **参赛话题**：#嘉立创EDA AI生态热身赛
+
+![真实陌生板 BK7258 报告中的板图（报告内嵌 SVG 原样摘录）](docs/report-preview.svg)
+
+**15 秒复现**：
+
+```bash
+git clone https://github.com/pjx202/eda-preflight.git && cd eda-preflight
+python scripts/preflight.py tests/fixtures/hv_clearance_pcb --html
+# 打开 _preflight/report.html
+```
 
 ## 一句话说明
 
@@ -31,7 +43,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 
 | 层 | 从哪来 | 拿到什么 | 不做什么 |
 |---|---|---|---|
-| L1 | 料号 / 器件库 / 网表 description | 容值、介质、耐压、阻值、封装（**三源交叉验证**，不一致记入 `decoder_disagreements`，绝不静默替换） | 未验证私有码不猜数值；解码器仅 5/5 与真实库核对过的方案 |
+| L1 | 料号 / 器件库 / 网表 description | 容值、介质、耐压、阻值、封装（**三源交叉验证**，不一致记入 `decoder_disagreements`，绝不静默替换） | 未验证私有码不猜数值；三星 CL 5/5 对库核对，另支持国巨 CC/AC、风华/国产 0402xxx |
 | L2 | 网络名 | 确定写法（`+3V3`、`1V2`、`VDD_1V5`）的工作电压 | 模糊名（`AVDD`、`VDD_CORE`）不硬猜，留给 L3 |
 | L3 | 稳压器 datasheet 字段 + 真实连通图 | 固定输出沿 VOUT 脚传播到整条网的电容；网络名与稳压器冲突时**两侧都不用**，只问一个数 | 可调范围（`0.8~3.3V`）与料号后缀不反解 |
 | L4 | FB 分压拓扑 / MOS 漏极网络 | 分压阻值、Vref、目标 Vout、Vdss、Rds(on)、Vds 峰值 | **SOT-23 不能单独当 MOS 判据**（LDO 同封装），必须有 datasheet 标记或 G/D/S 引脚名 |
@@ -43,11 +55,24 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 ```bash
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill；命令行用法见下
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 27/27
+python scripts/run_tests.py                       # 期望 31/31
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 
 无第三方依赖（Python 3.10+）；CLI 取数需嘉立创EDA专业版 4.1.79+。全部证据由 `python scripts/make_evidence.py` 一条命令重生成。逐条复现命令与每步期望数字见 [`tests/README.md`](tests/README.md)。
+
+**不联网也能跑**：9 条规则是纯规则引擎，不需要网络或任何 API key；LLM 只用于解释与追问，模型挂了规则结论照旧。
+
+## 作为 Agent 使用
+
+`SKILL.md` 把本工具声明为 WorkBuddy Skill，调用边界固定：
+
+- **输入**：`.eprj3` 目录 / `.epro2` 归档 / 旧版 `.eprj2`（先走 `harvest_eprj2.py`）。
+- **输出**：`report.json`（结论）、`report.html`（人读）、`fixes.json`（改版清单）。
+- **不作弊**：不手工补位号、不替用户填设计意图；缺证据写 `unmeasured`，只问一个精准问题。
+- **可回查**：每条 finding 带 `measurement_basis` 与复现命令。
+
+官方专用 Agent 开放后，适配只在输入层（工程来源），规则与证据门禁不变。
 
 ## 证据表
 
@@ -71,10 +96,10 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 | **R07 诚实边界** | 真实 NFC 工程仅单网络带铜 → 报 `unmeasured`，不编数字 |
 | 零声明路径 | 3 块板 0 findings；自动可评估 6/9、4/9、2/9（`coverage_matrix.json`） |
 | 连通性重建 | 离线 `.esch2` 几何重建 == 编辑器导出网表，逐网络一致 |
-| 料号解码器 | 5/5 与真实器件库逐项一致（`decoder_check.json`） |
+| 料号解码器 | 三星 CL 5/5 与真实器件库逐项一致（`decoder_check.json`）；国巨/国产 3/3 断言 |
 | 闭环复验 | 改参数 before 3 → after 2，需改板项进 `board_edits_needed` |
 | HTML 报告 | 单文件、0 外部引用、SVG 含 1.270mm 实测标注线 |
-| 机械断言 | **24/24**（`scripts/run_tests.py`） |
+| 机械断言 | **31/31**（`scripts/run_tests.py`），含负间距/网络数门禁 |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 
@@ -87,7 +112,10 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 - 覆铜按多边形轮廓参与计算，内部挖空与铜皮分割未细分。
 - 保留率查表为保守下限，精确分析需厂家 DC-Bias 曲线。
 - 不做几何 DRC、不做布局布线、不生成工程，**不替代 ERC/DRC**。
+- **几何证据门禁**：负间距一律判解析失败、整表不输出；板框 <4 点不判板边。真实旧工程抓出 309 个负间距，报告里 0 处负数字。
 - 跨厂商实测 **5 家通过 / 2 家待测**（DeepSeek 余额为零 HTTP 402 未计分），未实测不虚报：[`docs/model-compatibility.md`](docs/model-compatibility.md)。
+
+完整清单（含哪些料号不解码、哪些格式打不开）：[`docs/known-limitations.md`](docs/known-limitations.md)。
 
 ## 深入阅读
 
@@ -97,6 +125,7 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 | R01–R09 速览、R07 实测细节、bench 构建 | [`docs/rules-overview.md`](docs/rules-overview.md) |
 | 逐条复现命令与验收数字 | [`tests/README.md`](tests/README.md) |
 | 跨厂商实测全表、判定器自纠、负面对照 | [`docs/model-compatibility.md`](docs/model-compatibility.md) |
+| 主动列出的做不到的事（格式/几何/解码边界） | [`docs/known-limitations.md`](docs/known-limitations.md) |
 | 免费 API 额度与领取入口 | [`docs/free-api-checklist.md`](docs/free-api-checklist.md) |
 
 ## License

@@ -555,6 +555,70 @@ def test_real_bk7258_review_is_not_a_false_positive() -> None:
           not high, {"high_r07": len(high), "findings": r.get("summary")})
 
 
+def test_decoder_yageo_and_domestic() -> None:
+    """Vendor ordering codes already state dielectric/voltage; don't ask."""
+    from infer import decode_capacitor
+    cases = {
+        "CC0603KRX7R9BB472": (4.7e-9, "X7R", 50.0),
+        "0402CG101J500NT": (1e-10, "C0G", 50.0),
+        "0402B102K500NT": (1e-9, "X7R", 50.0),
+    }
+    bad = []
+    for part, (val, diel, volt) in cases.items():
+        # real EasyEDA exports carry an instance suffix
+        d = decode_capacitor(part + ".1") or {}
+        if (abs(float(d.get("value_f") or 0) - val) > val * 0.01
+                or d.get("dielectric") != diel
+                or abs(float(d.get("vrated") or 0) - volt) > 0.01):
+            bad.append({"part": part, "decoded": d})
+    check("Yageo/国产料号直读介质与耐压（含 .1 实例后缀）",
+          not bad, {"failures": bad})
+
+
+def test_negative_gap_is_a_parse_failure() -> None:
+    """A negative cross-net gap is a parser failure, never a short circuit."""
+    from extract import evaluate_geometry_gate
+    facts = {"pcb_geometry": {
+        "cross_net_by_pair": {"A|B": {"edge_mm": -0.406}},
+        "copper_by_net": {"A": {"trace": 1}, "B": {"trace": 1}},
+        "measurement_integrity": {"negative_cross_net_gap_count": 309,
+                                  "outline_closed": True},
+        "outline_points": 4}}
+    g = evaluate_geometry_gate(facts, {"nets": {}})
+    check("负间距判为解析失败，整表标 unmeasured",
+          g["negative_gap_count"] == 309 and not g["cross_net_trusted"]
+          and any("解析失败" in r for r in g["reasons"]), g)
+
+
+def test_no_net_evidence_blocks_cross_net_table() -> None:
+    """Without pin-level nets AND without PCB copper nets, no cross-net claim."""
+    from extract import evaluate_geometry_gate
+    facts = {"pcb_geometry": {
+        "cross_net_by_pair": {"A|B": {"edge_mm": 0.5}},
+        "copper_by_net": {},
+        "measurement_integrity": {"negative_cross_net_gap_count": 0,
+                                  "outline_closed": True},
+        "outline_points": 4}}
+    g = evaluate_geometry_gate(facts, {"nets": {}})
+    check("网络数 0 且无 PCB 铜网络时不得输出跨网络表",
+          not g["cross_net_trusted"] and g["pcb_copper_nets"] == 0, g)
+
+
+def test_real_report_has_no_negative_clearance() -> None:
+    """The published HTML of the real陌生板 must contain zero negative gaps."""
+    import re
+    h = ROOT / "tests" / "evidence" / "bk7258_review" / "report.html"
+    if not h.exists():
+        check("真实板报告无负间距", False, "evidence missing")
+        return
+    text = h.read_text(encoding="utf-8", errors="replace")
+    neg = re.findall(r"-\d+\.\d+\s*mm", text)
+    check("真实板报告：负间距不进表，显示未判定",
+          not neg and "跨网络铜箔间距：未判定" in text
+          and "板边间距未判定" in text,
+          {"negative_gaps": len(neg)})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -578,7 +642,11 @@ def main() -> int:
                test_l1_unverified_codes_are_not_decoded,
                test_epro2_archive_input,
                test_rect_outline_keeps_all_points,
-               test_real_bk7258_review_is_not_a_false_positive):
+               test_real_bk7258_review_is_not_a_false_positive,
+               test_decoder_yageo_and_domestic,
+               test_negative_gap_is_a_parse_failure,
+               test_no_net_evidence_blocks_cross_net_table,
+               test_real_report_has_no_negative_clearance):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

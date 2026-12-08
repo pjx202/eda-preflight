@@ -2,6 +2,8 @@
 
 所有数字均来自 `evidence/` 下已落盘的 JSON，不是手算或预估。
 
+> **夹具来源说明**：`fixtures/real_nfc_pcb/` 是用户提供的课程工程（原题含学校名称），仅作离线几何解析夹具使用，不含第三方商业资料。若权利人希望撤下，可直接删除该目录，几何规则改用 `fixtures/hv_clearance_pcb/` 复现。
+
 > **本目录全部证据由 `python scripts/make_evidence.py` 一条命令重生成。**
 > 任何一个数字都不是手写的：脚本跑真实夹具、真实解码器、真实 bench、真实闭环，然后把产物写进 `evidence/`。CI 也会跑这条命令。
 

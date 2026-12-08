@@ -33,6 +33,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from extract import evaluate_geometry_gate
+
 MIL_MM = 0.0254
 
 SEVERITY_COLOR = {
@@ -265,9 +267,15 @@ def build_svg(geo: dict[str, Any], highlight: dict[str, Any] | None) -> tuple[st
 # ---------------------------------------------------------------------------
 # report assembly
 # ---------------------------------------------------------------------------
-def pick_highlight(report: dict[str, Any], geo: dict[str, Any]) -> dict[str, Any] | None:
-    """Pick the pair to annotate: the one a finding talks about, else the
-    tightest cross-net pair on the board."""
+def pick_highlight(report: dict[str, Any], geo: dict[str, Any],
+                   gate: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Pick the pair to annotate, but only when the evidence gate passes.
+
+    A negative or net-less measurement must never be annotated onto the board
+    drawing -- the drawing is where a judge looks first.
+    """
+    if gate is not None and not gate.get("cross_net_trusted", True):
+        return None
     by_pair = geo.get("cross_net_by_pair") or {}
     for f in report.get("findings") or []:
         ev = f.get("evidence") or {}
@@ -297,6 +305,7 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     inferred = inferred or {}
     topology = topology or {}
     geo = facts.get("pcb_geometry") or {}
+    ggate = report.get("geometry_gate") or evaluate_geometry_gate(facts, topology)
     findings = report.get("findings") or []
     cov = report.get("coverage") or {}
     auto = cov.get("rules_automatically_evaluable") or []
@@ -304,7 +313,7 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     questions = report.get("questions") or inferred.get("questions") or []
     rejected = ((report.get("gate") or {}).get("rejected_findings")) or []
 
-    hl = pick_highlight(report, geo)
+    hl = pick_highlight(report, geo, ggate)
 
     # ---------- head ----------
     parts: list[str] = []
@@ -344,23 +353,34 @@ def render(facts: dict[str, Any], report: dict[str, Any],
         else:
             body = '<p class="empty">该工程没有 PCB 几何数据，无法绘图。</p>'
         rows = []
-        for key, p in (geo.get("cross_net_by_pair") or {}).items():
-            a, b = key.split("|", 1)
-            rows.append(f"<tr><td><code>{esc(a)}</code> ↔ <code>{esc(b)}</code></td>"
-                        f"<td>{esc(p.get('edge_mm'))} mm</td>"
-                        f"<td>{esc(p.get('a', {}).get('kind'))} / "
-                        f"{esc(p.get('b', {}).get('kind'))}</td></tr>")
+        if ggate.get("cross_net_trusted"):
+            for key, p in (geo.get("cross_net_by_pair") or {}).items():
+                a, b = key.split("|", 1)
+                rows.append(f"<tr><td><code>{esc(a)}</code> ↔ <code>{esc(b)}</code></td>"
+                            f"<td>{esc(p.get('edge_mm'))} mm</td>"
+                            f"<td>{esc(p.get('a', {}).get('kind'))} / "
+                            f"{esc(p.get('b', {}).get('kind'))}</td></tr>")
         if rows:
             body += ("<h3 style=\"font-size:13.5px;margin:18px 0 6px\">跨网络铜箔间距实测"
                      "（铜箔边缘对铜箔边缘）</h3><table><thead><tr><th>网络对</th>"
                      "<th>实测间距</th><th>对象类型</th></tr></thead><tbody>"
                      + "".join(rows) + "</tbody></table>")
+        else:
+            why = "；".join(ggate.get("reasons") or ["证据不足"])
+            body += ("<h3 style=\"font-size:13.5px;margin:18px 0 6px\">"
+                     "跨网络铜箔间距：未判定</h3>"
+                     f'<p class="empty">证据门禁未通过，整表不输出：{esc(why)}。'
+                     "负间距不会被裁成 0，也不会被当成短路结论。</p>")
+        edge_state = ("板边间距已实测" if ggate.get("board_edge_trusted")
+                      else "板边间距未判定")
         parts.append(f'<section class="card"><h2>PCB 几何与间距实测'
                      f'<span class="tag">板框 {esc(geo.get("outline_points"))} 点 · '
+                     f'{esc(edge_state)} · '
                      f'数据源 {esc(Path(str(geo.get("path"))).name)}</span></h2>'
                      f'<div class="body">{body}'
-                     '<p class="note">图形由 .epcb2 真实几何直接生成：每块铜箔都带着自己的'
-                     '网络名，间距按铜箔边缘对铜箔边缘实测，不用手填的数值。</p>'
+                     '<p class="note">图形由 .epcb2 真实几何直接生成。只有连通图建立、'
+                     '且不出现负间距时，铜箔间距才作为实测结论输出；否则整表标注未判定。'
+                     '未经检验不等于通过。</p>'
                      '</div></section>')
 
     # ---------- findings ----------
@@ -446,18 +466,24 @@ def render(facts: dict[str, Any], report: dict[str, Any],
 
     # ---------- provenance ----------
     nets = topology.get("nets") or {}
+    gate_word = {"trusted": "通过", "unmeasured": "未通过（结论已保留为未判定）",
+                 "no_geometry": "无几何"}.get(ggate.get("status"), "未知")
     prov = [
         ("审查输入（网表/几何）", facts_path),
         ("结论文件", report_path),
-        ("重建出的网络数", f"{len(nets)}"),
+        ("引脚级连通网络数", f"{len(nets)}"),
         ("引脚-网络接触点", f"{len(topology.get('pin_contacts') or [])}"),
+        ("PCB 铜网络数（来自 .epcb2）", f"{ggate.get('pcb_copper_nets', 0)}"),
+        ("几何证据门禁", gate_word),
     ]
     rows = "".join(f"<tr><td>{esc(k)}</td><td class=\"mono\">{esc(v)}</td></tr>"
                    for k, v in prov)
     parts.append('<section class="card"><h2>数据来源</h2><div class="body">'
                  f'<table><tbody>{rows}</tbody></table>'
                  '<p class="note">所有数字都来自上面的工程文件与真实编辑器；'
-                 '本报告不含任何手工填写的结论。</p></div></section>')
+                 '本报告不含任何手工填写的结论。引脚级网络与 PCB 铜网络是两类'
+                 '独立证据：纯 PCB 工程中前者为 0 是正常的，跨网络结论只在'
+                 '铜网络存在且间距无负值时输出。</p></div></section>')
 
     parts.append('<footer>eda-preflight · 规则库与实现见仓库 references/rules.md '
                  '· 本文件自包含，无外部依赖</footer>')

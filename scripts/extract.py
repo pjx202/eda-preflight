@@ -523,9 +523,25 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         e = copper_by_net.setdefault(c["net"], {"pad": 0, "via": 0, "trace": 0, "pour": 0})
         e[c["kind"]] += 1
 
+    # Measurement integrity is recorded alongside the raw numbers. A raw
+    # measurement may be wrong (mixed coordinate systems, a 3-point outline);
+    # the report layer must be able to tell "measured" from "parsed wrong".
+    unique_outline = list(dict.fromkeys(
+        (round(x, 4), round(y, 4)) for x, y in outline_pts))
+    outline_area = 0.0
+    for (x1, y1), (x2, y2) in zip(unique_outline,
+                                  unique_outline[1:] + unique_outline[:1]):
+        outline_area += x1 * y2 - x2 * y1
+    integrity = {
+        "negative_cross_net_gap_count": sum(1 for p in pairs if p["edge_mil"] < 0),
+        "outline_unique_points": len(unique_outline),
+        "outline_closed": len(unique_outline) >= 4 and abs(outline_area) > 0,
+    }
+
     return {"path": str(path), "bytes": path.stat().st_size,
             "pads": pads, "vias": vias,
             "traces": traces, "pours": pours,
+            "measurement_integrity": integrity,
             "outline_points": len(outline_pts), "outline_layer": "OUTLINE (layerId=11)",
             # the actual board polygon, so a report can DRAW the board
             "outline_polygon": [[float(x), float(y)] for x, y in outline_pts],
@@ -541,6 +557,69 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             "cross_net_pair_count": len(pairs),
             "cross_net_by_pair": by_pair,
             "min_cross_net_edge_mm": pairs[0]["edge_mm"] if pairs else None}
+
+
+def evaluate_geometry_gate(facts: dict[str, Any],
+                           topology: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Decide whether PCB geometry may be reported as a *measurement*.
+
+    Three independent gates, all physical/evidence based:
+
+    1. The connectivity graph must exist. Copper carrying a `netName` string
+       is NOT proof of a net when the pin->net graph is empty; otherwise a
+       report would claim "0 nets rebuilt" and still print a cross-net table.
+    2. Two copper shapes of different nets on one layer cannot overlap.
+       A negative edge gap means the parser mixed coordinate systems, so the
+       whole table is rejected as a parse failure -- never published as a
+       short circuit, never clamped to zero.
+    3. A board outline with fewer than four distinct points (or zero area)
+       cannot bound an area, so copper-to-edge conclusions are withheld.
+
+    The raw numbers are kept in facts for debugging; this gate only controls
+    whether they are allowed to become a *conclusion*.
+    """
+    geo = facts.get("pcb_geometry") or {}
+    if not geo:
+        return {"status": "no_geometry", "cross_net_trusted": False,
+                "board_edge_trusted": False, "nets_reconstructed": 0,
+                "negative_gap_count": 0, "reasons": ["工程中没有 .epcb2 几何数据"]}
+
+    integ = geo.get("measurement_integrity") or {}
+    nets = ((topology or {}).get("nets") or {})
+    nets_reconstructed = len(nets)
+    copper_nets = [n for n in (geo.get("copper_by_net") or {}) if n]
+    pcb_net_count = len(copper_nets)
+    neg = int(integ.get("negative_cross_net_gap_count") or 0)
+    reasons: list[str] = []
+
+    if nets_reconstructed == 0:
+        reasons.append("引脚级连通图为 0；跨网络结论仅依据 .epcb2 的铜网络属性")
+    if neg > 0:
+        reasons.append(f"跨网络铜箔边缘间距出现 {neg} 个负值，"
+                       "违反物理不变量，判定为解析失败")
+
+    # A PCB-only project legitimately has no pin-level graph, but its copper
+    # still carries the editor's real net names. That is weaker evidence than
+    # a reconstructed graph, so it is only accepted when the physical
+    # invariant (no negative gap) holds. Coordinate failures are rejected.
+    has_pairs = bool(geo.get("cross_net_by_pair"))
+    cross_ok = neg == 0 and has_pairs and (nets_reconstructed > 0 or pcb_net_count > 0)
+    if not cross_ok and not reasons:
+        reasons.append("没有可测的跨网络铜箔对")
+
+    outline_pts = int(geo.get("outline_points") or 0)
+    edge_ok = bool(integ.get("outline_closed")) and outline_pts >= 4
+    if not edge_ok:
+        reasons.append(f"板框只有 {outline_pts} 点或未闭合，板边间距未判定")
+
+    return {"status": "trusted" if (cross_ok or edge_ok) else "unmeasured",
+            "cross_net_trusted": cross_ok,
+            "board_edge_trusted": edge_ok,
+            "nets_reconstructed": nets_reconstructed,
+            "pcb_copper_nets": pcb_net_count,
+            "negative_gap_count": neg,
+            "outline_points": outline_pts,
+            "reasons": reasons}
 
 
 def extract(project: Path) -> dict[str, Any]:

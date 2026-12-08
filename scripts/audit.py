@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from extract import evaluate_geometry_gate
+
 SEV = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 RETENTION = {
@@ -58,7 +60,8 @@ def retention(dielectric: str, ratio: float) -> float:
 
 
 def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
-          inferred: dict[str, Any] | None = None) -> dict[str, Any]:
+          inferred: dict[str, Any] | None = None,
+          topology: dict[str, Any] | None = None) -> dict[str, Any]:
     declared = declared or {}
     inferred = inferred or {}
     real: dict[str, dict[str, Any]] = {c["ref"]: c for c in facts.get("components", [])}
@@ -468,11 +471,15 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     # pair cannot be measured, the result is reported as `unmeasured` — never
     # substituted with a number that does not belong to the named nets.
     geo = facts.get("pcb_geometry") or {}
-    measured_edge_mm = geo.get("min_pad_to_edge_mm")
-    measured_cross_mm = geo.get("min_cross_net_edge_mm")
+    ggate = evaluate_geometry_gate(facts, topology)
+    measured_edge_mm = (geo.get("min_pad_to_edge_mm")
+                        if ggate["board_edge_trusted"] else None)
+    measured_cross_mm = (geo.get("min_cross_net_edge_mm")
+                         if ggate["cross_net_trusted"] else None)
     outline_pts = geo.get("outline_points", 0)
     copper_by_net = geo.get("copper_by_net") or {}
-    cross_by_pair = geo.get("cross_net_by_pair") or {}
+    cross_by_pair = (geo.get("cross_net_by_pair") or {}
+                     if ggate["cross_net_trusted"] else {})
     unmeasured: list[dict[str, Any]] = []
 
     for item in declared.get("clearances", []):
@@ -583,6 +590,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                              "reason": "unmeasured: " + u["reason"],
                              "net_hv": u.get("net_hv"), "net_lv": u.get("net_lv")})
 
+    if geo and not ggate["board_edge_trusted"]:
+        rejected.append({"rule": "R07", "refs": [],
+                         "reason": "unmeasured: 板框未闭合或证据不足，板边间距未判定"})
+
     for sheet in facts.get("sheets", []):
         cnt = sheet.get("counts", {})
         parts = sum(1 for k, v in cnt.items() if k in ("PART", "COMPONENT")) or 1
@@ -664,6 +675,7 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         "ok": True, "tool": "eda-preflight",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "project": facts.get("project", {}),
+        "geometry_gate": ggate,
         "gate": {"blocked": False, "real_netlist_components": len(real),
                  "geometry_only": geo_only and not real,
                  "pcb_geometry_source": (facts.get("pcb_geometry") or {}).get("path"),
@@ -694,13 +706,17 @@ def main() -> int:
     ap.add_argument("--facts", required=True)
     ap.add_argument("--declared")
     ap.add_argument("--inferred", help="Optional inferred.json from infer.py (zero-declaration path)")
+    ap.add_argument("--topology", help="Optional topology.json from connectivity.py")
     ap.add_argument("--out")
     args = ap.parse_args()
+    topology = None
+    if args.topology and Path(args.topology).exists():
+        topology = json.loads(Path(args.topology).read_text(encoding="utf-8"))
     try:
         facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
         dec = json.loads(Path(args.declared).read_text(encoding="utf-8")) if args.declared else {}
         inf = json.loads(Path(args.inferred).read_text(encoding="utf-8")) if args.inferred else {}
-        rep = audit(facts, dec, inf)
+        rep = audit(facts, dec, inf, topology)
     except Exception as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2

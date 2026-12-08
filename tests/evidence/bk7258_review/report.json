@@ -1,51 +1,51 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-07T14:27:54.517415+00:00",
+  "generated_at": "2026-12-08T09:58:26.823666+00:00",
   "project": {
     "name": "eda_harvested",
     "path": "C:\\Users\\vgghj\\AppData\\Local\\Temp\\eda_harvested"
+  },
+  "geometry_gate": {
+    "status": "unmeasured",
+    "cross_net_trusted": false,
+    "board_edge_trusted": false,
+    "nets_reconstructed": 0,
+    "pcb_copper_nets": 41,
+    "negative_gap_count": 309,
+    "outline_points": 3,
+    "reasons": [
+      "引脚级连通图为 0；跨网络结论仅依据 .epcb2 的铜网络属性",
+      "跨网络铜箔边缘间距出现 309 个负值，违反物理不变量，判定为解析失败",
+      "板框只有 3 点或未闭合，板边间距未判定"
+    ]
   },
   "gate": {
     "blocked": false,
     "real_netlist_components": 93,
     "geometry_only": false,
     "pcb_geometry_source": "C:\\Users\\vgghj\\AppData\\Local\\Temp\\eda_harvested\\pcb\\LCD V1.1.epcb2",
-    "rejected_findings": [],
+    "rejected_findings": [
+      {
+        "rule": "R07",
+        "refs": [],
+        "reason": "unmeasured: 板框未闭合或证据不足，板边间距未判定"
+      }
+    ],
     "inferred_merged": true,
     "note": "Findings from declarations alone are systematically rejected. In geometry-only mode, only .epcb2-derived checks are emitted."
   },
   "summary": {
-    "total": 1,
+    "total": 0,
     "critical": 0,
     "high": 0,
-    "medium": 1,
+    "medium": 0,
     "low": 0
   },
-  "findings": [
-    {
-      "rule": "R07",
-      "severity": "medium",
-      "confidence": "low",
-      "title": "板框与公司坐标可能不匹配，板边间距未判定",
-      "evidence": {
-        "reported_edge_mm": -36.782,
-        "owner_net": "GND",
-        "owner_kind": "pad",
-        "reason": "copper centre lies outside the outline; likely a mounting hole or a coordinate-system mismatch, not a clearance defect",
-        "outline_points": 3,
-        "pcb_bytes": 410348
-      },
-      "suggestion": "确认板框坐标与焊盘坐标是否同一坐标系，再复测板边间距。",
-      "source": "<epcb2>",
-      "verified_components": []
-    }
-  ],
+  "findings": [],
   "coverage": {
     "rules_total": 9,
-    "rules_hit": [
-      "R07"
-    ],
+    "rules_hit": [],
     "rules_automatically_evaluable": [
       "R08"
     ],
@@ -90,36 +90,6 @@
       "ref": "K3",
       "question": "K3 的额定电压无法从料号或器件库解析，请补充 vrated",
       "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准"
-    },
-    {
-      "rule": "R01/R02",
-      "ref": "K3",
-      "question": "K3 所在网络 '(未知)' 未标出直流电压，请补充 vdc",
-      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
-    },
-    {
-      "rule": "R01/R02",
-      "ref": "C57",
-      "question": "C57 的额定电压无法从料号或器件库解析，请补充 vrated",
-      "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准"
-    },
-    {
-      "rule": "R01/R02",
-      "ref": "C57",
-      "question": "C57 所在网络 '(未知)' 未标出直流电压，请补充 vdc",
-      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
-    },
-    {
-      "rule": "R01/R02",
-      "ref": "C3",
-      "question": "C3 的额定电压无法从料号或器件库解析，请补充 vrated",
-      "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准"
-    },
-    {
-      "rule": "R01/R02",
-      "ref": "C3",
-      "question": "C3 所在网络 '(未知)' 未标出直流电压，请补充 vdc",
-      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
     }
   ]
 }

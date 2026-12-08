@@ -141,7 +141,7 @@ def main() -> int:
         return 2
 
     audit_cmd = [py, str(SCRIPTS / "audit.py"), "--facts", str(facts),
-                 "--inferred", str(inferred)]
+                 "--inferred", str(inferred), "--topology", str(topo)]
     if args.declared and Path(args.declared).exists():
         audit_cmd += ["--declared", str(args.declared)]
     audit_cmd += ["--out", str(report)]

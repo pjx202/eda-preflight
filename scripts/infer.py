@@ -158,6 +158,39 @@ SAMSUNG_VOLTAGE = {"A": 25, "B": 50, "P": 10}
 SAMSUNG_SIZE = {"03": "0201", "05": "0402", "10": "0603",
                 "21": "0805", "31": "1206", "32": "1210"}
 
+# Fenghua / generic domestic MLCC: 0402CG101J500NT =
+#   size(4) | dielectric | value(3) | tolerance | voltage(3) | terminal | packing
+#   CG=C0G(NP0), B=X7R, F=Y5V, X=X5R, E=Z5U
+#   voltage: 500=50V, 501=500V, 101=100V, 6R3=6.3V
+# Source: Fenghua high-MLCC ordering guide (distributor publication).
+DOMESTIC_DIELECTRIC = {"CG": "C0G", "B": "X7R", "F": "Y5V",
+                       "X": "X5R", "E": "Z5U"}
+DOMESTIC_SIZE = {"0201", "0402", "0603", "0805", "1206", "1210", "1812"}
+
+# Yageo CC/AC MLCC: CC0603KRX7R9BB472 =
+#   series | size(4) | tolerance | packing | dielectric | voltage | terminal | terminal | value(3)
+#   voltage digit: 4=4V 5=6.3V 6=10V 7=16V 8=25V 9=50V 0=100V
+# Source: Yageo CC-series ordering guide (distributor publication).
+YAGEO_VOLTAGE = {"4": 4.0, "5": 6.3, "6": 10.0, "7": 16.0,
+                 "8": 25.0, "9": 50.0, "0": 100.0}
+YAGEO_DIELECTRIC = {"X7R": "X7R", "X5R": "X5R", "C0G": "C0G",
+                    "NP0": "C0G", "Y5V": "Y5V"}
+
+
+def _voltage_3digit(code: str) -> float | None:
+    """Fenghua voltage field: 500 -> 50V, 501 -> 500V, 6R3 -> 6.3V."""
+    c = code.upper()
+    if not c:
+        return None
+    if "R" in c:
+        try:
+            return float(c.replace("R", "."))
+        except ValueError:
+            return None
+    if len(c) == 3 and c.isdigit():
+        return float(int(c[:2]) * (10 ** int(c[2])))
+    return None
+
 
 def _eia3_to_farads(code: str) -> float | None:
     """3-digit EIA capacitor code -> farads. 104 = 10 x 10^4 pF = 100 nF."""
@@ -199,6 +232,9 @@ def decode_capacitor(part: str) -> dict[str, Any] | None:
     tool then asks the user instead of inventing numbers.
     """
     s = re.sub(r"[\s_]+", "", part or "").upper()
+    # EasyEDA exports instance suffixes like "CL10B104KB8NNNC.1"; they are
+    # not part of the manufacturer ordering code.
+    s = re.sub(r"\.\d+$", "", s)
     if not s:
         return None
 
@@ -216,6 +252,37 @@ def decode_capacitor(part: str) -> dict[str, Any] | None:
             "read_from": f"size={size_code} dielectric={dcode} value={val3} voltage={vcode}",
             "verified": True,
         }
+
+    # Yageo CC / AC series. The dielectric is written literally; the voltage
+    # digit and the trailing 3-digit value come from Yageo's ordering table.
+    m = re.match(r"^(?:CC|AC)(\d{4})([A-Z])([A-Z])?(X7R|X5R|C0G|NP0|Y5V)"
+                 r"([0-9])([A-Z])([A-Z])(\d{3})$", s)
+    if m:
+        size, _tol, _pack, dcode, vcode, _t1, _t2, val3 = m.groups()
+        farads = _eia3_to_farads(val3)
+        if (farads is not None and dcode in YAGEO_DIELECTRIC
+                and vcode in YAGEO_VOLTAGE):
+            return {"value_f": farads, "dielectric": YAGEO_DIELECTRIC[dcode],
+                    "vrated": YAGEO_VOLTAGE[vcode], "package": size,
+                    "code": "Yageo CC/AC ordering code",
+                    "read_from": (f"size={size} dielectric={dcode} "
+                                  f"voltage_digit={vcode} value={val3}"),
+                    "verified": True}
+
+    # Fenghua / domestic generic MLCC: 0402CG101J500NT.
+    m = re.match(r"^(\d{4})(CG|B|F|X|E)(\d{3})([A-Z])(6R3|\d{3})([NSC])([TC])$", s)
+    if m:
+        size, dcode, val3, _tol, vcode, _term, _pack = m.groups()
+        farads = _eia3_to_farads(val3)
+        vrated = _voltage_3digit(vcode)
+        if farads is not None and vrated is not None:
+            return {"value_f": farads, "dielectric": DOMESTIC_DIELECTRIC[dcode],
+                    "vrated": vrated,
+                    "package": size if size in DOMESTIC_SIZE else None,
+                    "code": "Fenghua/domestic MLCC ordering code",
+                    "read_from": (f"size={size} dielectric={dcode} "
+                                  f"value={val3} voltage={vcode}"),
+                    "verified": True}
 
     # Generic explicit form: "10uF/25V/X7R" written by a distributor.
     m = re.search(r"(\d+(?:\.\d+)?)\s*(UF|NF|PF|MF)\s*[/,xX]\s*(\d+(?:\.\d+)?)\s*V", s)
@@ -715,10 +782,13 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
             })
         # A conflicting net already produced one precise question at the
         # net level; don't ask the same thing again per capacitor.
-        if not item.get("vdc") and not cls.get("voltage_conflict"):
+        # If the net itself is unknown, asking for its DC voltage is useless:
+        # the user cannot answer a question whose subject we cannot identify.
+        # Suppress it; the rule stays blocked and says so in coverage.
+        if not item.get("vdc") and net and not cls.get("voltage_conflict"):
             questions.append({
                 "rule": "R01/R02", "ref": ref,
-                "question": f"{ref} 所在网络 '{net or '(未知)'}' 未标出直流电压，请补充 vdc",
+                "question": f"{ref} 所在网络 '{net}' 未标出直流电压，请补充 vdc",
                 "why": "偏压比例与浪涌倍数都需要该轨的实际电压",
             })
         capacitors.append(item)
