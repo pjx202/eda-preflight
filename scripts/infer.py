@@ -84,6 +84,7 @@ ROLE_BY_FOOTPRINT: list[tuple[str, str]] = [
 ]
 
 ROLE_BY_PART: list[tuple[str, str]] = [
+    ("connector", r"wafer|header|connector|socket|排针|排母|接插件|端子|插座"),
     ("led", r"led|tled|发光|共阴|共阳|\brgb\b"),
     ("capacitor", r"\bmlcc\b|电容|capacitor|\bcap\b|np0|c0g|x5r|x7r|y5v"),
     ("varistor", r"压敏|varistor|\bmov\b"),
@@ -94,11 +95,33 @@ ROLE_BY_PART: list[tuple[str, str]] = [
 ]
 
 ROLE_BY_DESCRIPTION: list[tuple[str, str]] = [
+    # A header/connector must be recognised BEFORE anything else: the vendor
+    # description says "插孔结构:2x20P;间距:2.54mm" and nothing else. Missing
+    # this made a 2x20 pin header count as an IC -- which then "needed"
+    # decoupling capacitors and "needed" I2C pull-ups on a bus that leaves the
+    # board through that very header (the pull-ups live on the module).
+    ("connector", r"插孔结构|插针结构|排针|排母|接插件|连接器|端子|插座"
+                  r"|header|wafer|connector|socket"),
     ("led", r"led|发光"),
-    ("capacitor", r"电容|capacitor|multilayer"),
-    ("resistor", r"电阻|resistor"),
+    ("capacitor", r"电容|capacitor|multilayer|容值[::]|材质\(温度系数\)"),
+    ("resistor", r"电阻|resistor|阻值[::]"),
+    ("inductor", r"电感|inductor|感值[::]"),
     ("mosfet", r"mos|场效应|fet"),
     ("ic", r"mcu|芯片|放大器|稳压|regulator|controller"),
+]
+
+# Last resort, and a weaker claim than any of the above: the reference
+# designator prefix. It is the designer's own statement of what the part is,
+# it is stable across every export format, and it survives a library that
+# supplies neither a readable footprint nor an English description (a V3
+# archive names its footprints by UUID, so "0402" never appears). Only the
+# unambiguous prefixes are used, and the basis string says so.
+ROLE_BY_DESIGNATOR: list[tuple[str, str]] = [
+    ("capacitor", r"^C\d"),
+    ("resistor", r"^R\d"),
+    ("inductor", r"^(L|FB)\d"),
+    ("diode", r"^D\d"),
+    ("ic", r"^(U|IC)\d"),
 ]
 
 
@@ -119,6 +142,11 @@ def infer_role(c: dict[str, Any]) -> tuple[str, str]:
             return role, f"description '{desc[:60]}' matches {role}"
     if lname and re.search(r"\bmlcc\b|电容", lname, re.I):
         return "capacitor", f"LCSC part name '{lname}' matches capacitor"
+    ref = str(c.get("ref") or "")
+    for role, pat in ROLE_BY_DESIGNATOR:
+        if ref and re.search(pat, ref, re.I):
+            return role, (f"designator prefix of '{ref}' -> {role} "
+                          f"(the part carried no readable role field)")
     return "unknown", "no role pattern matched netlist fields"
 
 
@@ -387,7 +415,13 @@ def is_ground(net: str) -> bool:
 
 
 def is_power_rail(net: str) -> bool:
-    return bool(re.match(r"^(?:V(?:CC|DD|BAT|IN|BUS)|[0-9]+V[0-9]*|\+?\d+\.\d+V)", net or "", re.I))
+    # The leading '+' is NOT optional in practice: "+3V3", "+5V" and "+1V2" are
+    # the most common rail names in EasyEDA/KiCad schematics, and the previous
+    # pattern required the name to START with V or a digit, so every '+'-prefixed
+    # rail was classified as a signal. That silently disabled pull-up detection
+    # on every I2C bus of this board while the pull-ups were right there.
+    return bool(re.match(r"^\+?(?:V(?:CC|DD|BAT|IN|BUS)|[0-9]+V[0-9]*|[0-9]+\.[0-9]+V)",
+                         net or "", re.I))
 
 
 # ---------------------------------------------------------------------------
@@ -701,9 +735,21 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         lib = entry.get("library") or {}
         libp = lib.get("parameters") or {}
         dsc = entry.get("netlist_description") or {}
-        # which net is this cap on?
+        # Which net is this cap on? A decoupling capacitor sits on TWO nets
+        # (rail and ground), and taking whichever came first put 92 of them on
+        # GND -- where the rail voltage is unknowable by definition, so the
+        # tool asked "what is the DC voltage of GND?" 92 times. The cap's
+        # working voltage is the NON-GROUND side, so that side is preferred,
+        # and among several the one whose voltage is known wins.
         home = [n for n, members in nets_members.items() if ref in members]
-        net = home[0] if home else ""
+
+        def _net_rank(n: str) -> tuple[int, str]:
+            cls = net_classes.get(n) or {}
+            is_gnd = str(cls.get("kind") or "").lower() == "ground"
+            return (0 if (not is_gnd and cls.get("voltage") is not None)
+                    else 1 if not is_gnd else 2, n)
+
+        net = sorted(home, key=_net_rank)[0] if home else ""
         cls = net_classes.get(net) or {}
         item: dict[str, Any] = {
             "ref": ref, "net": net, "role": "capacitor",
@@ -1024,11 +1070,21 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         m.get("i_rms") is not None and m.get("vds_peak") is not None
         and m.get("rds_on") is not None and m.get("vds_rated") is not None
         for m in mosfets)
-    caps_have_params = bool(capacitors) and all(
-        c.get("dielectric") and c.get("vrated") is not None for c in capacitors)
-    caps_have_rail = bool(capacitors) and all(
-        c.get("vrated") is not None and c.get("vdc") is not None for c in capacitors)
-    ics_have_power = bool(ics) and all(i.get("power_net") for i in ics)
+    caps_with_params = [c for c in capacitors
+                        if c.get("dielectric") and c.get("vrated") is not None]
+    caps_with_rail = [c for c in capacitors
+                      if c.get("vrated") is not None and c.get("vdc") is not None]
+    ics_with_power = [i for i in ics if i.get("power_net")]
+    # A rule counts as evaluable when it has at least one fully-parameterised
+    # subject to judge. Requiring EVERY part to be complete silently disabled
+    # whole rules on real boards (one capacitor without a dielectric turned
+    # off the entire DC-bias check for 93 others) -- and the coverage table
+    # then contradicted the findings, which did run on the complete parts.
+    # The judged/total counts below keep the partial coverage visible instead
+    # of hiding it behind a boolean.
+    caps_have_params = bool(caps_with_params)
+    caps_have_rail = bool(caps_with_rail)
+    ics_have_power = bool(ics_with_power)
     nets_have_ic_pin = any(n.get("has_ic_pin") for n in nets_out)
     hv_nets = [n for n in nets_out if (n.get("voltage") or 0) >= 60]
     pcb_geometry = bool(facts.get("pcb_geometry"))
@@ -1036,18 +1092,17 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
     coverage = {
         "R01": {"needs": ["netlist", "library"], "auto": caps_have_params,
                 "blocked_by": ([] if caps_have_params else
-                               ["capacitor dielectric / rated voltage / rail voltage"]),
+                               ["capacitor dielectric / rated voltage"]),
                 "evidence": {"capacitors": len(capacitors),
-                             "capacitors_with_full_parameters":
-                                 sum(1 for c in capacitors
-                                     if c.get("dielectric") and c.get("vrated") is not None
-                                     and c.get("vdc") is not None)}},
+                             "judged": len(caps_with_params),
+                             "judged_with_rail_voltage": len(caps_with_rail),
+                             "partial": len(caps_with_params) < len(capacitors)}},
         "R02": {"needs": ["netlist", "library"], "auto": caps_have_rail,
                 "blocked_by": ([] if caps_have_rail else
                                ["capacitor rated voltage / steady rail voltage"]),
-                "evidence": {"capacitors_on_known_rails":
-                             sum(1 for c in capacitors
-                                 if c.get("vrated") is not None and c.get("vdc") is not None)}},
+                "evidence": {"capacitors_on_known_rails": len(caps_with_rail),
+                             "capacitors": len(capacitors),
+                             "partial": len(caps_with_rail) < len(capacitors)}},
         "R03": {"needs": ["netlist", "design_intent"], "auto": fb_ready,
                 "blocked_by": ([] if fb_ready else
                                ["Vref / target Vout / divider resistances"]),
@@ -1060,7 +1115,8 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 "blocked_by": ([] if ics_have_power else
                                ["IC power net (a pin named VDD/VCC/... must be wired)"]),
                 "evidence": {"ics": len(ics),
-                             "ics_with_power_net": sum(1 for i in ics if i.get("power_net"))}},
+                             "ics_with_power_net": len(ics_with_power),
+                             "partial": len(ics_with_power) < len(ics)}},
         "R05": {"needs": ["netlist"], "auto": nets_have_ic_pin,
                 "blocked_by": ([] if nets_have_ic_pin else
                                ["a net that actually reaches a device pin"]),

@@ -59,12 +59,40 @@ def retention(dielectric: str, ratio: float) -> float:
     return max(table.values()) if table else 1.0
 
 
+def _pub_path(p: Any) -> str:
+    """Collapse a local absolute path to placeholders before it is published.
+
+    report.json is distributed as evidence, so it must not carry the analyst's
+    home directory or temp folder. Same rule report_html uses for display:
+    keep the tail (which is the meaningful part), drop the prefix.
+    """
+    s = str(p if p is not None else "")
+    if not s:
+        return s
+    m = re.search(r"[A-Za-z]:\\Users\\[^\\]+\\AppData\\Local\\Temp|/tmp|/var/folders/[^/]+/[^/]+/T",
+                  s, re.I)
+    if m:
+        return "<临时目录>" + s[m.end():]
+    m = re.search(r"^(?:[A-Za-z]:\\Users\\[^\\]+|/home/[^/]+|/Users/[^/]+)", s, re.I)
+    if m:
+        return "<用户目录>" + s[m.end():]
+    return s
+
+
 def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
           inferred: dict[str, Any] | None = None,
           topology: dict[str, Any] | None = None) -> dict[str, Any]:
     declared = declared or {}
     inferred = inferred or {}
     real: dict[str, dict[str, Any]] = {c["ref"]: c for c in facts.get("components", [])}
+    # Refs whose pin sits on a DRAWN wire that carries no net name. The wire
+    # exists but the drawing does not resolve it, so the connectivity around
+    # this part is incomplete: a rule must not conclude "missing" from it.
+    # (Pins with no wire at all are NOT counted -- those are genuine NC pins.)
+    dangling_refs: set[str] = set()
+    for pc in ((topology or {}).get("pin_contacts") or []):
+        if pc.get("ref") and not pc.get("net"):
+            dangling_refs.add(str(pc["ref"]))
     geo_only = bool((facts.get("pcb_geometry") or {}).get("pads"))
     if not real and not geo_only:
         return {"ok": True, "tool": "eda-preflight", "summary": {"total": 0},
@@ -137,6 +165,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
 
     findings: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
+    # Observations that are real but NOT verdicts: a physical number the tool
+    # can compute, paired with an intent it does not know. They are surfaced as
+    # questions so the information is not lost, and they never become findings.
+    soft_questions: list[dict[str, Any]] = []
 
     # --- Declared-vs-real consistency gate ---------------------------------
     # A declaration that contradicts the real engineering file is itself a
@@ -273,14 +305,31 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         if d not in RETENTION:
             continue
         cn, vr, vd = cap_f(cap.get("value", "")), cap.get("vrated"), cap.get("vdc")
-        req = cap_f(cap.get("required", "")) if cap.get("required") else cn
         if not cn or not vr or vd is None:
             continue
         ratio = float(vd) / float(vr); keep = retention(d, ratio); eff = cn * keep
-        if eff < req * 0.8:
+        declared_req = cap_f(cap.get("required", "")) if cap.get("required") else 0.0
+        if not declared_req:
+            # Without a stated requirement there is nothing to be SHORT of.
+            # Comparing the effective value against the part's own nominal
+            # would turn every X7R under bias into a "high" finding -- an
+            # invented spec, exactly what this tool refuses to do. The physics
+            # is still reported, as a question instead of a verdict.
+            if keep < 0.8:
+                soft_questions.append({
+                    "rule": "R01", "ref": ref,
+                    "question": (f"{ref}（{cn * 1e6:.3g}µF {d.upper()} {vr:g}V）"
+                                 f"在 {vd:g}V 直流偏压下有效容值约 {eff * 1e6:.2f}µF"
+                                 f"（保留 {keep * 100:.0f}%）。这块板需要的最小容值是多少？"),
+                    "why": "直流偏压衰减是物理事实，是否够用取决于设计目标；"
+                           "没有目标值时不下结论",
+                })
+            continue
+        if eff < declared_req * 0.8:
             emit("R01", "high", "high", f"{ref} 直流偏压下有效容值不足", [ref],
                  {"dielectric": d, "Vdc": vd, "Vrated": vr, "bias_ratio": round(ratio, 3),
-                  "C_nom": cn, "retention": keep, "C_eff": round(eff, 12), "C_required": req},
+                  "C_nom": cn, "retention": keep, "C_eff": round(eff, 12),
+                  "C_required": declared_req},
                  "改用 C0G/NP0、加大封装或提升耐压；目标有效容值达标。")
 
     for cap in caps:
@@ -328,6 +377,12 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         if not role_ok(ref, "ic")[0]:
             continue
         net = ic.get("power_net", "")
+        if not net:
+            # No power pin was identified on this IC, so "which capacitors
+            # decouple it" has no answer: an empty list would be read as
+            # "no decoupling" and produce a finding out of missing input.
+            # Staying silent here keeps R04 out of the evaluable list too.
+            continue
         cs = [c for c in caps if c.get("net") == net]
         issues = []
         if not cs:
@@ -362,11 +417,27 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         # the net, the rule is skipped rather than guessing.
         if not spec.get("has_ic_pin", False):
             continue
-        if not spec.get("pull"):
-            emit("R05", "high", "medium", f"网络 {net} 缺少确定电平（{st}）", members,
-                 {"net": net, "signal_type": st, "members": members, "pull": None,
-                  "has_ic_pin": True},
-                 "I2C 加 4.7k 上拉；RESET/BOOT/EN 加确定电平。")
+        if spec.get("pull"):
+            continue  # a pull-up IS drawn and was found: nothing to report
+        # No pull-up found. That is a legitimate finding ONLY if the net is
+        # fully resolved; a two-terminal part sitting on an unnamed wire means
+        # the drawing does not connect, so the honest answer is a question, not
+        # "the board is missing a pull-up".
+        dangling = sorted({str(m) for m in members if str(m) in dangling_refs
+                           and (role_ok(m, "resistor")[0] or role_ok(m, "capacitor")[0]
+                                or role_ok(m, "diode")[0] or role_ok(m, "inductor")[0])})
+        if dangling:
+            soft_questions.append({
+                "rule": "R05", "ref": net,
+                "question": (f"网络 {net} 上 {', '.join(dangling)} 有引脚落在没有网络名的"
+                             f"导线上，无法确认是否已有上拉/下拉。请核对这些连线。"),
+                "why": "连通性不完整时不能判定「缺上拉」",
+            })
+            continue
+        emit("R05", "high", "medium", f"网络 {net} 缺少确定电平（{st}）", members,
+             {"net": net, "signal_type": st, "members": members, "pull": None,
+              "has_ic_pin": True},
+             "I2C 加 4.7k 上拉；RESET/BOOT/EN 加确定电平。")
 
     # R06 — cross-domain connection.
     #
@@ -719,11 +790,12 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     return {
         "ok": True, "tool": "eda-preflight",
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "project": facts.get("project", {}),
+        "project": {**facts.get("project", {}),
+                    "path": _pub_path((facts.get("project") or {}).get("path"))},
         "geometry_gate": ggate,
         "gate": {"blocked": False, "real_netlist_components": len(real),
                  "geometry_only": geo_only and not real,
-                 "pcb_geometry_source": (facts.get("pcb_geometry") or {}).get("path"),
+                 "pcb_geometry_source": _pub_path((facts.get("pcb_geometry") or {}).get("path")),
                  "rejected_findings": rejected,
                  "inferred_merged": bool(inferred),
                  "note": "Findings from declarations alone are systematically rejected. "
@@ -743,7 +815,8 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                     "'rules_automatically_evaluable' lists the rules this project "
                     "could be judged on with zero manual declaration.",
         },
-        "questions": (inferred.get("questions") or []) if inferred else [],
+        "questions": (list(inferred.get("questions") or []) if inferred else [])
+                     + soft_questions,
     }
 
 

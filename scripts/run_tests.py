@@ -945,6 +945,64 @@ def test_evidence_json_is_valid() -> None:
     check("tests/evidence 下每个 JSON 都能解析", not bad, {"bad": bad[:3]})
 
 
+def test_record_ids_are_scoped_per_document() -> None:
+    """The same id in two documents must not be fused into one part.
+
+    A .epru concatenates every document and RECORD IDS RESTART in each one.
+    Matching ATTR.parentId against a global id set renamed U4 to U32 and leaked
+    another part's pin attributes into its parameter bag.
+    """
+    import tempfile
+    from extract import extract_sheet
+    dev = ('{"type":"DOCHEAD"}||{"docType":"DEVICE","uuid":"dv1"}|\n'
+           '{"type":"META","id":"META"}||{"attributes":{"Manufacturer Part":"X1"}}|')
+    sym = ('{"type":"DOCHEAD"}||{"docType":"SYMBOL","uuid":"sy1"}|\n'
+           '{"type":"PIN","id":"e61"}||{"partId":"P.1","x":0,"y":0}|\n'
+           '{"type":"ATTR","id":"a1"}||{"parentId":"e61","key":"Pin Number","value":"9"}|')
+    page1 = ('{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"pg1"}|\n'
+             '{"type":"META","id":"META"}||{"title":"P1"}|\n'
+             '{"type":"COMPONENT","id":"e61"}||{"partId":"P.1","x":0,"y":0}|\n'
+             '{"type":"ATTR","id":"b1"}||{"parentId":"e61","key":"Designator","value":"U4"}|\n'
+             '{"type":"ATTR","id":"b2"}||{"parentId":"e61","key":"Device","value":"dv1"}|')
+    page2 = ('{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"pg2"}|\n'
+             '{"type":"META","id":"META"}||{"title":"P2"}|\n'
+             '{"type":"COMPONENT","id":"e61"}||{"partId":"P.1","x":90,"y":0}|\n'
+             '{"type":"ATTR","id":"c1"}||{"parentId":"e61","key":"Designator","value":"U7"}|\n'
+             '{"type":"ATTR","id":"c2"}||{"parentId":"e61","key":"Device","value":"dv1"}|')
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "P1.esch2"
+        p.write_text("\n".join([dev, sym, page1, page2]) + "\n", encoding="utf-8")
+        s = extract_sheet(p)
+    refs = sorted(x["ref"] for x in s["parts"])
+    leaked = any("Pin Number" in (x.get("attrs") or {}) for x in s["parts"])
+    check("两份文档里的同名记录 id 不会串成一个器件（U4 不会被改名成 U7）",
+          refs == ["U4", "U7"] and not leaked,
+          {"refs": refs, "pin_attr_leaked_into_props": leaked})
+
+
+def test_symbol_pins_are_placed_with_rotation() -> None:
+    """Pins of a placed part must be rotated, not just translated."""
+    from connectivity import _place_pin
+    # 90 degrees in this editor maps local (x, y) to page (y, -x).
+    p90 = _place_pin(100.0, 200.0, 90, False, 10.0, 0.0)
+    p0 = _place_pin(100.0, 200.0, 0, False, 10.0, 0.0)
+    mir = _place_pin(100.0, 200.0, 0, True, 10.0, 0.0)
+    check("封装符号的引脚按旋转放置（90° 时局部 (10,0) 落在 (0,-10)）",
+          abs(p90[0] - 100.0) < 1e-9 and abs(p90[1] - 190.0) < 1e-9
+          and abs(p0[0] - 110.0) < 1e-9 and abs(p0[1] - 200.0) < 1e-9
+          and abs(mir[0] - 90.0) < 1e-9,
+          {"p90": p90, "p0": p0, "mirror": mir})
+
+
+def test_plus_prefixed_rails_are_power_rails() -> None:
+    """'+3V3' / '+5V' / '+1V2' are rails, not signals."""
+    from infer import is_power_rail
+    bad = [n for n in ("+3V3", "+5V", "+1V2", "3.3V", "VCC") if not is_power_rail(n)]
+    good = [n for n in ("SDA", "SCL", "CY_RESET", "VFB") if is_power_rail(n)]
+    check("带 + 前缀的电源轨被识别为电源（否则上拉永远找不到）",
+          not bad and not good, {"missed": bad, "false_positive": good})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -988,7 +1046,10 @@ def main() -> int:
                test_preflight_refuses_a_folder_without_a_project,
                test_partial_coverage_is_not_called_clear,
                test_footprint_canvas_origin_is_subtracted,
-               test_evidence_json_is_valid):
+               test_evidence_json_is_valid,
+               test_record_ids_are_scoped_per_document,
+               test_symbol_pins_are_placed_with_rotation,
+               test_plus_prefixed_rails_are_power_rails):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

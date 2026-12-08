@@ -1,30 +1,44 @@
 {
   "ok": true,
   "tool": "eda-preflight",
-  "generated_at": "2026-12-08T11:04:42.319028+00:00",
+  "generated_at": "2026-12-08T13:40:23.589664+00:00",
   "project": {
-    "name": "eda-preflight-epro2-5j58a3fx",
-    "path": "<临时解包目录>"
+    "name": "eda-preflight-epro2-ulumq3e2",
+    "path": "<临时目录>\\eda-preflight-epro2-ulumq3e2"
   },
   "geometry_gate": {
     "status": "trusted",
     "cross_net_trusted": true,
     "board_edge_trusted": false,
-    "nets_reconstructed": 0,
+    "nets_reconstructed": 23,
     "pcb_copper_nets": 25,
     "negative_gap_count": 0,
     "outline_points": 12,
     "reasons": [
-      "引脚级连通图为 0；跨网络结论仅依据 .epcb2 的铜网络属性",
-      "板框与铜箔坐标范围不重叠（轮廓 x[-721.1,695.5] vs 铜 x[-94.1,4012.9]），板边间距未判定"
+      "板框与铜箔坐标范围不重叠（轮廓 x[-721.1,695.5] vs 铜 x[-94.1,4012.9]），板边间距未判定",
+      "板框只覆盖 1.7% 的铜箔，有铜落在板框外（可能是拼版或多板工程），板边间距未判定"
     ]
   },
   "gate": {
     "blocked": false,
-    "real_netlist_components": 19,
+    "real_netlist_components": 30,
     "geometry_only": false,
-    "pcb_geometry_source": "<临时解包目录>\\pcb\\PCB1.epcb2",
+    "pcb_geometry_source": "<临时目录>\\eda-preflight-epro2-ulumq3e2\\pcb\\PCB1.epcb2",
     "rejected_findings": [
+      {
+        "rule": "R06",
+        "refs": [
+          "CN1",
+          "CN2",
+          "CN21",
+          "CN7",
+          "H1",
+          "H5"
+        ],
+        "reason": "domains coupled only through a non-series component (e.g. decoupling capacitor); not an electrical short",
+        "domain_a": "GND",
+        "domain_b": "VCC"
+      },
       {
         "rule": "R07",
         "refs": [],
@@ -45,11 +59,12 @@
   "verdict": {
     "state": "indeterminate",
     "findings": 0,
-    "evaluable_rules": 1,
-    "rejected_conclusions": 1,
+    "evaluable_rules": 4,
+    "rejected_conclusions": 2,
     "geometry_gate": "trusted",
     "reasons": [
-      "1 条结论被证据门禁拦下，未参与结论"
+      "只评估了 4/9 条规则，另外 5 条缺设计意图（R03, R04, R05, R07, R09）未评估，不能据此判为无风险",
+      "2 条结论被证据门禁拦下，未参与结论"
     ],
     "note": "indeterminate means the board was NOT cleared: evidence was gated or no rule could be evaluated. It is not a pass."
   },
@@ -58,16 +73,13 @@
     "rules_total": 9,
     "rules_hit": [],
     "rules_automatically_evaluable": [
+      "R01",
+      "R02",
+      "R06",
       "R08"
     ],
-    "rules_evaluable_count": 1,
+    "rules_evaluable_count": 4,
     "blocked_by_design_intent": {
-      "R01": [
-        "capacitor dielectric / rated voltage / rail voltage"
-      ],
-      "R02": [
-        "capacitor rated voltage / steady rail voltage"
-      ],
       "R03": [
         "Vref / target Vout / divider resistances"
       ],
@@ -76,9 +88,6 @@
       ],
       "R05": [
         "a net that actually reaches a device pin"
-      ],
-      "R06": [
-        "two named domains to compare"
       ],
       "R07": [
         "a high-voltage rail (>60V) and real PCB copper geometry"
@@ -89,5 +98,30 @@
     },
     "note": "Untested rules mean no evidence was supplied; not a pass. 'rules_automatically_evaluable' lists the rules this project could be judged on with zero manual declaration."
   },
-  "questions": []
+  "questions": [
+    {
+      "rule": "R01",
+      "ref": "C2",
+      "question": "C2 的介质型号无法从料号或器件库解析，请补充 dielectric",
+      "why": "DC-Bias 降额必须知道介质（X7R/X5R/Y5V/C0G），厂家曲线不通用"
+    },
+    {
+      "rule": "R01",
+      "ref": "C3",
+      "question": "C3 的介质型号无法从料号或器件库解析，请补充 dielectric",
+      "why": "DC-Bias 降额必须知道介质（X7R/X5R/Y5V/C0G），厂家曲线不通用"
+    },
+    {
+      "rule": "R01",
+      "ref": "C1",
+      "question": "C1（0.1µF X7R 16V）在 5V 直流偏压下有效容值约 0.07µF（保留 70%）。这块板需要的最小容值是多少？",
+      "why": "直流偏压衰减是物理事实，是否够用取决于设计目标；没有目标值时不下结论"
+    },
+    {
+      "rule": "R01",
+      "ref": "C4",
+      "question": "C4（0.1µF X7R 16V）在 5V 直流偏压下有效容值约 0.07µF（保留 70%）。这块板需要的最小容值是多少？",
+      "why": "直流偏压衰减是物理事实，是否够用取决于设计目标；没有目标值时不下结论"
+    }
+  ]
 }

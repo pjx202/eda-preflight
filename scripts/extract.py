@@ -266,8 +266,66 @@ def parse_records(path: Path) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     return out
 
 
+def _split_docs(recs: list[tuple[dict[str, Any], dict[str, Any]]]
+                ) -> list[dict[str, Any]]:
+    """Split a concatenated record stream at every DOCHEAD.
+
+    A .epru archive concatenates all documents into one stream, and RECORD IDS
+    RESTART IN EVERY DOCUMENT: 'e61' exists in a SYMBOL, in a page, and in the
+    PCB. Matching ATTR.parentId against a global set of ids therefore wires an
+    attribute to a stranger -- it renamed U4 to U32 and leaked "Pin Name": "15"
+    into a component's parameters. Everything below is scoped per document.
+    """
+    docs: list[dict[str, Any]] = []
+    cur: dict[str, Any] | None = None
+    for h, p in recs:
+        if p.get("docType") and p.get("uuid"):
+            cur = {"type": str(p["docType"]), "uuid": str(p["uuid"]), "recs": []}
+            docs.append(cur)
+        if cur is not None:
+            cur["recs"].append((h, p))
+    return docs
+
+
+def _atoms(recs: list[tuple[dict[str, Any], dict[str, Any]]]
+           ) -> tuple[set[str], dict[str, dict[str, Any]]]:
+    """Component ids of ONE document, and the ATTRs that hang off them."""
+    comp_ids = {str(h["id"]) for h, c in recs
+                if h.get("type") == "COMPONENT" and h.get("id")}
+    inst: dict[str, dict[str, Any]] = {}
+    for h, p in recs:
+        if h.get("type") != "ATTR":
+            continue
+        parent = str(p.get("parentId") or "")
+        if parent and parent in comp_ids:
+            inst.setdefault(parent, {})[p.get("key")] = p.get("value")
+    return comp_ids, inst
+
+
+def _device_library_attrs(recs: list[tuple[dict[str, Any], dict[str, Any]]]
+                          ) -> dict[str, dict[str, Any]]:
+    """device uuid -> the parameters the DEVICE document carries.
+
+    A placed part does NOT repeat its own parameters: C64's instance ATTRs are
+    just Symbol / Designator / Device. The value, tolerance, power rating,
+    package and supplier part live once in the DEVICE document's META
+    attributes ("100nF ±10% 50V", "CL05B104KB54PNC", "0402"). Without merging
+    them in, every parameter rule sees a board of anonymous parts.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    for d in _split_docs(recs):
+        if d["type"] != "DEVICE":
+            continue
+        for h, p in d["recs"]:
+            if h.get("type") == "META":
+                out[d["uuid"]] = dict(p.get("attributes") or {})
+                break
+    return out
+
+
 def extract_sheet(path: Path) -> dict[str, Any]:
     recs = parse_records(path)
+    device_attrs = _device_library_attrs(recs)
     types: dict[str, list[dict[str, Any]]] = {}
     attrs: dict[str, dict[str, Any]] = {}
     for h, p in recs:
@@ -292,45 +350,136 @@ def extract_sheet(path: Path) -> dict[str, Any]:
         if pid:
             attrs.setdefault(pid, {})[p.get("key")] = p.get("value")
 
+    # Attributes hung off a COMPONENT record belong to ONE PLACED PART, not to
+    # the library part. Keeping them apart is what makes the BOM correct: in
+    # the 4.1.x single-file format `partId` names the LIBRARY entry
+    # ("BAT54AW.1"), so 254 placed parts can share 58 partIds. Keying the
+    # instance list by partId therefore collapsed this schematic to 58 rows and
+    # every rule downstream lost 3/4 of the board.
+    docs = _split_docs(recs)
+    page_docs = [d for d in docs if d["type"] == "SCH_PAGE"]
+    library_format = bool(page_docs) and not any(
+        h.get("type") == "PIN" for h, _ in page_docs[0]["recs"])
+
     parts: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for p in types.get("PART", []):
-        title = str(p.get("title", ""))
-        pid = title if re.search(r"\.\d+$", title) else str(p.get("id") or "")
-        if not pid or pid in seen:
-            continue
-        designator = attrs.get(pid, {}).get("Designator", "")
-        if not designator:
-            continue
-        seen.add(pid)
-        parts.append({"partId": pid, "part": title.rsplit(".", 1)[0] if title else pid,
-                      "ref": str(designator), "attrs": attrs.get(pid, {})})
-    # V3 COMPONENT records themselves can introduce a part that has no
-    # separate PART record in the combined schematic stream.
-    for c in types.get("COMPONENT", []):
-        pid = str(c.get("partId") or "")
-        if not pid or pid in seen:
-            continue
-        designator = attrs.get(pid, {}).get("Designator", "")
-        if not designator:
-            continue
-        seen.add(pid)
-        dev = attrs.get(pid, {}).get("DeviceName") or pid
-        if isinstance(dev, str) and dev.startswith("{"):
-            try:
-                dev = json.loads(dev).get("name", pid)
-            except ValueError:
-                dev = pid
-        parts.append({"partId": pid, "part": str(dev), "ref": str(designator),
-                      "attrs": attrs.get(pid, {})})
+    if library_format:
+        # 4.1.x: one COMPONENT record per placed instance, PER PAGE.
+        for d in page_docs:
+            _cids, inst = _atoms(d["recs"])
+            for h, c in d["recs"]:
+                if h.get("type") != "COMPONENT" or not h.get("id"):
+                    continue
+                cid = str(h["id"])
+                a = inst.get(cid) or {}
+                designator = str(a.get("Designator") or "")
+                if not designator:
+                    continue  # frames, title blocks, library placeholders
+                pid = str(c.get("partId") or cid)
+                # Library truth, then the instance's own overrides on top. A
+                # non-empty instance value wins; an empty one must not erase the
+                # library's ("Name": null is common on placed parts).
+                props = dict(device_attrs.get(str(a.get("Device") or "")) or {})
+                for k, v in a.items():
+                    if v not in (None, ""):
+                        props[k] = v
+                dev = props.get("Manufacturer Part") or a.get("DeviceName") or ""
+                if isinstance(dev, str) and dev.startswith("{"):
+                    try:
+                        dev = json.loads(dev).get("name", "")
+                    except ValueError:
+                        dev = ""
+                if not dev:
+                    dev = pid.rsplit(".", 1)[0] if re.search(r"\.\d+$", pid) else pid
+                parts.append({"partId": cid, "part": str(dev), "ref": designator,
+                              "attrs": props, "library_part": pid,
+                              "doc": d["uuid"]})
+                seen.add(cid)
+    else:
+        # V2 folders (.eprj3): PART records, keyed by the part's own id.
+        for p in types.get("PART", []):
+            title = str(p.get("title", ""))
+            pid = title if re.search(r"\.\d+$", title) else str(p.get("id") or "")
+            if not pid or pid in seen:
+                continue
+            designator = attrs.get(pid, {}).get("Designator", "")
+            if not designator:
+                continue
+            seen.add(pid)
+            parts.append({"partId": pid, "part": title.rsplit(".", 1)[0] if title else pid,
+                          "ref": str(designator), "attrs": attrs.get(pid, {})})
+        # V3 COMPONENT records themselves can introduce a part that has no
+        # separate PART record in the combined schematic stream.
+        for c in types.get("COMPONENT", []):
+            pid = str(c.get("partId") or "")
+            if not pid or pid in seen:
+                continue
+            designator = attrs.get(pid, {}).get("Designator", "")
+            if not designator:
+                continue
+            seen.add(pid)
+            dev = attrs.get(pid, {}).get("DeviceName") or pid
+            if isinstance(dev, str) and dev.startswith("{"):
+                try:
+                    dev = json.loads(dev).get("name", pid)
+                except ValueError:
+                    dev = pid
+            parts.append({"partId": pid, "part": str(dev), "ref": str(designator),
+                          "attrs": attrs.get(pid, {})})
 
+    # In 4.1.x the pin number/name are NOT in the PIN body: two ATTR records
+    # follow it, keyed by the pin's own id. Reading only the body left every
+    # pin with a number derived from the library part name ("BAT54AW.1" -> 1),
+    # which is silently wrong for every multi-pin part.
     pins: list[dict[str, Any]] = []
-    for p in types.get("PIN", []):
-        pid = str(p.get("partId", ""))
-        m = re.match(r"^(.*)\.(\d+)$", pid)
-        pins.append({"partId": pid,
-                     "number": m.group(2) if m else "", "name": str(p.get("pinName", "")),
-                     "x": p.get("x"), "y": p.get("y"), "raw_id": pid})
+    if library_format:
+        # Pins live in SYMBOL documents, and their Pin Name / Pin Number ATTRs
+        # are keyed by the pin id -- which also collides across documents, so
+        # the lookup is done one document at a time.
+        for d in docs:
+            if d["type"] != "SYMBOL":
+                continue
+            pin_ids = {str(h["id"]) for h, _ in d["recs"]
+                       if h.get("type") == "PIN" and h.get("id")}
+            pattr: dict[str, dict[str, Any]] = {}
+            for h, p in d["recs"]:
+                if h.get("type") != "ATTR":
+                    continue
+                parent = str(p.get("parentId") or "")
+                if parent and parent in pin_ids:
+                    pattr.setdefault(parent, {})[p.get("key")] = p.get("value")
+            for h, p in d["recs"]:
+                if h.get("type") != "PIN":
+                    continue
+                pid = str(p.get("partId", ""))
+                a = pattr.get(str(h.get("id") or "")) or {}
+                pins.append({"partId": pid,
+                             "number": str(a.get("Pin Number") or ""),
+                             "name": str(a.get("Pin Name") or p.get("pinName") or ""),
+                             "x": p.get("x"), "y": p.get("y"), "raw_id": pid})
+    else:
+        pin_ids = {str(h["id"]) for h, _ in recs
+                   if h.get("type") == "PIN" and h.get("id")}
+        pin_attrs: dict[str, dict[str, Any]] = {}
+        for h, p in recs:
+            if h.get("type") != "ATTR":
+                continue
+            parent = str(p.get("parentId") or "")
+            if parent and parent in pin_ids:
+                pin_attrs.setdefault(parent, {})[p.get("key")] = p.get("value")
+
+        for h, p in recs:
+            if h.get("type") != "PIN":
+                continue
+            pid = str(p.get("partId", ""))
+            a = pin_attrs.get(str(h.get("id") or "")) or {}
+            number = str(a.get("Pin Number") or "")
+            if not number:
+                m = re.match(r"^(.*)\.(\d+)$", pid)
+                number = m.group(2) if m else ""
+            pins.append({"partId": pid, "number": number,
+                         "name": str(a.get("Pin Name") or p.get("pinName") or ""),
+                         "x": p.get("x"), "y": p.get("y"), "raw_id": pid})
 
     wires: list[dict[str, Any]] = []
     for p in types.get("WIRE", []):
@@ -843,11 +992,11 @@ def evaluate_geometry_gate(facts: dict[str, Any],
     edge_ok = (bool(integ.get("outline_closed")) and outline_pts >= 4
                and not mismatch and not coverage_bad)
     if not edge_ok:
-        if coverage_bad:
-            reasons.append(
-                "板框只覆盖 %.1f%% 的铜箔，有铜落在板框外（可能是拼版或多板工程），"
-                "板边间距未判定" % (float(coverage) * 100.0))
-        elif mismatch:
+        # Both diagnoses can be true at once (a foreign coordinate system makes
+        # the coverage collapse), and both are useful: the mismatch says WHY,
+        # the coverage says HOW MUCH copper is outside. Report whichever apply
+        # instead of hiding one behind the other.
+        if mismatch:
             ob = integ.get("outline_bbox") or {}
             cb = integ.get("copper_bbox") or {}
             reasons.append(
@@ -855,7 +1004,11 @@ def evaluate_geometry_gate(facts: dict[str, Any],
                 "板边间距未判定" % (
                     round(float(ob.get("xmin", 0)), 1), round(float(ob.get("xmax", 0)), 1),
                     round(float(cb.get("xmin", 0)), 1), round(float(cb.get("xmax", 0)), 1)))
-        else:
+        if coverage_bad:
+            reasons.append(
+                "板框只覆盖 %.1f%% 的铜箔，有铜落在板框外（可能是拼版或多板工程），"
+                "板边间距未判定" % (float(coverage) * 100.0))
+        if not mismatch and not coverage_bad:
             reasons.append(f"板框只有 {outline_pts} 点或未闭合，板边间距未判定")
 
     return {"status": "trusted" if (cross_ok or edge_ok) else "unmeasured",
@@ -906,16 +1059,29 @@ def extract(project: Path) -> dict[str, Any]:
                 a = part.get("attrs") or {}
                 comp = {"ref": ref,
                         "part": str(a.get("Manufacturer Part") or part.get("part") or ""),
-                        "footprint": str(a.get("Footprint") or ""),
+                        # A V3 archive names the footprint by UUID; the human
+                        # package ("0402") is the supplier footprint. Rules read
+                        # the latter, so prefer it and keep the id available.
+                        "footprint": str(a.get("Supplier Footprint")
+                                         or a.get("Footprint") or ""),
+                        "footprint_id": str(a.get("Footprint") or ""),
                         "datasheet": str(a.get("Datasheet") or ""),
                         "supplier_part": str(a.get("Supplier Part") or ""),
+                        "lcsc_part_name": str(a.get("LCSC Part Name") or ""),
                         "description": str(a.get("Description") or ""),
                         "props": dict(a), "net_id": ""}
                 result["components"].append(comp)
                 result["source_files"].append(str(sch))
             if comp is not None:
                 comp["partId"] = part["partId"]
-                comp["pins"] = [p for p in s["pins"] if p["partId"] == part["partId"]]
+                if part.get("library_part"):
+                    # Symbol pins are stored per LIBRARY part and in symbol-local
+                    # coordinates; the placed instance only adds origin/rotation.
+                    # Record the library link here; absolute positions are
+                    # rebuilt by connectivity.py, which owns the geometry.
+                    comp["library_part"] = part["library_part"]
+                want = part.get("library_part") or part["partId"]
+                comp["pins"] = [p for p in s["pins"] if p["partId"] == want]
 
     for pcb in sorted(project.glob("**/*.epcb2")):
         g = extract_pcb(pcb)

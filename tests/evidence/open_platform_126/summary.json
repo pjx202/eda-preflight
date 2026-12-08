@@ -20,8 +20,11 @@
     "pcb_document_carries": ["COMPONENT placement", "PAD_NET wiring", "LINE/VIA copper", "POLY outline"]
   },
   "read_back": {
-    "components": 58,
+    "components": 253,
     "schematic_wires": 564,
+    "schematic_pin_contacts": 1293,
+    "schematic_named_nets": 120,
+    "schematic_pages": 4,
     "pads_expanded_from_footprints": 1065,
     "pad_net_bindings": 1090,
     "vias": 438,
@@ -40,12 +43,15 @@
   "verdict": {
     "state": "indeterminate",
     "findings": 0,
+    "rules_evaluable": 6,
+    "rules_evaluable_names": ["R01", "R02", "R04", "R05", "R06", "R08"],
+    "questions": 46,
     "gate_status": "trusted",
     "reasons": [
-      "引脚级连通图为 0（4.1.126 的 SCH_PAGE 未重建出 pin->net），参数类规则缺输入",
-      "9 条规则中只有 R08 可自动评估，其余 8 条缺设计意图未评估，不能据此判为无风险"
+      "9 条规则里 6 条可以自动评估，另 3 条（R03/R07/R09）缺设计意图书面值未评估",
+      "0 findings 不等于通过：46 个问题里多数是「这条轨的实际电压是多少」（VIO 这类名字未写在原理图上）"
     ],
-    "note": "Geometry gate is now TRUSTED: 100% of copper sits inside the outline and there are zero negative cross-net gaps, so the cross-net table and the board-edge table are both emitted. The parameter layer still has no input. 0 findings here means NOT CLEARED."
+    "note": "Geometry gate TRUSTED (100% of copper inside the outline, zero negative cross-net gaps). The parameter layer now RUNS: pin->net is rebuilt from the SYMBOL documents (1293 pin contacts, 120 named nets), so the DC-bias / derating / decoupling / pull-up rules have input. Nothing was provably violated on this board, which is NOT the same as cleared: 3 rules could not be evaluated at all."
   },
   "defects_found_and_fixed_while_reading_it": [
     "PAD_NET record id is the JSON text of an array inside a STRING; a list-only reader matched zero pads",
@@ -53,7 +59,11 @@
     "the R primitive (corner+size in this build, two opposite corners in older ones) is resolved by copper coverage instead of a per-version guess",
     "FILL/POUR reuse the same R primitive; reading width/height as coordinates dragged the copper bbox to x=0",
     "a rectangle primitive has no closing vertex, yet it is a closed board edge",
-    "footprint pads are stored in CANVAS coordinates while a COMPONENT's x/y is that canvas ORIGIN: skipping the offset shifted this part by 289.9 mil, landed a 255.9 mil screw pad on top of signal pins and manufactured 66 negative gaps (66 -> 0 once CANVAS.originX/originY is subtracted)"
+    "footprint pads are stored in CANVAS coordinates while a COMPONENT's x/y is that canvas ORIGIN: skipping the offset shifted this part by 289.9 mil, landed a 255.9 mil screw pad on top of signal pins and manufactured 66 negative gaps (66 -> 0 once CANVAS.originX/originY is subtracted)",
+    "a SCH_PAGE in this format holds NO PIN records: the pins live once per SYMBOL document, in symbol-local coordinates, and the placed part only adds origin + rotation. Reading the page alone produced 0 pin contacts on all 4 pages",
+    "record ids RESTART in every document of the .epru stream (the same 'e61' exists in a symbol, a page and the PCB). Matching ATTR.parentId against a global id set renamed one part and leaked another part's 'Pin Name'/'Pin Number' into its parameter bag; scoping every lookup per document fixed the BOM (58 -> 253 parts, which is the true number of placed parts)",
+    "the placed part carries no parameters: value / tolerance / voltage rating / package live in the DEVICE document's META. Without merging them, every parameter rule saw a board of anonymous parts",
+    "is_power_rail() required the net name to start with V or a digit, so '+3V3' / '+5V' / '+1V2' were classified as signals and the I2C pull-ups that ARE drawn were reported as missing"
   ],
   "reproduction": "python scripts/preflight.py <project>.epro2 --out <dir> --html",
   "note_on_source": "原始工程不入库；本文件只记录工具自己的读数与判定，不含位号、料号或几何文件。"

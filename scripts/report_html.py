@@ -367,6 +367,11 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                  '按规则约定不作结论——<b>未经检验不等于通过</b>。</p></div></section>')
 
     # ---------- pcb ----------
+    # Rendered into a variable and emitted AFTER the verdict: the conclusion is
+    # what a reader needs first, and the board figure can be thousands of
+    # pixels tall -- it used to push "审查结论" below the fold on any board
+    # whose outline and copper do not share an origin.
+    pcb_section = ""
     if geo:
         body = ""
         if geo.get("outline_polygon"):
@@ -397,15 +402,15 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                      "负间距不会被裁成 0，也不会被当成短路结论。</p>")
         edge_state = ("板边间距已实测" if ggate.get("board_edge_trusted")
                       else "板边间距未判定")
-        parts.append(f'<section class="card"><h2>PCB 几何与间距实测'
-                     f'<span class="tag">板框 {esc(geo.get("outline_points"))} 点 · '
-                     f'{esc(edge_state)} · '
-                     f'数据源 {esc(Path(str(geo.get("path"))).name)}</span></h2>'
-                     f'<div class="body">{body}'
-                     '<p class="note">图形由 .epcb2 真实几何直接生成。只有连通图建立、'
-                     '且不出现负间距时，铜箔间距才作为实测结论输出；否则整表标注未判定。'
-                     '未经检验不等于通过。</p>'
-                     '</div></section>')
+        pcb_section = (f'<section class="card"><h2>PCB 几何与间距实测'
+                       f'<span class="tag">板框 {esc(geo.get("outline_points"))} 点 · '
+                       f'{esc(edge_state)} · '
+                       f'数据源 {esc(Path(str(geo.get("path"))).name)}</span></h2>'
+                       f'<div class="body">{body}'
+                       '<p class="note">图形由 .epcb2 真实几何直接生成。只有连通图建立、'
+                       '且不出现负间距时，铜箔间距才作为实测结论输出；否则整表标注未判定。'
+                       '未经检验不等于通过。</p>'
+                       '</div></section>')
 
     # ---------- findings ----------
     verdict = report.get("verdict") or {}
@@ -487,6 +492,9 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                      '<p class="note">这些结论没有被输出：位号在真实网表里不存在、'
                      '器件真实类型与声明矛盾、声明与真实连通性冲突；'
                      '或几何证据未通过门禁（此时为板级规则，无位号）。</p></div></section>')
+
+    if pcb_section:
+        parts.append(pcb_section)
 
     # ---------- components ----------
     comps = facts.get("components") or []

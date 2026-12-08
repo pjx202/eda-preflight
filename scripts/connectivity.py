@@ -80,6 +80,149 @@ def _rot(px: float, py: float, deg: float) -> tuple[float, float]:
     return (px * c - py * s, px * s + py * c)
 
 
+def _split_documents(recs: list[tuple[dict[str, Any], dict[str, Any]]]
+                     ) -> list[dict[str, Any]]:
+    """Split a concatenated record stream into documents.
+
+    A V3 single-file archive (.epru) concatenates every document -- symbols,
+    devices, pages -- into one stream, and every document starts with a
+    DOCHEAD carrying its `docType`. Treating that stream as one flat sheet is
+    wrong: it mixes 78 library symbols into the page geometry.
+    """
+    docs: list[dict[str, Any]] = []
+    cur: dict[str, Any] | None = None
+    for h, p in recs:
+        if p.get("docType") and p.get("uuid"):
+            cur = {"type": str(p["docType"]), "uuid": str(p["uuid"]), "recs": []}
+            docs.append(cur)
+        if cur is not None:
+            cur["recs"].append((h, p))
+    return docs
+
+
+def _place_pin(cx: float, cy: float, rotation: float, mirror: bool,
+               lx: float, ly: float) -> tuple[float, float]:
+    """Symbol-local pin offset -> page coordinates.
+
+    The convention is the one the geometry forces, not a guess: rotating a
+    symbol by 90 degrees in this editor maps local (x, y) to page (y, -x), i.e.
+    a clockwise turn in a y-up frame. Checked against the wires of a real
+    4-page schematic, the four candidate conventions score 68.9 / 91.9 / 98.0 /
+    73.8 percent of pins landing on a wire; this one is the 98.0 percent, and
+    the remaining 2 percent are pins carrying a NO_CONNECT flag (genuinely
+    unwired).
+    """
+    r = math.radians(rotation)
+    c, s = math.cos(r), math.sin(r)
+    x = lx * c + ly * s
+    y = -lx * s + ly * c
+    if mirror:
+        x = -x
+    return (cx + x, cy + y)
+
+
+def _symbol_library(docs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Pins per SYMBOL document plus the net name each DEVICE carries."""
+    def meta_of(doc: dict[str, Any]) -> dict[str, Any]:
+        for h, p in doc["recs"]:
+            if h.get("type") == "META":
+                return p
+        return {}
+
+    sym_pins: dict[str, list[dict[str, Any]]] = {}
+    for doc in docs:
+        if doc["type"] != "SYMBOL":
+            continue
+        pin_ids = {str(h["id"]) for h, _ in doc["recs"]
+                   if h.get("type") == "PIN" and h.get("id")}
+        att: dict[str, dict[str, Any]] = {}
+        for h, p in doc["recs"]:
+            if h.get("type") == "ATTR":
+                par = str(p.get("parentId") or "")
+                if par and par in pin_ids:
+                    att.setdefault(par, {})[p.get("key")] = p.get("value")
+        out: list[dict[str, Any]] = []
+        for h, p in doc["recs"]:
+            if h.get("type") != "PIN":
+                continue
+            a = att.get(str(h.get("id") or "")) or {}
+            out.append({"x": float(p.get("x") or 0), "y": float(p.get("y") or 0),
+                        "name": str(a.get("Pin Name") or p.get("pinName") or ""),
+                        "number": str(a.get("Pin Number") or "")})
+        sym_pins[doc["uuid"]] = out
+
+    # device uuid -> net name carried by that device (Ground-GND -> "GND").
+    # The placed COMPONENT usually does NOT repeat it; only the library does,
+    # which is why 42 ground symbols looked nameless.
+    dev_net: dict[str, str] = {}
+    dev_symbol: dict[str, str] = {}
+    for doc in docs:
+        if doc["type"] != "DEVICE":
+            continue
+        a = (meta_of(doc).get("attributes") or {})
+        name = str(a.get("Global Net Name") or "")
+        if name:
+            dev_net[doc["uuid"]] = name
+        if a.get("Symbol"):
+            dev_symbol[doc["uuid"]] = str(a["Symbol"])
+    return {"pins": sym_pins, "dev_net": dev_net, "dev_symbol": dev_symbol}
+
+
+def _expand_page(page_recs: list[tuple[dict[str, Any], dict[str, Any]]],
+                 lib: dict[str, Any]) -> dict[str, Any]:
+    """One schematic page: placed parts -> absolute pin positions.
+
+    Returns the pins, the net names the page's power symbols impose, and the
+    designators found. Geometry stays per page on purpose: pages of one
+    schematic share the same coordinate range, so merging them would put a
+    pin from page 1 on a wire from page 3 and invent connections.
+    """
+    sym_pins = lib["pins"]
+    dev_net = lib["dev_net"]
+    dev_symbol = lib["dev_symbol"]
+
+    comps = {str(h["id"]): p for h, p in page_recs
+             if h.get("type") == "COMPONENT" and h.get("id")}
+    att: dict[str, dict[str, Any]] = {}
+    for h, p in page_recs:
+        if h.get("type") != "ATTR":
+            continue
+        par = str(p.get("parentId") or "")
+        if par in comps:
+            att.setdefault(par, {})[p.get("key")] = p.get("value")
+
+    pins: list[dict[str, Any]] = []
+    labels: list[tuple[str, float, float]] = []
+    components: list[dict[str, Any]] = []
+    for cid, c in comps.items():
+        a = att.get(cid) or {}
+        suuid = str(a.get("Symbol") or "")
+        duuid = str(a.get("Device") or "")
+        if suuid not in sym_pins and duuid in dev_symbol:
+            suuid = dev_symbol[duuid]
+        if suuid not in sym_pins:
+            continue
+        ref = str(a.get("Designator") or "")
+        net = dev_net.get(duuid) or str(a.get("Global Net Name") or "")
+        if not net and not ref:
+            net = str(a.get("Name") or "")
+        cx, cy = float(c.get("x") or 0), float(c.get("y") or 0)
+        rot = float(c.get("rotation") or 0)
+        mirror = bool(c.get("isMirror"))
+        if ref:
+            components.append({"ref": ref, "part": str(a.get("Name") or ""),
+                               "device": duuid, "symbol": suuid})
+        for sp in sym_pins[suuid]:
+            px, py = _place_pin(cx, cy, rot, mirror, sp["x"], sp["y"])
+            pins.append({"part_id": cid, "x": px, "y": py,
+                         "origin_x": cx, "origin_y": cy,
+                         "pin_name": sp["name"], "pin_number": sp["number"],
+                         "ref": ref, "lib_pin": True})
+            if net:
+                labels.append((net, px, py))
+    return {"pins": pins, "labels": labels, "components": components}
+
+
 def extract_topology(project: Path) -> dict[str, Any]:
     """Rebuild per-sheet connectivity from the project's .esch2 files."""
     project = Path(project).resolve()
@@ -137,8 +280,35 @@ def extract_topology(project: Path) -> dict[str, Any]:
     pin_contacts: list[dict[str, Any]] = []
     ambiguities: list[dict[str, Any]] = []
 
-    for sch in sorted(set(project.glob("sch/**/*.esch2")) | set(project.glob("*.esch2"))):
-        recs = parse_records(sch)
+    # One unit of work = one schematic PAGE. A V3 single-file archive packs
+    # every page into one stream, and pages of the same schematic share a
+    # coordinate range, so they must never be merged: a pin on page 1 would
+    # land on a wire drawn on page 3 and fabricate a connection.
+    def _units() -> list[tuple[str, list[tuple[dict[str, Any], dict[str, Any]]],
+                             dict[str, Any] | None, str]]:
+        out: list[tuple[str, list[tuple[dict[str, Any], dict[str, Any]]],
+                        dict[str, Any] | None, str]] = []
+        for sch in sorted(set(project.glob("sch/**/*.esch2"))
+                          | set(project.glob("*.esch2"))):
+            all_recs = parse_records(sch)
+            docs = _split_documents(all_recs)
+            pages = [d for d in docs if d["type"] == "SCH_PAGE"]
+            library_fmt = bool(pages) and not any(
+                h.get("type") == "PIN" for h, _ in pages[0]["recs"])
+            if library_fmt:
+                lib = _symbol_library(docs)
+                for d in pages:
+                    title = ""
+                    for h, p in d["recs"]:
+                        if h.get("type") == "META":
+                            title = str(p.get("title") or "")
+                            break
+                    out.append((title or d["uuid"], d["recs"], lib, str(sch)))
+            else:
+                out.append((sch.stem, all_recs, None, str(sch)))
+        return out
+
+    for sheet_name, recs, lib, source_path in _units():
         # Every placed part has its own COMPONENT record. Several parts can
         # share the same partId (two identical resistors), so the records are
         # kept as a LIST and the instances are matched by position.
@@ -211,6 +381,22 @@ def extract_topology(project: Path) -> dict[str, Any]:
                 if p.get("x") is None or p.get("y") is None:
                     continue
                 labels.append((str(p["value"]), float(p["x"]), float(p["y"])))
+
+        # 4.1.x: no inline PIN records -- expand them from the symbol library
+        # and take each net name a power/net-port symbol carries as a label at
+        # its own pin position (that is exactly how the editor draws it).
+        if lib is not None:
+            page = _expand_page(recs, lib)
+            pin_list = page["pins"]
+            labels.extend(page["labels"])
+            for c in page["components"]:
+                if any(x["ref"] == c["ref"] for x in netlist_components):
+                    continue
+                netlist_components.append({
+                    "ref": c["ref"], "part": c["part"], "device_name": c["part"],
+                    "footprint": "", "datasheet": "", "supplier_part": "",
+                    "description": "", "net_id": c["symbol"], "pin_names": {},
+                })
 
         # wires = LINE records grouped by their owning WIRE id.
         # A schematic file also contains the SYMBOL GRAPHICS as LINE records
@@ -422,6 +608,10 @@ def extract_topology(project: Path) -> dict[str, Any]:
             return best
 
         def resolve_ref(pin: dict[str, Any]) -> str:
+            # 4.1.x expands pins per placed instance, so the pin already knows
+            # its own designator -- no name matching, no ambiguity.
+            if pin.get("ref"):
+                return str(pin["ref"])
             base = pin["part_id"]
             stem = base.rsplit(".", 1)[0]
             cands = list(dict.fromkeys(by_name.get(base) or by_name.get(stem) or []))
@@ -479,20 +669,20 @@ def extract_topology(project: Path) -> dict[str, Any]:
                 label = f"{ref}.{pin['pin_number']}" if pin["pin_number"] else ref
                 net_labels_found.append({"ref": ref, "pin": pin["pin_number"],
                                          "pin_name": pin["pin_name"], "net": net,
-                                         "sheet": sch.stem})
+                                         "sheet": sheet_name})
                 if net:
                     net_members.setdefault(net, set()).add(label)
                     sheet_nets.setdefault(net, []).append(label)
                 pin_contacts.append({"ref": ref, "pin": pin["pin_number"],
                                      "pin_name": pin["pin_name"], "net": net,
-                                     "sheet": sch.stem, "x": pin["x"], "y": pin["y"]})
+                                     "sheet": sheet_name, "x": pin["x"], "y": pin["y"]})
 
         # attach pin names to the netlist components
         for pc in pin_contacts:
             for c in netlist_components:
                 if c["ref"] == pc["ref"]:
                     c["pin_names"].setdefault(pc["pin"], pc["pin_name"])
-        sheets.append({"name": sch.stem, "path": str(sch),
+        sheets.append({"name": sheet_name, "path": source_path,
                        "nets": {k: sorted(set(v)) for k, v in sheet_nets.items()},
                        "wire_segments": len(segments),
                        "net_labels": len(labels)})

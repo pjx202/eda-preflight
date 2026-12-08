@@ -13,7 +13,7 @@
 | ![两套坐标](docs/report-preview.svg) | ![结论与门禁](docs/report-verdict.png) |
 
 **左图证明什么**：这是从 `.epcb2` 真实 bbox 画出的诊断图：OUTLINE 主环 `x[-721,696]`、铜箔 `x[-94,4013]`，交集为空、铜中心落在框外——所以板边间距判 `unmeasured`，不拿假板框算 `-34mm`。同一份文件里 7 个 OUTLINE 图元（主环/R 矩形/4 个圆孔）也从未被拼成一个多边形。
-**右图证明什么**：同一块开源板：`0 条 · 无可判定结论`（`indeterminate`），门禁区记下 R07「板级（无位号）」的具体原因；「1/9 条规则自动评估」与「未经检验不等于通过」同时可见。原始工程不进仓库，证据只有本报告与诊断图。
+**右图证明什么**：同一块开源板：`0 条 · 无可判定结论`（`indeterminate`），「4/9 条规则由工程文件自动评估」与「未经检验不等于通过」同时可见；门禁区逐条写下**被拦下**的 2 条结论及理由——R06 那 6 个位号只是通过去耦电容耦合，不是短路；R07 是板框与铜箔坐标范围不重叠，板边间距无从判定。原始工程不进仓库，证据只有本报告与诊断图。
 
 **30 秒复现**（两条命令：先看一条真风险，再看证据不足时长什么样）：
 
@@ -38,7 +38,7 @@ python scripts/preflight.py tests/fixtures/hv_clearance_pcb --html --out hv_no_d
 
 面向嘉立创EDA专业版 `.eprj3` 工程目录或 V3 `.epro2` 归档的 WorkBuddy Skill / 命令行工具：读取**真实编辑器导出的网表**与**真实 PCB 几何**（`.epcb2`），执行 9 条参数级安全裕量规则（R01–R09），输出带计算过程、带真实器件定位、带复现命令的审查报告。
 
-**输入格式**：直接传 `.eprj3` 目录或 `.epro2` 归档（自动解包到临时目录，绝不写回工程）。编辑器 4.1.126 起的单文件 `.epru` 归档同样支持：焊盘不在 PCB 文档里，而是按 `COMPONENT` 位置 + `PAD_NET` 网络从 69 个封装库文档里展开成板上焊盘——**且必须减去封装自己的 `CANVAS.originX/originY`**，因为焊盘存的是画布坐标、器件位置指向画布原点，漏减会让整块封装平移（实测 289.9mil，足以让螺丝盘压到信号盘上）。旧版单文件 `.eprj2` / `.eprj` 由 `harvest_eprj2.py` 通过嘉立创官方 CLI 读出编辑器原生文档源码（不碰私有 blob），一条命令出报告：
+**输入格式**：直接传 `.eprj3` 目录或 `.epro2` 归档（自动解包到临时目录，绝不写回工程）。编辑器 4.1.126 起的单文件 `.epru` 归档同样支持：焊盘不在 PCB 文档里，而是按 `COMPONENT` 位置 + `PAD_NET` 网络从 69 个封装库文档里展开成板上焊盘——**且必须减去封装自己的 `CANVAS.originX/originY`**，因为焊盘存的是画布坐标、器件位置指向画布原点，漏减会让整块封装平移（实测 289.9mil，足以让螺丝盘压到信号盘上）。同一份归档里**原理图页不含引脚记录**：引脚在 `SYMBOL` 文档里按库件存一份，放置后的器件只提供原点与旋转，所以 pin→net 要按「符号库引脚 × 器件位置」重建（4 页实测 1293 个引脚触点、120 条网络）；器件参数（容值/耐压/封装/料号）则在 `DEVICE` 文档的 META 里，必须并进实例属性，否则参数类规则看到的是 253 个匿名器件。旧版单文件 `.eprj2` / `.eprj` 由 `harvest_eprj2.py` 通过嘉立创官方 CLI 读出编辑器原生文档源码（不碰私有 blob），一条命令出报告：
 
 ```bash
 python scripts/harvest_eprj2.py <工程.eprj2> --report
@@ -82,7 +82,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 ```bash
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill（Windows: %USERPROFILE%\.workbuddy\skills\）
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 47/47
+python scripts/run_tests.py                       # 期望 50/50
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 
@@ -124,7 +124,7 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 | 真实接入 | `lceda-pro invoke --ext-uuid eda` 编辑器内跑 JS（真实版本 4.1.93） | `tests/evidence/live_build_raw.txt` |
 | 原生网表 | `eda.sch_Netlist.getNetlist()`，36,521 字符 / 6 器件 | `tests/fixtures/live_project/editor_netlist.json` |
 | 真实 PCB 几何（开源工程） | OSHWHub 开源 CyberDuck 板 `.epro2` 内 `PCB1.epcb2`（1.26MB） | `tests/evidence/open_platform/source.json` |
-| 4.1.126 单文件归档实测 | 238 个文档 / 69 个封装库 / 1065 个展开焊盘 / **0 个负间距**、板框覆盖 100% → 几何门禁 trusted | `tests/evidence/open_platform_126/summary.json` |
+| 4.1.126 单文件归档实测 | 253 个器件 / 4 页原理图重建出 120 条网络、1293 个引脚触点 / 1065 个展开焊盘 / **0 个负间距**、板框覆盖 100% → 几何门禁 trusted、9 条规则可自动评估 6 条 | `tests/evidence/open_platform_126/summary.json` |
 | 开源板审查报告 | 19 器件 / 25 铜网络 / 0 条 finding / 14 个负值归零 / 板边 unmeasured | `tests/evidence/open_platform/report.json` |
 | 多网络铜板 | 真实编辑器内用 `eda.pcb_Primitive*` 建（34KB，3 网络各有铜） | `tests/fixtures/hv_clearance_pcb/` |
 
@@ -142,7 +142,7 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 | 料号解码器 | 三星 CL 5/5 与真实器件库逐项一致（`decoder_check.json`）；国巨/国产 3/3 断言 |
 | 闭环复验 | 改参数 before 3 → after 2，需改板项进 `board_edits_needed` |
 | HTML 报告 | 单文件、0 外部引用、SVG 含 1.270mm 实测标注线 |
-| 机械断言 | **47/47**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、板框覆盖率门禁、报告不泄漏本机路径、无工程文件必须报错、部分评估不判 clear、封装 CANVAS 原点、证据 JSON 可解析 |
+| 机械断言 | **50/50**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、符号库引脚按旋转放置、记录 id 按文档隔离、+3V3 类电源轨识别、板框覆盖率门禁、报告不泄漏本机路径、无工程文件必须报错、部分评估不判 clear、封装 CANVAS 原点、证据 JSON 可解析 |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 
