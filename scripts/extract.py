@@ -59,6 +59,36 @@ def _flat_points(path: Any) -> list[tuple[float, float]]:
     return [(nums[i], nums[i + 1]) for i in range(0, len(nums) - 1, 2)]
 
 
+def _ring_area(pts: list[tuple[float, float]]) -> float:
+    """Absolute shoelace area of one closed ring."""
+    a = 0.0
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+        a += x1 * y2 - x2 * y1
+    return abs(a) / 2.0
+
+
+def _ring_bbox(pts: list[tuple[float, float]]) -> dict[str, float]:
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return {"xmin": min(xs), "xmax": max(xs), "ymin": min(ys), "ymax": max(ys)}
+
+
+def _ring_closed(pts: list[tuple[float, float]], tol: float = 1.0) -> bool:
+    """A ring is closed when its last point returns to the first (within 1 mil)."""
+    if len(pts) < 4:
+        return False
+    return math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= tol
+
+
+def _bbox_overlap(a: dict[str, float] | None, b: dict[str, float] | None) -> float:
+    """Overlapping area of two axis-aligned boxes (0 when disjoint)."""
+    if not a or not b:
+        return 0.0
+    w = max(0.0, min(a["xmax"], b["xmax"]) - max(a["xmin"], b["xmin"]))
+    h = max(0.0, min(a["ymax"], b["ymax"]) - max(a["ymin"], b["ymin"]))
+    return w * h
+
+
 def _fill_polys(path: Any) -> list[list[tuple[float, float]]]:
     """Parse a FILL 'path' ([[x, y, 'L', ...], ...]) into closed polygons."""
     polys: list[list[tuple[float, float]]] = []
@@ -331,6 +361,8 @@ def extract_pcb(path: Path) -> dict[str, Any]:
     traces: list[dict[str, Any]] = []
     pours: list[dict[str, Any]] = []
     outline_pts: list[tuple[float, float]] = []
+    outline_rings: list[dict[str, Any]] = []
+    outline_holes: list[dict[str, float]] = []
     layer_names: dict[int, str] = {}
     net_names: list[str] = []
     for h, p in parse_records(path):
@@ -366,8 +398,28 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             lid = p.get("layerId")
             is_outline = (lid == 11 or layer_names.get(int(lid), "") == "OUTLINE") if lid is not None else False
             if is_outline:
-                for pt in _flat_points(p.get("path")):
-                    outline_pts.append(pt)
+                # OUTLINE is NOT one polygon. A real board may store its edge
+                # segments, rectangular cut-outs, circular holes and a 3D shell
+                # as SEPARATE POLY records. Concatenating them manufactures a
+                # polygon that never existed, so each record stays its own ring.
+                raw_path = p.get("path") or []
+                kind = str(raw_path[0]) if raw_path and isinstance(raw_path[0], str) else "PATH"
+                nums = [float(v) for v in raw_path if isinstance(v, (int, float))]
+                if kind == "CIRCLE":
+                    if len(nums) >= 3:
+                        outline_holes.append({"cx": nums[0], "cy": nums[1], "r": nums[2]})
+                    continue
+                if kind == "R":
+                    # ["R", x1, y1, x2, y2, corner1, corner2]: take the four
+                    # corners, ignore the trailing radius parameters.
+                    if len(nums) < 4:
+                        continue
+                    x1, y1, x2, y2 = nums[:4]
+                    ring_pts = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+                else:
+                    ring_pts = _flat_points(raw_path)
+                if len(ring_pts) >= 2:
+                    outline_rings.append({"kind": kind, "pts": ring_pts})
             elif _is_copper_layer(lid, layer_names):
                 pts = _flat_points(p.get("path"))
                 if len(pts) >= 2:
@@ -381,11 +433,16 @@ def extract_pcb(path: Path) -> dict[str, Any]:
                 if polys:
                     pours.append({"net": str(p.get("netName") or ""),
                                   "layer": lid, "polys": polys})
-    # Board outline bounding box (only OUTLINE layer, not all geometry).
+    # Pick THE board ring: the largest CLOSED ring. Cut-outs, holes and edge
+    # segments stay separate; merging them fabricates a board that never was.
     bbox = None
-    if outline_pts:
-        xs, ys = [p[0] for p in outline_pts], [p[1] for p in outline_pts]
-        bbox = {"xmin": min(xs), "xmax": max(xs), "ymin": min(ys), "ymax": max(ys)}
+    main_ring: dict[str, Any] | None = None
+    if outline_rings:
+        closed = [r for r in outline_rings if _ring_closed(r["pts"])]
+        pool = closed or outline_rings
+        main_ring = max(pool, key=lambda r: _ring_area(r["pts"]))
+        outline_pts = main_ring["pts"]
+        bbox = _ring_bbox(outline_pts)
 
     # ---- Copper objects grouped BY NETWORK ---------------------------------
     # Each copper item is reduced to a set of segments (centre line) plus a
@@ -401,6 +458,9 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         copper.append({"kind": "pad", "net": c["net"], "num": c.get("num"),
                        "layer": c.get("layer"),
                        "x": x, "y": y, "half_width": max(hw, hh),
+                       # segs already trace the copper EDGE; subtracting the
+                       # half-width again would double-count it.
+                       "edge_segs": True,
                        "segs": [(x - hw, y - hh, x + hw, y - hh),
                                 (x + hw, y - hh, x + hw, y + hh),
                                 (x + hw, y + hh, x - hw, y + hh),
@@ -414,7 +474,10 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         copper.append({"kind": "via", "net": c["net"], "num": None,
                        "layer": None,
                        "x": x, "y": y, "half_width": r,
-                       "segs": [(x - r, y, x + r, y)]})
+                       # A via is a circle: measure centre-to-centre, then
+                       # subtract its own radius once (not twice).
+                       "edge_segs": False,
+                       "segs": [(x, y, x, y)]})
     for t in traces:
         pts = t["points"]
         segs = [(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])
@@ -425,6 +488,8 @@ def extract_pcb(path: Path) -> dict[str, Any]:
                        "layer": t.get("layer"),
                        "x": pts[0][0], "y": pts[0][1],
                        "half_width": float(t["width"]) / 2,
+                       # Track segs are CENTRE lines; half-width must be added.
+                       "edge_segs": False,
                        "segs": segs})
     for pr in pours:
         for poly in pr["polys"]:
@@ -433,6 +498,7 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             copper.append({"kind": "pour", "net": pr["net"], "num": None,
                            "layer": pr.get("layer"),
                            "x": poly[0][0], "y": poly[0][1], "half_width": 0.0,
+                           "edge_segs": True,
                            "segs": segs, "polys": [poly]})
 
     # Copper-to-copper distance between two items, edge to edge.
@@ -477,7 +543,13 @@ def extract_pcb(path: Path) -> dict[str, Any]:
                     pa, pb = p1, p2
         if best is None:
             return None, None, None
-        return best - a["half_width"] - b["half_width"], pa, pb
+        # Only CENTRE-line geometry needs its half-width subtracted. Pads,
+        # pours and vias already expose their copper edge (or a centre point
+        # with radius), so subtracting again would double-count the width and
+        # manufacture negative gaps on perfectly legal layouts.
+        extra = (0.0 if a.get("edge_segs") else a["half_width"]) + \
+                (0.0 if b.get("edge_segs") else b["half_width"])
+        return best - extra, pa, pb
 
     # ---- Cross-network clearance, measured BETWEEN two named nets ----------
     pairs: list[dict[str, Any]] = []
@@ -507,6 +579,32 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         key = "|".join(sorted([p["a"]["net"], p["b"]["net"]]))
         if key not in by_pair:
             by_pair[key] = p
+
+    # Does the chosen board ring actually cover the copper? If their boxes are
+    # disjoint, the file mixes two coordinate systems (board vs company) and a
+    # board-edge number would be arithmetic on incompatible origins.
+    copper_bbox = None
+    if copper:
+        cxs: list[float] = []
+        cys: list[float] = []
+        for c in copper:
+            for s in c["segs"]:
+                cxs.extend((s[0], s[2]))
+                cys.extend((s[1], s[3]))
+        copper_bbox = {"xmin": min(cxs), "xmax": max(cxs),
+                       "ymin": min(cys), "ymax": max(cys)}
+    # Bounding boxes can still touch at one corner while the copper as a whole
+    # lives in a different coordinate system. Compare the CENTRE of the copper
+    # cloud with the board ring instead: if it falls outside the ring's box,
+    # the two were never drawn in the same origin.
+    coordinate_mismatch = False
+    if bbox and copper_bbox:
+        ob_cx = (bbox["xmin"] + bbox["xmax"]) / 2.0
+        ob_cy = (bbox["ymin"] + bbox["ymax"]) / 2.0
+        cb_cx = (copper_bbox["xmin"] + copper_bbox["xmax"]) / 2.0
+        cb_cy = (copper_bbox["ymin"] + copper_bbox["ymax"]) / 2.0
+        coordinate_mismatch = not (bbox["xmin"] <= cb_cx <= bbox["xmax"]
+                                   and bbox["ymin"] <= cb_cy <= bbox["ymax"])
 
     # ---- Copper-to-board-edge distance, attributed to its own net ----------
     edge_distances: list[dict[str, Any]] = []
@@ -543,7 +641,14 @@ def extract_pcb(path: Path) -> dict[str, Any]:
     integrity = {
         "negative_cross_net_gap_count": sum(1 for p in pairs if p["edge_mil"] < 0),
         "outline_unique_points": len(unique_outline),
-        "outline_closed": len(unique_outline) >= 4 and abs(outline_area) > 0,
+        "outline_closed": bool(main_ring
+                               and _ring_closed(main_ring["pts"])
+                               and abs(outline_area) > 0),
+        "outline_rings": len(outline_rings),
+        "outline_holes": len(outline_holes),
+        "outline_bbox": bbox,
+        "copper_bbox": copper_bbox,
+        "outline_coordinate_mismatch": coordinate_mismatch,
     }
 
     return {"path": str(path), "bytes": path.stat().st_size,
@@ -553,6 +658,12 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             "outline_points": len(outline_pts), "outline_layer": "OUTLINE (layerId=11)",
             # the actual board polygon, so a report can DRAW the board
             "outline_polygon": [[float(x), float(y)] for x, y in outline_pts],
+            # every OUTLINE primitive, kept separate: edge / cut-out / hole
+            "outline_rings": [{"kind": r["kind"], "points": len(r["pts"]),
+                               "closed": _ring_closed(r["pts"]),
+                               "bbox": _ring_bbox(r["pts"])}
+                              for r in outline_rings],
+            "outline_holes": outline_holes,
             "bbox_mil": bbox, "edge_distances": edge_distances[:20],
             "min_pad_to_edge_mm": edge_distances[0]["edge_mm"] if edge_distances else None,
             "min_pad_to_edge_owner": ({"kind": edge_distances[0]["kind"],
@@ -616,9 +727,19 @@ def evaluate_geometry_gate(facts: dict[str, Any],
         reasons.append("没有可测的跨网络铜箔对")
 
     outline_pts = int(geo.get("outline_points") or 0)
-    edge_ok = bool(integ.get("outline_closed")) and outline_pts >= 4
+    mismatch = bool(integ.get("outline_coordinate_mismatch"))
+    edge_ok = bool(integ.get("outline_closed")) and outline_pts >= 4 and not mismatch
     if not edge_ok:
-        reasons.append(f"板框只有 {outline_pts} 点或未闭合，板边间距未判定")
+        if mismatch:
+            ob = integ.get("outline_bbox") or {}
+            cb = integ.get("copper_bbox") or {}
+            reasons.append(
+                "板框与铜箔坐标范围不重叠（轮廓 x[%s,%s] vs 铜 x[%s,%s]），"
+                "板边间距未判定" % (
+                    round(float(ob.get("xmin", 0)), 1), round(float(ob.get("xmax", 0)), 1),
+                    round(float(cb.get("xmin", 0)), 1), round(float(cb.get("xmax", 0)), 1)))
+        else:
+            reasons.append(f"板框只有 {outline_pts} 点或未闭合，板边间距未判定")
 
     return {"status": "trusted" if (cross_ok or edge_ok) else "unmeasured",
             "cross_net_trusted": cross_ok,

@@ -543,18 +543,22 @@ def test_rect_outline_keeps_all_points() -> None:
 
 
 def test_open_board_off_board_hole_is_not_a_false_positive() -> None:
-    """The open-source board's off-outline via must not become a high-severity violation."""
+    """Board-edge claims must be withheld when outline and copper use different origins."""
     ev = ROOT / "tests" / "evidence" / "open_platform" / "report.json"
     if not ev.exists():
         check("开源板：报告证据存在", False, "evidence missing")
         return
     r = json.loads(ev.read_text(encoding="utf-8"))
-    findings = [f for f in (r.get("findings") or []) if f.get("rule") == "R07"]
-    high = [f for f in findings if f.get("severity") in ("high", "critical")]
-    via = [f for f in findings if (f.get("evidence") or {}).get("owner_kind") == "via"]
-    check("开源板：离板过孔不误报为高严重度板边违规",
-          bool(findings) and not high and bool(via),
-          {"r07": len(findings), "high": len(high), "via": len(via)})
+    findings = r.get("findings") or []
+    rej = (r.get("gate") or {}).get("rejected_findings") or []
+    edge = [x for x in rej if x.get("rule") == "R07"
+            and "坐标范围不重叠" in (x.get("reason") or "")]
+    g = r.get("geometry_gate") or {}
+    check("开源板：板框与铜不同系时不出板边 finding，改记板级拦截",
+          not findings and (r.get("verdict") or {}).get("state") == "indeterminate"
+          and g.get("board_edge_trusted") is False and bool(edge),
+          {"findings": len(findings), "verdict": (r.get("verdict") or {}).get("state"),
+           "edge_trusted": g.get("board_edge_trusted"), "edge_rejections": len(edge)})
 
 
 def test_decoder_yageo_and_domestic() -> None:
@@ -615,8 +619,8 @@ def test_open_board_report_has_no_negative_clearance() -> None:
         return
     text = h.read_text(encoding="utf-8", errors="replace")
     neg = re.findall(r"-\d+\.\d+\s*mm", text)
-    check("开源板报告：负间距不进表，显示未判定",
-          not neg and "跨网络铜箔间距：未判定" in text
+    check("开源板报告：负间距归零，板边标未判定",
+          not neg and "跨网络铜箔间距：未判定" not in text
           and "板边间距未判定" in text,
           {"negative_gaps": len(neg)})
 
@@ -697,6 +701,73 @@ def test_cross_layer_copper_is_not_a_clearance_hit() -> None:
           neg == 0, {"negative_gaps": neg, "traces": len(g["traces"])})
 
 
+def test_pad_edge_is_not_double_counted() -> None:
+    """Two pads 130mil apart, 98.4mil wide, have a REAL +31.6mil gap."""
+    import tempfile
+    from extract import extract_pcb
+    def pad(net: str, x: float) -> str:
+        return ('{"type":"PAD","id":"%s"}||{"netName":"%s","layerId":12,"num":"1",'
+                '"centerX":%s,"centerY":1000,"defaultPad":{"width":98.4252,'
+                '"height":98.4252}}|' % (net, net, x))
+    doc = ['{"type":"DOCHEAD"}||{"docType":"PCB"}|',
+           pad("A", 1000), pad("B", 1130)]
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "PCB1.epcb2"
+        p.write_text("\n".join(doc) + "\n", encoding="utf-8")
+        g = extract_pcb(p)
+    gap = g["min_cross_net_edge_mm"]
+    check("焊盘已是外缘：半宽不再重复扣减（+31.6mil 不得算成负值）",
+          gap is not None and 0.75 <= gap <= 0.85,
+          {"gap_mm": gap, "expected_mm": 0.802})
+
+
+def test_outline_rings_are_not_merged() -> None:
+    """A board and its cut-out are two rings; merging them fabricates a shape."""
+    import tempfile
+    from extract import extract_pcb
+    def ring(pts: list[tuple[float, float]]) -> str:
+        flat = []
+        for i, (x, y) in enumerate(pts):
+            if i:
+                flat.append("L")
+            flat.extend((x, y))
+        import json as _json
+        return ('{"type":"POLY","id":"r%d"}||{"layerId":11,"path":%s}|'
+                % (hash(tuple(pts)) & 0xFFFF, _json.dumps(flat)))
+    doc = ['{"type":"DOCHEAD"}||{"docType":"PCB"}|',
+           ring([(0, 0), (100, 0), (100, 100), (0, 100), (0, 0)]),
+           ring([(40, 40), (60, 40), (60, 60), (40, 60), (40, 40)])]
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "PCB1.epcb2"
+        p.write_text("\n".join(doc) + "\n", encoding="utf-8")
+        g = extract_pcb(p)
+    check("OUTLINE 多图元分别保留，只选最大闭合环作板框",
+          len(g["outline_rings"]) == 2 and g["outline_points"] == 5
+          and g["bbox_mil"]["xmax"] == 100,
+          {"rings": len(g["outline_rings"]), "points": g["outline_points"],
+           "bbox": g["bbox_mil"]})
+
+
+def test_outline_copper_mismatch_blocks_board_edge() -> None:
+    """Disjoint outline and copper boxes must block the board-edge conclusion."""
+    from extract import evaluate_geometry_gate
+    facts = {"pcb_geometry": {
+        "outline_points": 4,
+        "copper_by_net": {"A": {"pad": 1}},
+        "cross_net_by_pair": {"A|B": {"edge_mm": 1.0}},
+        "measurement_integrity": {
+            "negative_cross_net_gap_count": 0, "outline_closed": True,
+            "outline_coordinate_mismatch": True,
+            "outline_bbox": {"xmin": 0, "xmax": 100, "ymin": 0, "ymax": 100},
+            "copper_bbox": {"xmin": 200, "xmax": 400,
+                            "ymin": 200, "ymax": 400}},
+    }}
+    g = evaluate_geometry_gate(facts, {"nets": {}})
+    check("板框与铜坐标范围不重叠时，板边间距判 unmeasured",
+          g["board_edge_trusted"] is False
+          and any("坐标范围不重叠" in r for r in g["reasons"]), g)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -728,7 +799,10 @@ def main() -> int:
                test_zero_findings_is_not_a_clean_verdict,
                test_rejected_board_rule_has_explicit_scope,
                test_duplicate_pcb_view_is_not_stacked,
-               test_cross_layer_copper_is_not_a_clearance_hit):
+               test_cross_layer_copper_is_not_a_clearance_hit,
+               test_pad_edge_is_not_double_counted,
+               test_outline_rings_are_not_merged,
+               test_outline_copper_mismatch_blocks_board_edge):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

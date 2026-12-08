@@ -8,10 +8,10 @@
   "reproduce": "python scripts/preflight.py <该 .epro2 路径> --out <目录> --html",
   "key_numbers": {
     "components": 19,
-    "outline_points": 21,
+    "outline_points": 12,
     "pcb_copper_nets": 25,
-    "blocked_negative_gaps": 14,
-    "findings": 1,
-    "verdict": "findings"
+    "blocked_negative_gaps": 0,
+    "findings": 0,
+    "verdict": "indeterminate"
   }
 }

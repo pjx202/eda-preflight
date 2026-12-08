@@ -8,12 +8,12 @@
 
 **参赛话题**：#嘉立创EDA AI生态热身赛
 
-| 数据：OSHWHub 开源 CyberDuck 板的真实铜几何（报告内嵌 SVG 原样摘录） | 结论：同一块开源板的结论区 + 几何门禁区（真实报告截图） |
+| 数据：开源 CyberDuck 板的两套坐标实测（诊断图，按真实 bbox 重排） | 结论：同一块板的结论区 + 门禁区（真实报告截图） |
 |:---:|:---:|
-| ![开源板铜几何](docs/report-preview.svg) | ![结论与门禁](docs/report-verdict.png) |
+| ![两套坐标](docs/report-preview.svg) | ![结论与门禁](docs/report-verdict.png) |
 
-**左图证明什么**：这是立创开源硬件平台（OSHWHub）公开工程「CyberDuck 低成本桌面级多模态具身智能开发平台」的真实铜几何——21 点板框、25 个 PCB 铜网络。跨网络间距出现 14 个负值，工具判解析失败、整表标**未判定**，不把负值裁成 0 也不说成短路。
-**右图证明什么**：同一块开源板的真实结论：1 条中等级 R07 板级 finding（板框与焊盘坐标可能不同系，无位号）；「1/9 条规则自动评估」与「未经检验不等于通过」同时可见。原始工程不进仓库，证据只有本报告与图形摘录。
+**左图证明什么**：这是从 `.epcb2` 真实 bbox 画出的诊断图：OUTLINE 主环 `x[-721,696]`、铜箔 `x[-94,4013]`，交集为空、铜中心落在框外——所以板边间距判 `unmeasured`，不拿假板框算 `-34mm`。同一份文件里 7 个 OUTLINE 图元（主环/R 矩形/4 个圆孔）也从未被拼成一个多边形。
+**右图证明什么**：同一块开源板：`0 条 · 无可判定结论`（`indeterminate`），门禁区记下 R07「板级（无位号）」的具体原因；「1/9 条规则自动评估」与「未经检验不等于通过」同时可见。原始工程不进仓库，证据只有本报告与诊断图。
 
 **15 秒复现**：
 
@@ -62,7 +62,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 ```bash
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill；命令行用法见下
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 35/35
+python scripts/run_tests.py                       # 期望 38/38
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 ```
 
@@ -90,7 +90,7 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 | 真实接入 | `lceda-pro invoke --ext-uuid eda` 编辑器内跑 JS（真实版本 4.1.93） | `tests/evidence/live_build_raw.txt` |
 | 原生网表 | `eda.sch_Netlist.getNetlist()`，36,521 字符 / 6 器件 | `tests/fixtures/live_project/editor_netlist.json` |
 | 真实 PCB 几何（开源工程） | OSHWHub 开源 CyberDuck 板 `.epro2` 内 `PCB1.epcb2`（1.26MB） | `tests/evidence/open_platform/source.json` |
-| 开源板审查报告 | 19 器件 / 25 铜网络 / 1 条板级 finding / 14 个负间距被拦 | `tests/evidence/open_platform/report.json` |
+| 开源板审查报告 | 19 器件 / 25 铜网络 / 0 条 finding / 14 个负值归零 / 板边 unmeasured | `tests/evidence/open_platform/report.json` |
 | 多网络铜板 | 真实编辑器内用 `eda.pcb_Primitive*` 建（34KB，3 网络各有铜） | `tests/fixtures/hv_clearance_pcb/` |
 
 **结论可重跑**：
@@ -101,13 +101,13 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 | case1_safe + 3 块合规板 | 0 findings（bench 3/3 全静默） |
 | **R07 跨网络实测** | HV_BUS↔GND **1.27mm** < 2.0mm → critical，来源真实铜箔几何 |
 | **R07 合规对照** | 同块板 HV_AUX↔GND **9.454mm** ≥ 2.0mm → 0 findings |
-| **R07 诚实边界** | 开源 CyberDuck 板 14 个负间距 → 跨网络表整表标未判定，不编数字 |
+| **R07 诚实边界** | 开源 CyberDuck 板板框 7 图元与铜不同系 → 板边 unmeasured，不拿假板框算 -34mm |
 | 零声明路径 | 3 块板 0 findings；自动可评估 6/9、4/9、2/9（`coverage_matrix.json`） |
 | 连通性重建 | 离线 `.esch2` 几何重建 == 编辑器导出网表，逐网络一致 |
 | 料号解码器 | 三星 CL 5/5 与真实器件库逐项一致（`decoder_check.json`）；国巨/国产 3/3 断言 |
 | 闭环复验 | 改参数 before 3 → after 2，需改板项进 `board_edits_needed` |
 | HTML 报告 | 单文件、0 外部引用、SVG 含 1.270mm 实测标注线 |
-| 机械断言 | **35/35**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重 |
+| 机械断言 | **38/38**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁 |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 
@@ -120,7 +120,7 @@ python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 - 覆铜按多边形轮廓参与计算，内部挖空与铜皮分割未细分。
 - 保留率查表为保守下限，精确分析需厂家 DC-Bias 曲线。
 - 不做几何 DRC、不做布局布线、不生成工程，**不替代 ERC/DRC**。
-- **几何证据门禁**：负间距一律判解析失败、整表不输出；板框 <4 点不判板边。开源 CyberDuck 板抓出 14 个负间距，报告里 0 处负数字。
+- **几何证据门禁**：负间距一律判解析失败、整表不输出；板框 <4 点不判板边。开源 CyberDuck 板 14 个负值来自焊盘/过孔半宽被重复扣减，修复后归零；板框层 7 个图元与铜坐标不重叠，板边间距判 `unmeasured`，报告里 0 处负数字。
 - 跨厂商实测 **5 家通过 / 2 家待测**（DeepSeek 余额为零 HTTP 402 未计分），未实测不虚报：[`docs/model-compatibility.md`](docs/model-compatibility.md)。
 
 完整清单（含哪些料号不解码、哪些格式打不开）：[`docs/known-limitations.md`](docs/known-limitations.md)。

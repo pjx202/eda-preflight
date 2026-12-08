@@ -591,8 +591,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                              "net_hv": u.get("net_hv"), "net_lv": u.get("net_lv")})
 
     if geo and not ggate["board_edge_trusted"]:
+        edge_reason = next((r for r in (ggate.get("reasons") or []) if "板边" in r),
+                           "板框未闭合或证据不足，板边间距未判定")
         rejected.append({"rule": "R07", "refs": [], "scope": "board",
-                         "reason": "unmeasured: 板框未闭合或证据不足，板边间距未判定"})
+                         "reason": "unmeasured: " + edge_reason})
 
     for sheet in facts.get("sheets", []):
         cnt = sheet.get("counts", {})

@@ -31,8 +31,8 @@
 | **R07 跨网络实测（多网络铜板）** | 从 PCB 文件自测两个网络之间的铜箔间距 | 命中且来源=epcb2 | **HV_BUS↔GND 实测 1.27mm < 2.0mm，critical** ✅ | `evidence/hv_clearance.report.json` |
 | **R07 合规对照（同块板）** | 同一块板上的合规网络对不应误报 | total = 0 | **0（HV_AUX↔GND 实测 9.454mm）** ✅ | `evidence/hv_clearance_safe.report.json` |
 | **R07 归属诚实性（真实 NFC 工程）** | 测不出来的量不得编数字 | total=0 且报 unmeasured | **0 / unmeasured** ✅ | `evidence/real_nfc_pcb.report.json` |
-| **开源板几何门禁** | 负间距不得进实测表 | 14 个负值全部拦下 | **14 / 未判定 / 0 处负数字** ✅ | `evidence/open_platform/report.json` + `report.html` |
-| **开源板离板过孔不误报** | 板外安装孔不算高严重度板边缺陷 | 只出中等级板级 finding | **1 条 MEDIUM / R07 / 无位号** ✅ | `evidence/open_platform/report.json` |
+| **开源板负间距归零** | 半宽只扣一次，负值不得残留 | 14 → 0 | **0 个负间距 / 跨网表可信** ✅ | `evidence/open_platform/report.json` |
+| **开源板板边门禁** | 板框与铜不同系时不得出板边结论 | 0 finding + 板边 unmeasured | **0 条 / R07 板级拦截** ✅ | `evidence/open_platform/report.json` + `report.html` |
 | **零声明路径（3 块板）** | 不填 declared.json 也能审 | total=0 且 auto ≥ 5 | **0 / 0 / 0，auto=6** ✅ | `evidence/*_ldo.stm32.mos.zero_decl.report.json`、`evidence/coverage_matrix.json` |
 | **连通性重建 = 编辑器网表** | 离线几何重建不得与编辑器打架 | 逐网络完全一致 | **一致，pin_contacts=20，ambiguities=0** ✅ | `evidence/connectivity_vs_editor.json` |
 | **假阳性回归台** | 已知合规板任何一条报出来就是 FP | 0 命中 | **3/3 全静默** ✅ | `evidence/bench.json` |
@@ -41,7 +41,7 @@
 | **单文件 HTML 报告** | 报告要能直接发出去 | 0 外部引用 | **0 外部引用，含 1.270mm 实测标注线** ✅ | `evidence/sample_report.html` |
 | CLI 真实接入 | 编辑器内建工程+导出网表 | ok=true, 6 器件 | **通过** ✅ | `evidence/live_build_raw.txt` |
 | CLI selftest | 连通性与 API 可调用 | ok=true, 版本非空 | **4.1.93** ✅ | `evidence/selftest_evidence.json` |
-| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **35/35** ✅ | `python scripts/run_tests.py` |
+| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **38/38** ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）
 
