@@ -864,6 +864,29 @@ def test_outline_coverage_gate_withholds_board_edge() -> None:
            "reasons": reasons[:120]})
 
 
+def test_role_gate_uses_the_same_inference_as_the_pipeline() -> None:
+    """An electrolytic cap described by '容值' must not be gated as a resistor.
+
+    The audit hard gate used a second, weaker role classifier that matched
+    '电阻' anywhere in the description. Real LCSC descriptions always contain
+    '等效串联电阻(ESR)', so every electrolytic capacitor was rejected as a
+    resistor and lost R01/R02/R04 -- a silent false negative.
+    """
+    from audit import audit
+    cap = {"ref": "C29", "part": "MA50V100M8X12", "footprint": "SMD,D8xL12mm",
+           "description": "容值:100uF;精度:±20%;额定电压:50V;等效串联电阻(ESR):25mΩ",
+           "lcsc_part_name": "100uF ±20% 50V"}
+    declared = {"capacitors": [{"ref": "C29", "value": "100uF",
+                                "dielectric": "aluminum", "vrated": 50}]}
+    r = audit({"components": [cap], "nets": {"VCC": ["C29.1"], "GND": ["C29.2"]}},
+              declared=declared)
+    rej = [x for x in r.get("gate", {}).get("rejected_findings", [])
+           if "C29" in (x.get("refs") or [])]
+    check("角色门禁与管线共用一套判定（含 ESR 描述的电解电容不再被误判成电阻）",
+          not rej,
+          {"rejected": rej[:2]})
+
+
 def test_report_scrubs_local_paths() -> None:
     """A report is published publicly: it must not print the author's local paths."""
     from report_html import render
@@ -1077,6 +1100,7 @@ def main() -> int:
                test_fill_rect_primitive_is_not_read_as_coordinates,
                test_pad_net_string_id_expands_footprint_pads,
                test_outline_coverage_gate_withholds_board_edge,
+               test_role_gate_uses_the_same_inference_as_the_pipeline,
                test_report_scrubs_local_paths,
                test_preflight_refuses_a_folder_without_a_project,
                test_partial_coverage_is_not_called_clear,

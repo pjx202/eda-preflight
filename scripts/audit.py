@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from extract import evaluate_geometry_gate
+from infer import infer_role
 
 import rules
 import toolmeta
@@ -203,37 +204,26 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                 # A claim contradicted by the file cannot support a finding.
                 spec["_membership_contradicted"] = True
 
-    # --- Component-role inference from REAL netlist fields (no declaration) ---
+    # --- Component-role consistency gate (no declaration) ---
     # The hard gate used to check only "does this ref exist". That allowed a
     # declared capacitor to bind to an LED. Infer the actual role from the
-    # manufacturer part / description / footprint in the editor netlist and
-    # reject role contradictions with an auditable reason.
-    ROLE_PATTERNS = [
-        ("led", r"led|tled|发光|共阴|共阳|rgb|diode.?led", r""),
-        ("capacitor", r"\bmlcc\b|电容|capacitor|\bcap\b|np0|c0g|x5r|x7r|y5v", r"^c[0-9]"),
-        ("resistor", r"电阻|resistor|\bres\b|精密电阻|厚膜", r"^r[0-9]"),
-        ("potentiometer", r"电位器|potentiometer|\bvr\b|可调电阻", r""),
-        ("varistor", r"压敏|varistor|\bmov\b", r""),
-        ("ic", r"stm32|mcu|芯片|运算放大器|opamp|\bic\b|lDO", r"^u[0-9]"),
-        ("mosfet", r"\bmos\b|场效应|fet|hy5204|ao3400|si230", r"^q[0-9]"),
-    ]
-
-    def infer_role(ref: str) -> tuple[str, str]:
-        c = real.get(ref, {})
-        text = " ".join(str(c.get(k, "")) for k in ("part", "description")).lower()
-        for role, pat, _ in ROLE_PATTERNS:
-            if re.search(pat, text, re.I):
-                return role, f"real netlist part='{c.get('part')}'"
-        return "unknown", f"real netlist part='{c.get('part')}'"
-
+    # REAL netlist and reject contradictions with an auditable reason.
+    #
+    # Use infer.infer_role -- the SAME inference the rest of the pipeline uses.
+    # A second, weaker copy used to live here: it concatenated only part +
+    # description and matched "电阻|resistor", so an electrolytic cap whose
+    # description said "容值:100uF ... 等效串联电阻(ESR)" was classified as a
+    # resistor and silently lost R01/R02/R04. Two implementations of one
+    # decision are two chances to disagree; keep exactly one.
     def role_ok(ref: str, expected: str) -> tuple[bool, str]:
-        role, why = infer_role(ref)
+        role, why = infer_role(real.get(ref, {}))
+        basis = f"{why}; real netlist part='{real.get(ref, {}).get('part')}'"
         if role == "unknown" or role == expected:
-            return True, why
+            return True, basis
         # A potentiometer is still a resistor for divider math; allow it.
         if expected == "resistor" and role == "potentiometer":
-            return True, why + " (potentiometer accepted as resistor)"
-        return False, f"{why} => inferred '{role}', declared '{expected}'"
+            return True, basis + " (potentiometer accepted as resistor)"
+        return False, f"{basis} => inferred '{role}', declared '{expected}'"
 
     def emit(rule: str, severity: str, confidence: str, title: str,
              refs: list[str], evidence: dict[str, Any], suggestion: str,
