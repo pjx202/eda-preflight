@@ -1,0 +1,461 @@
+{
+  "kind": "human_labeling_baseline",
+  "purpose": "manual TP/FP/N-A baseline for R05; the ONLY source of any precision figure in this project",
+  "rules_for_labeling": {
+    "TP": "a real, board-side undriven signal requiring a pull-up",
+    "FP": "should not have been reported (wrong signal class, connector breakout, level shifter, or tool miss-classification)",
+    "N_A": "cannot be adjudicated from engineering files alone"
+  },
+  "sample": {
+    "boards": [
+      "B16",
+      "B08",
+      "B15"
+    ],
+    "selection_basis": "top three R05-hit boards by the real batch: B16=5, B08=4, B15=2 (11 of 20 R05 findings). B13 excluded: zero R05 hits.",
+    "total": 11,
+    "rule_class": "R05 is an INFERENCE rule (signal type deduced from net name), not a MEASURED rule"
+  },
+  "statistics": {
+    "TP": 0,
+    "FP": 9,
+    "N_A": 2,
+    "adjudicated": 9,
+    "precision": 0.0,
+    "precision_definition": "TP/(TP+FP); N_A excluded from denominator",
+    "confidence_breakdown": {
+      "inferred": 6,
+      "confirmed_by_schematic": 5
+    },
+    "sample_size_note": "11 labelled items total, but per-rule-class precision requires >=5 items of that class; R05 inference-class has 11 items here.",
+    "caveat": "Sample is the three highest-hit boards, NOT a random sample of all 20: it is a worst-case FP hunt, so this precision is a lower bound and must not be extrapolated to the whole batch."
+  },
+  "items": [
+    {
+      "board": "B16",
+      "net": "OLED_SCL_PB3_SUB",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "U9 is part '1.65寸屏幕NV3007' (a display module; pin name SCL) reached only via FPC2, a 6P FPC connector. This is a board-to-module breakout: the bus master and its pull-ups live on the module side, not on this board. No board-side IC signal pin is undriven.",
+      "confidence": "inferred",
+      "evidence": {
+        "members": [
+          "FPC2",
+          "U9"
+        ],
+        "member_roles": {
+          "FPC2": "unknown",
+          "U9": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "FPC2",
+            "pin": "3",
+            "pin_name": "3"
+          },
+          {
+            "ref": "U9",
+            "pin": "4",
+            "pin_name": "SCL"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B16",
+      "net": "OLED_SDA_PB5_SUB",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "Same display breakout as SCL: U9 (NV3007 display, pin SDA) + FPC2 connector only. Pull-ups belong to the module/master side; reporting 'this board lacks a pull-up' misattributes a modular interface.",
+      "confidence": "inferred",
+      "evidence": {
+        "members": [
+          "FPC2",
+          "U9"
+        ],
+        "member_roles": {
+          "FPC2": "unknown",
+          "U9": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "FPC2",
+            "pin": "2",
+            "pin_name": "2"
+          },
+          {
+            "ref": "U9",
+            "pin": "3",
+            "pin_name": "SDA"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B16",
+      "net": "OLED_SCL_PB3",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "U16 = STM32F405RGT6; the contact on this net is U16.55 with symbol pin name 'PB3(JTDOTRACESWO)' -- an SWO/JTAG trace pin, NOT an I2C SCL. Net name 'OLED_SCL_PB3' is a designer label, but the authoritative symbol pin name refutes the I2C classification.",
+      "confidence": "confirmed_by_schematic",
+      "evidence": {
+        "members": [
+          "FPC1",
+          "U16"
+        ],
+        "member_roles": {
+          "FPC1": "unknown",
+          "U16": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "FPC1",
+            "pin": "3",
+            "pin_name": "3"
+          },
+          {
+            "ref": "U16",
+            "pin": "55",
+            "pin_name": "PB3(JTDOTRACESWO)"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B16",
+      "net": "OLED_SDA_PB5",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "U16.57 pin name is 'PB5' (plain GPIO, not I2C SDA); peer is FPC1.2 connector. Classified I2C purely by the net label 'OLED_SDA_PB5'.",
+      "confidence": "confirmed_by_schematic",
+      "evidence": {
+        "members": [
+          "FPC1",
+          "U16"
+        ],
+        "member_roles": {
+          "FPC1": "unknown",
+          "U16": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "FPC1",
+            "pin": "2",
+            "pin_name": "2"
+          },
+          {
+            "ref": "U16",
+            "pin": "57",
+            "pin_name": "PB5"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B16",
+      "net": "SWD_SDA_PA13",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "P1 part = 'STM32-2.54下载针-五线SWD' (5-wire SWD download header); U16.46 pin name = 'PA13(JTMS-SWDIO)' and U16.55 = 'PB3(JTDOTRACESWO)'. This is the SWD debug port. The 'SDA' in the net name means SWD data, not I2C data -- signal type misclassified.",
+      "confidence": "confirmed_by_schematic",
+      "evidence": {
+        "members": [
+          "P1",
+          "U16"
+        ],
+        "member_roles": {
+          "P1": "ic",
+          "U16": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "P1",
+            "pin": "4",
+            "pin_name": "4"
+          },
+          {
+            "ref": "U16",
+            "pin": "46",
+            "pin_name": "PA13(JTMS-SWDIO)"
+          },
+          {
+            "ref": "U16",
+            "pin": "55",
+            "pin_name": "PB3(JTDOTRACESWO)"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B08",
+      "net": "I2C_SCL",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "N_A",
+      "basis": "U4 = TC358743XBG HDMI bridge, pin H4 symbol name 'I2C_SCL' (supports I2C); peer FPC4.21 is a 30P FPC connector to another board. The controller/master and its required pull-ups may sit on the far side of the connector; no board-side resistor and no schematic note settle whether THIS board must supply them. Cannot adjudicate.",
+      "confidence": "inferred",
+      "evidence": {
+        "members": [
+          "FPC4",
+          "U4"
+        ],
+        "member_roles": {
+          "FPC4": "unknown",
+          "U4": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "FPC4",
+            "pin": "21",
+            "pin_name": "21"
+          },
+          {
+            "ref": "U4",
+            "pin": "H4",
+            "pin_name": "I2C_SCL"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B08",
+      "net": "I2C_SDA",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "N_A",
+      "basis": "U4 pin G4 symbol name 'I2C_SDA' (supports I2C); peer FPC4.22 is the same 30P FPC breakout. As with SCL, whether pull-ups belong here or to the module on the other side is undecidable from these files.",
+      "confidence": "inferred",
+      "evidence": {
+        "members": [
+          "FPC4",
+          "U4"
+        ],
+        "member_roles": {
+          "FPC4": "unknown",
+          "U4": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "FPC4",
+            "pin": "22",
+            "pin_name": "22"
+          },
+          {
+            "ref": "U4",
+            "pin": "G4",
+            "pin_name": "I2C_SDA"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B08",
+      "net": "TP_SCL_3V3",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "Q1 = 2N7002 NMOS used as a level shifter: source S on TP_SCL_3V3, drain D on TP_SCL_1V8. The pull-up R3 (VCC<->TP_SCL_1V8) is present and the tool DOES detect it on the 1V8 side. The 3V3 side is a bidirectional level-shifter node, not an I2C bus; 'TP' = test point. Net name contains SCL but the topology and pin names refute I2C.",
+      "confidence": "inferred",
+      "evidence": {
+        "members": [
+          "Q1",
+          "U4"
+        ],
+        "member_roles": {
+          "Q1": "mosfet",
+          "U4": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "Q1",
+            "pin": "2",
+            "pin_name": "S"
+          },
+          {
+            "ref": "U4",
+            "pin": "1",
+            "pin_name": "1"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B08",
+      "net": "TP_SDA_3V3",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "Q2 = 2N7002 level shifter, S on TP_SDA_3V3, D on TP_SDA_1V8; pull-up R6 (VCC<->TP_SDA_1V8) detected on the 1V8 side. Level-shifter node misread as I2C SDA by net-name fallback.",
+      "confidence": "inferred",
+      "evidence": {
+        "members": [
+          "Q2",
+          "U4"
+        ],
+        "member_roles": {
+          "Q2": "mosfet",
+          "U4": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "Q2",
+            "pin": "2",
+            "pin_name": "S"
+          },
+          {
+            "ref": "U4",
+            "pin": "2",
+            "pin_name": "2"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B15",
+      "net": "SDA",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "OLED1 part '0.42 OLED' contacts D1/D2 are parallel display data pins, not I2C; U2 = CH32V203C8T6 pin PB9 (plain GPIO), U3 = MT6816 magnetic sensor pin 'PB9'. The board ALSO has a real I2C_SDA net with R28 pull-down, proving the designer names true I2C nets 'I2C_SDA'. This net is a GPIO/parallel-data bus mislabeled by the name-fallback.",
+      "confidence": "confirmed_by_schematic",
+      "evidence": {
+        "members": [
+          "H3",
+          "OLED1",
+          "U2",
+          "U3"
+        ],
+        "member_roles": {
+          "H3": "connector",
+          "OLED1": "led",
+          "U2": "ic",
+          "U3": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "H3",
+            "pin": "3",
+            "pin_name": "3"
+          },
+          {
+            "ref": "OLED1",
+            "pin": "13",
+            "pin_name": "D1"
+          },
+          {
+            "ref": "OLED1",
+            "pin": "13",
+            "pin_name": "D1"
+          },
+          {
+            "ref": "OLED1",
+            "pin": "14",
+            "pin_name": "D2"
+          },
+          {
+            "ref": "OLED1",
+            "pin": "14",
+            "pin_name": "D2"
+          },
+          {
+            "ref": "U2",
+            "pin": "46",
+            "pin_name": "PB9"
+          },
+          {
+            "ref": "U3",
+            "pin": "46",
+            "pin_name": "PB9"
+          },
+          {
+            "ref": "U3",
+            "pin": "46",
+            "pin_name": "PB9"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    },
+    {
+      "board": "B15",
+      "net": "SCL",
+      "rule": "R05",
+      "rule_class": "inferred",
+      "label": "FP",
+      "basis": "OLED1 pin D0 is a parallel display data pin; U2/U3 pin PB8 plain GPIO. The genuine I2C_SCL net on this board carries R27 pull-up to VCC_3V3. This net is misclassified solely from the 'SCL' substring.",
+      "confidence": "confirmed_by_schematic",
+      "evidence": {
+        "members": [
+          "H3",
+          "OLED1",
+          "U2",
+          "U3"
+        ],
+        "member_roles": {
+          "H3": "connector",
+          "OLED1": "led",
+          "U2": "ic",
+          "U3": "ic"
+        },
+        "pin_contacts": [
+          {
+            "ref": "H3",
+            "pin": "2",
+            "pin_name": "2"
+          },
+          {
+            "ref": "OLED1",
+            "pin": "12",
+            "pin_name": "D0"
+          },
+          {
+            "ref": "OLED1",
+            "pin": "12",
+            "pin_name": "D0"
+          },
+          {
+            "ref": "U2",
+            "pin": "45",
+            "pin_name": "PB8"
+          },
+          {
+            "ref": "U3",
+            "pin": "45",
+            "pin_name": "PB8"
+          },
+          {
+            "ref": "U3",
+            "pin": "45",
+            "pin_name": "PB8"
+          }
+        ],
+        "tool_signal_type": "i2c",
+        "resistors_touching_net": []
+      }
+    }
+  ]
+}

@@ -32,7 +32,7 @@ python scripts/preflight.py tests/fixtures/hv_clearance_pcb --html --out hv_no_d
 
 产物落在**当前目录**的 `./<工程名>_preflight/`，不会写进你的工程目录（`.eprj3` 与编辑器双向同步，工具全程只读）。
 
-`verdict.state` 的三种取值只有三种含义：`findings` 有风险、`indeterminate` 证据不足未判定、`clear` **九条规则全部评估过且都没命中**——最后一种在缺设计意图的板上不会出现，这是故意的。
+`verdict.state` 有四种取值：`findings` 有实测风险、`indeterminate` 证据不足未判定、`clear` **九条规则全部评估过且都没命中**（严格态，缺设计意图的板不会出现）、`clear_core` **测量类核心项（R01/R02/R03/R07/R08/R09）≥半数已评估且全部未命中**。规则按**证据类型**分级，不按命中比例：测量类（有物理量/器件参数+标准阈值）才进 `findings` 并可阻塞；推断类（R04/R05/R06，靠网络名/连通性推断）**完全不进 findings**，只作为带完整证据的人工核对提问列出，不进核心判据。报告首屏先给「实测风险 N + 待你确认 M + 规则覆盖 X/9」三项交付价值，再显示状态标签。R05 的标注基线见 [`docs/known-limitations.md`](docs/known-limitations.md) 的"假阳性基线"——数字全部来自人工标注，不预设。
 
 ## 一句话说明
 
@@ -55,7 +55,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 | N-MOS 负载开关 | **2/9** | 同上 |
 | 完全没有设计意图的陌生板（= 首屏 ② 那条不带 `--declared` 的命令） | **1/9** | `tests/fixtures/hv_clearance_pcb` 实跑 |
 
-其余逐条标「未评估」，**未评估不等于通过**。报告的 `verdict.state` 明确区分三态：`findings` 有风险、`indeterminate` 证据不足未判定、`clear` 九条全评估且都没命中——**部分评估永远拿不到 `clear`**。
+其余逐条标「未评估」，**未评估不等于通过**。报告的 `verdict.state` 明确区分四态：`findings` 有实测风险、`indeterminate` 证据不足未判定、`clear` 九条全评估且都没命中、`clear_core` 测量类核心项干净但全规则未占满——**部分评估永远拿不到严格的 `clear`**；`clear_core` 只覆盖测量类，推断类 R04/R05/R06 与缺设计意图的规则都单列、不算通过。
 
 它补的是 DRC 的盲区——**电气连接完全正确、但物理参数越界**：反馈基准接在高频回流路径上、高压启动电阻贴着板边、X5R 电容在偏压下掉 70% 容值、AI 生成的原理图满屏网络标签却没有一根真线。
 
@@ -83,8 +83,9 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill（Windows: %USERPROFILE%\.workbuddy\skills\）
 python scripts/preflight.py --self-check          # 先确认解释器能跑整条链路，打印 OK 再往下
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 51/51
+python scripts/run_tests.py                       # 期望 73/73
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
+python scripts/preflight.py --batch <工程目录> --csv batch.csv --fail-on critical   # 批量审查 + CI 门槛
 ```
 
 命令里的 `python` 是占位符：**Windows 通常叫 `python`，macOS / Linux 新版通常只有 `python3`**，不存在就整条替换。两个都没有 → 本工具跑不了，装一个 Python 3.10+ 再来（见下条）；此时任何"审查通过"都不成立。
@@ -136,7 +137,7 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 | 4.1.126 单文件归档实测 | 253 个器件 / 4 页原理图重建出 120 条网络、1293 个引脚触点 / 1065 个展开焊盘 / **0 个负间距**、板框覆盖 100% → 几何门禁 trusted、9 条规则可自动评估 6 条 | `tests/evidence/open_platform_126/summary.json` |
 | 开源板审查报告 | 19 器件 / 25 铜网络 / 0 条 finding / 14 个负值归零 / 板边 unmeasured | `tests/evidence/open_platform/report.json` |
 | 多网络铜板 | 真实编辑器内用 `eda.pcb_Primitive*` 建（34KB，3 网络各有铜） | `tests/fixtures/hv_clearance_pcb/` |
-| **星火计划开源板批量实测（20 块）** | 用户从嘉立创开源平台下载的 20 个 `.epro2`：7 块 indeterminate（0 finding，但**不是通过**）、13 块有 finding（共 31 条）、0 超时、0 块 clear。每块记 SHA-256 / 版本 / 器件数 / 判定 / finding 证据 | `tests/evidence/real_boards_batch.json` |
+| **星火计划开源板批量实测（20 块）** | 用户从嘉立创开源平台下载的 20 个 `.epro2`，改前（v0.5.1）：7 块 indeterminate、13 块有 finding（共 31 条）、0 超时、**0 块 clear**；改后（v0.5.2，同一批 SHA-256 逐块复核）：2 块 findings（R07 实测越界，阻塞）、18 块 indeterminate、0 块 clear、0 块 clear_core。0 clear 源于 `clear` 严格要求 9/9 全评估，而 R03/R07/R09 需设计意图——**是定义严格，不是工具失效**；改后 13→2 块 findings 是因为 R04/R05/R06 降为推断类旁注（不阻塞），finding 证据仍在。逐块对照见 `tests/evidence/comparison_20boards.json` | `tests/evidence/real_boards_batch.json`（改前）/ `tests/evidence/comparison_20boards.json`（改后） |
 
 **结论可重跑**：
 
@@ -152,7 +153,9 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 | 料号解码器 | 三星 CL 5/5 与真实器件库逐项一致（`decoder_check.json`）；国巨/国产 3/3 断言 |
 | 闭环复验 | 改参数 before 3 → after 2，需改板项进 `board_edits_needed` |
 | HTML 报告 | 单文件、0 外部引用、SVG 含 1.270mm 实测标注线 |
-| 机械断言 | **51/51**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、符号库引脚按旋转放置、记录 id 按文档隔离、+3V3 类电源轨识别、板框覆盖率门禁、报告不泄漏本机路径、无工程文件必须报错、部分评估不判 clear、封装 CANVAS 原点、证据 JSON 可解析、运行前置条件已声明且自检可用 |
+| 机械断言 | **73/73**（`scripts/run_tests.py`），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、符号库引脚按旋转放置、记录 id 按文档隔离、+3V3 类电源轨识别、板框覆盖率门禁、报告不泄漏本机路径、无工程文件必须报错、部分评估不判 clear、封装 CANVAS 原点、证据 JSON 可解析、运行前置条件已声明且自检可用、推断类不进核心判据、clear_core 触发且 clear 严格态不削弱、符号引脚名反驳 JTAG/SWD 误判、追问聚合与 0V 不误判、推断类只进提问清单、首屏三项价值条、批量 CSV 与 `--fail-on` 门槛 |
+| 批量与 CI | `--batch <dir> --csv <path>` 一次扫完整个工程目录（实测 1.4–1.8s/板）；`--fail-on never\|critical\|high\|any` 按已核实 finding 的严重度决定退出码，待确认问题永不使构建失败 |
+| 追问收敛 | Moji 板 53 → **5** 项（GND 0V 与 AC 耦合网络不再问，同类问题聚合成一条并保留全部位号）；`ACCEPTANCE.md` 为准 |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 
@@ -176,6 +179,7 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 |---|---|
 | 规则完整定义 | [`references/rules.md`](references/rules.md) |
 | R01–R09 速览、R07 实测细节、bench 构建 | [`docs/rules-overview.md`](docs/rules-overview.md) |
+| 目标验收表（官方交付物） | [`ACCEPTANCE.md`](ACCEPTANCE.md) |
 | 逐条复现命令与验收数字 | [`tests/README.md`](tests/README.md) |
 | 跨厂商实测全表、判定器自纠、负面对照 | [`docs/model-compatibility.md`](docs/model-compatibility.md) |
 | 主动列出的做不到的事（格式/几何/解码边界） | [`docs/known-limitations.md`](docs/known-limitations.md) |

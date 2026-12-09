@@ -1,0 +1,15 @@
+{
+  "board": "B08",
+  "archive": "ProPrj_Pocket-KVM  泰山派6寸掌上运维终端_2026-12-09.epro2",
+  "r05_findings_before": 4,
+  "before_basis": "v0.5.2 实跑 B08：4 条 R05 finding（见 comparison_20boards.json）",
+  "r05_findings_after": 0,
+  "r05_questions_after": 4,
+  "html_tokens": [
+    "实测风险",
+    "待你确认",
+    "规则覆盖"
+  ],
+  "state_after": "indeterminate",
+  "principle": "推断类规则按证据类型不进 findings；证据写入提问的 detail，不丢信息"
+}

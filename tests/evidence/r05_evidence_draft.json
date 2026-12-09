@@ -1,0 +1,439 @@
+{
+  "kind": "r05_evidence_draft",
+  "purpose": "human labeling input; NOT a verdict, NOT a precision claim",
+  "boards_labeled": [
+    "B16",
+    "B08",
+    "B15"
+  ],
+  "selection_basis": "top R05-hit boards by actual batch distribution (B16=5,B08=4,B15=2); B15 also has 2 hits; B13 excluded (0 R05 hits)",
+  "note": "pin_name comes from the symbol library and is authoritative over the net label",
+  "items": [
+    {
+      "board": "B16",
+      "archive": "ProPrj_提醒喝水杯垫V2.0_2026-12-09.epro2",
+      "net": "OLED_SCL_PB3_SUB",
+      "tool_signal_type": "i2c",
+      "members": [
+        "FPC2",
+        "U9"
+      ],
+      "member_roles": {
+        "FPC2": "unknown",
+        "U9": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "FPC2",
+          "pin": "3",
+          "pin_name": "3"
+        },
+        {
+          "ref": "U9",
+          "pin": "4",
+          "pin_name": "SCL"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B16",
+      "archive": "ProPrj_提醒喝水杯垫V2.0_2026-12-09.epro2",
+      "net": "OLED_SDA_PB5_SUB",
+      "tool_signal_type": "i2c",
+      "members": [
+        "FPC2",
+        "U9"
+      ],
+      "member_roles": {
+        "FPC2": "unknown",
+        "U9": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "FPC2",
+          "pin": "2",
+          "pin_name": "2"
+        },
+        {
+          "ref": "U9",
+          "pin": "3",
+          "pin_name": "SDA"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B16",
+      "archive": "ProPrj_提醒喝水杯垫V2.0_2026-12-09.epro2",
+      "net": "OLED_SCL_PB3",
+      "tool_signal_type": "i2c",
+      "members": [
+        "FPC1",
+        "U16"
+      ],
+      "member_roles": {
+        "FPC1": "unknown",
+        "U16": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "FPC1",
+          "pin": "3",
+          "pin_name": "3"
+        },
+        {
+          "ref": "U16",
+          "pin": "55",
+          "pin_name": "PB3(JTDOTRACESWO)"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B16",
+      "archive": "ProPrj_提醒喝水杯垫V2.0_2026-12-09.epro2",
+      "net": "OLED_SDA_PB5",
+      "tool_signal_type": "i2c",
+      "members": [
+        "FPC1",
+        "U16"
+      ],
+      "member_roles": {
+        "FPC1": "unknown",
+        "U16": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "FPC1",
+          "pin": "2",
+          "pin_name": "2"
+        },
+        {
+          "ref": "U16",
+          "pin": "57",
+          "pin_name": "PB5"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B16",
+      "archive": "ProPrj_提醒喝水杯垫V2.0_2026-12-09.epro2",
+      "net": "SWD_SDA_PA13",
+      "tool_signal_type": "i2c",
+      "members": [
+        "P1",
+        "U16"
+      ],
+      "member_roles": {
+        "P1": "ic",
+        "U16": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "P1",
+          "pin": "4",
+          "pin_name": "4"
+        },
+        {
+          "ref": "U16",
+          "pin": "46",
+          "pin_name": "PA13(JTMS-SWDIO)"
+        },
+        {
+          "ref": "U16",
+          "pin": "55",
+          "pin_name": "PB3(JTDOTRACESWO)"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B08",
+      "archive": "ProPrj_Pocket-KVM  泰山派6寸掌上运维终端_2026-12-09.epro2",
+      "net": "I2C_SCL",
+      "tool_signal_type": "i2c",
+      "members": [
+        "FPC4",
+        "U4"
+      ],
+      "member_roles": {
+        "FPC4": "unknown",
+        "U4": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "FPC4",
+          "pin": "21",
+          "pin_name": "21"
+        },
+        {
+          "ref": "U4",
+          "pin": "H4",
+          "pin_name": "I2C_SCL"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B08",
+      "archive": "ProPrj_Pocket-KVM  泰山派6寸掌上运维终端_2026-12-09.epro2",
+      "net": "I2C_SDA",
+      "tool_signal_type": "i2c",
+      "members": [
+        "FPC4",
+        "U4"
+      ],
+      "member_roles": {
+        "FPC4": "unknown",
+        "U4": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "FPC4",
+          "pin": "22",
+          "pin_name": "22"
+        },
+        {
+          "ref": "U4",
+          "pin": "G4",
+          "pin_name": "I2C_SDA"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B08",
+      "archive": "ProPrj_Pocket-KVM  泰山派6寸掌上运维终端_2026-12-09.epro2",
+      "net": "TP_SCL_3V3",
+      "tool_signal_type": "i2c",
+      "members": [
+        "Q1",
+        "U4"
+      ],
+      "member_roles": {
+        "Q1": "mosfet",
+        "U4": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "Q1",
+          "pin": "2",
+          "pin_name": "S"
+        },
+        {
+          "ref": "U4",
+          "pin": "1",
+          "pin_name": "1"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B08",
+      "archive": "ProPrj_Pocket-KVM  泰山派6寸掌上运维终端_2026-12-09.epro2",
+      "net": "TP_SDA_3V3",
+      "tool_signal_type": "i2c",
+      "members": [
+        "Q2",
+        "U4"
+      ],
+      "member_roles": {
+        "Q2": "mosfet",
+        "U4": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "Q2",
+          "pin": "2",
+          "pin_name": "S"
+        },
+        {
+          "ref": "U4",
+          "pin": "2",
+          "pin_name": "2"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B15",
+      "archive": "ProPrj_【立创开发板】追问•具身AI六轴机械臂_2026-12-09.epro2",
+      "net": "SDA",
+      "tool_signal_type": "i2c",
+      "members": [
+        "H3",
+        "OLED1",
+        "U2",
+        "U3"
+      ],
+      "member_roles": {
+        "H3": "connector",
+        "OLED1": "led",
+        "U2": "ic",
+        "U3": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "H3",
+          "pin": "3",
+          "pin_name": "3"
+        },
+        {
+          "ref": "OLED1",
+          "pin": "13",
+          "pin_name": "D1"
+        },
+        {
+          "ref": "OLED1",
+          "pin": "13",
+          "pin_name": "D1"
+        },
+        {
+          "ref": "OLED1",
+          "pin": "14",
+          "pin_name": "D2"
+        },
+        {
+          "ref": "OLED1",
+          "pin": "14",
+          "pin_name": "D2"
+        },
+        {
+          "ref": "U2",
+          "pin": "46",
+          "pin_name": "PB9"
+        },
+        {
+          "ref": "U3",
+          "pin": "46",
+          "pin_name": "PB9"
+        },
+        {
+          "ref": "U3",
+          "pin": "46",
+          "pin_name": "PB9"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    },
+    {
+      "board": "B15",
+      "archive": "ProPrj_【立创开发板】追问•具身AI六轴机械臂_2026-12-09.epro2",
+      "net": "SCL",
+      "tool_signal_type": "i2c",
+      "members": [
+        "H3",
+        "OLED1",
+        "U2",
+        "U3"
+      ],
+      "member_roles": {
+        "H3": "connector",
+        "OLED1": "led",
+        "U2": "ic",
+        "U3": "ic"
+      },
+      "has_ic_pin": true,
+      "pull_detected_by_tool": null,
+      "pin_contacts": [
+        {
+          "ref": "H3",
+          "pin": "2",
+          "pin_name": "2"
+        },
+        {
+          "ref": "OLED1",
+          "pin": "12",
+          "pin_name": "D0"
+        },
+        {
+          "ref": "OLED1",
+          "pin": "12",
+          "pin_name": "D0"
+        },
+        {
+          "ref": "U2",
+          "pin": "45",
+          "pin_name": "PB8"
+        },
+        {
+          "ref": "U3",
+          "pin": "45",
+          "pin_name": "PB8"
+        },
+        {
+          "ref": "U3",
+          "pin": "45",
+          "pin_name": "PB8"
+        }
+      ],
+      "resistors_touching_net": [],
+      "net_signal_field": "i2c",
+      "label": null,
+      "basis": null,
+      "confidence": null
+    }
+  ]
+}

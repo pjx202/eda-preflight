@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from extract import evaluate_geometry_gate
-from infer import infer_role
+from infer import consolidate_questions, infer_role
 
 import rules
 import toolmeta
@@ -256,7 +256,27 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             attached.append({"ref": r, "part": c.get("part"), "footprint": c.get("footprint"),
                              "datasheet": c.get("datasheet"), "supplier_part": c.get("supplier_part"),
                              "net_id": c.get("net_id")})
+        # Rule class comes from the EVIDENCE TYPE of the rule, not from how
+        # often it fired. Inferred rules (R04/R05/R06) decide from net names
+        # and connectivity semantics, not from a physical measurement. They
+        # are NOT verdicts at all: emit them as a question with the full
+        # evidence attached, never as a finding. That keeps `findings` a
+        # list of things the tool actually established, and removes the
+        # contradictory "HIGH · non-blocking" label from the report.
+        rc = rules.rule_class(rule)
+        if rc != "measured":
+            soft_questions.append({
+                "rule": rule, "ref": ", ".join(str(r) for r in (refs or [])[:6])
+                        or "板级",
+                "question": f"【推断类·请人工核对】{title}（规则 {rule}）",
+                "detail": json.dumps({"evidence": evidence, "severity_label": severity,
+                                      "suggestion": suggestion}, ensure_ascii=False),
+                "why": "该规则按网络名/连通性推断，非实测证据；"
+                       "按标注基准不得作为判定结论，仅供人工核对",
+            })
+            return
         findings.append({"rule": rule, "severity": severity, "confidence": confidence,
+                         "rule_class": rc, "blocking": True,
                          "title": title, "evidence": evidence, "suggestion": suggestion,
                          "source": source, "verified_components": attached})
 
@@ -333,9 +353,11 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             if keep < 0.8:
                 soft_questions.append({
                     "rule": "R01", "ref": ref,
-                    "question": (f"{ref}（{cn * 1e6:.3g}µF {d.upper()} {vr:g}V）"
-                                 f"在 {vd:g}V 直流偏压下有效容值约 {eff * 1e6:.2f}µF"
-                                 f"（保留 {keep * 100:.0f}%）。这块板需要的最小容值是多少？"),
+                    "question": ("以下电容在直流偏压下有效容值衰减超过 20%，"
+                                 "请确认各自需要的最小容值"),
+                    "detail": (f"{ref}（{cn * 1e6:.3g}µF {d.upper()} {vr:g}V）"
+                               f"在 {vd:g}V 直流偏压下有效容值约 {eff * 1e6:.2f}µF"
+                               f"（保留 {keep * 100:.0f}%）"),
                     "why": "直流偏压衰减是物理事实，是否够用取决于设计目标；"
                            "没有目标值时不下结论",
                 })
@@ -421,6 +443,18 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     for net, spec in nets.items():
         members = [r for r in spec.get("members", []) if r]
         if not members:
+            continue
+        # Authoritative symbol pin names (e.g. JTMS-SWDIO / TRACESWO) can
+        # refute a net-name-based I2C/reset class. When refuted, never let the
+        # name fallback re-introduce the class -- that is the whole point of
+        # the refutation. Keep it as a soft question, not a finding.
+        if spec.get("signal_refuted"):
+            soft_questions.append({
+                "rule": "R05", "ref": net,
+                "question": (f"网络 {net} 的分类被符号引脚名推翻："
+                             f"{spec['signal_refuted']}。请确认这是不是 I2C/复位信号。"),
+                "why": "引脚名（来自符号库）比网络名权威，不据可疑网络名判缺上拉",
+            })
             continue
         st = str(spec.get("signal", "")).lower()
         if not st:
@@ -792,21 +826,84 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             "不能据此判为无风险")
     if rejected:
         gate_reasons.append(f"{len(rejected)} 条结论被证据门禁拦下，未参与结论")
-    if findings:
+    # ---- Rule classes + the fourth verdict state ---------------------------
+    # MEASURED rules (R01/R02/R03/R07/R08/R09) decide from a physical number
+    # or a device parameter; they are blocking. INFERRED rules (R04/R05/R06)
+    # decide from a net name / connectivity semantics; they are informational
+    # and can never enter the core verdict. This split is by evidence type,
+    # NOT by sample size or observed precision.
+    core_findings = [f for f in findings if rules.is_core_rule(f["rule"])]
+    info_findings = [f for f in findings if not rules.is_core_rule(f["rule"])]
+    measured_all = sorted(rules.MEASURED_RULES)
+    core_evaluated = [r for r in measured_all if r in auto_rules]
+    core_blocked = [r for r in measured_all if r not in auto_rules]
+    # clear_core requires a MEANINGFUL majority of measured rules evaluated
+    # and clean (>= half of the 6 measured rules). Both ends matter:
+    #   * too strict (require all 6) -> unreachable on real boards where
+    #     R03/R07/R09 always need design intent;
+    #   * too loose (require >=1) -> a board evaluating only R08 (1/9) would
+    #     be called "core passed", which is exactly '部分评估判通过'.
+    # The threshold is a structural property of the rule set (>= half of the
+    # measured class), NOT a tuned hit/precision number.
+    core_min = (len(measured_all) + 1) // 2
+    core_complete = len(core_evaluated) >= core_min
+    # Hard gates that no 'clear'-flavoured state may ever wrap.
+    hard_gate_fail = (bool(rejected) or ggate.get("status") == "unmeasured"
+                      or (inferred is not None and not auto_rules))
+    core_notes = []
+    if core_blocked:
+        core_notes.append(
+            "核心项未覆盖：" + ", ".join(core_blocked) +
+            "（缺设计意图/几何，未评估；未评估不等于通过）")
+    if info_findings:
+        core_notes.append(
+            "推断类提示（" + ", ".join(sorted({f['rule'] for f in info_findings})) +
+            "）按网络名/连通性推断，非实测，不进入核心判据，仅供人工核对")
+
+    if core_findings:
+        # Only a MEASURED hit blocks. Inferred hits alone never reach here.
         verdict_state = "findings"
-    elif gate_reasons:
+    elif hard_gate_fail:
         verdict_state = "indeterminate"
-    else:
+    elif not findings and len(auto_rules) == rules_total and not blocked:
+        # Strict 'clear' UNCHANGED: all 9 evaluated, none hit.
         verdict_state = "clear"
+    elif core_complete and not findings:
+        # Fourth state: a majority of measured rules evaluated and clean;
+        # inferred rules produced no finding either. Missing design-intent
+        # rules stay listed, never called a pass.
+        verdict_state = "clear_core"
+        core_notes.append(
+            f"测量类核心项 {len(core_evaluated)}/{len(measured_all)} 已评估且未命中"
+            f"（门槛 ≥{core_min}）；全规则评估 {len(auto_rules)}/{rules_total}")
+    elif core_complete and info_findings:
+        # Measured core clean, but inferred rules raised informational findings.
+        # Not blocking, yet honest: keep it distinguishable from a clean core.
+        verdict_state = "clear_core"
+        core_notes.append(
+            f"测量类核心项 {len(core_evaluated)}/{len(measured_all)} 已评估且未命中"
+            f"（门槛 ≥{core_min}）；另有推断类提示（不阻塞）")
+    else:
+        # Some core rules were never evaluated -> indeterminate, never a pass.
+        verdict_state = "indeterminate"
+
     verdict = {
         "state": verdict_state,
         "findings": len(findings),
+        "blocking_findings": len(core_findings),
+        "informational_findings": len(info_findings),
         "evaluable_rules": len(auto_rules),
+        "core_rules": measured_all,
+        "core_evaluated": core_evaluated,
+        "core_blocked": core_blocked,
+        "core_notes": core_notes,
         "rejected_conclusions": len(rejected),
         "geometry_gate": ggate.get("status"),
         "reasons": gate_reasons,
-        "note": "indeterminate means the board was NOT cleared: evidence was "
-                "gated or no rule could be evaluated. It is not a pass.",
+        "note": ("indeterminate = 证据门禁未过或无规则可评估，不是通过；"
+                 "clear = 九条全评估且无命中；"
+                 "clear_core = 测量类核心项全评估且无命中，"
+                 "推断类规则不进入核心判据，缺设计意图的规则未评估不等于通过。"),
     }
 
     # Which bytes were judged. preflight.py injects the digest of the file the
@@ -868,8 +965,9 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                     "'rules_automatically_evaluable' lists the rules this project "
                     "could be judged on with zero manual declaration.",
         },
-        "questions": (list(inferred.get("questions") or []) if inferred else [])
-                     + soft_questions,
+        "questions": consolidate_questions(
+            (list(inferred.get("questions") or []) if inferred else [])
+            + soft_questions),
     }
 
 

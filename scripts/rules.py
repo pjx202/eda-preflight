@@ -23,6 +23,37 @@ DEFAULT_PATH = ROOT / "rules.json"
 TH: dict[str, Any] = {}
 META: dict[str, Any] = {}
 
+# Rule classification by EVIDENCE TYPE, not by sample precision and not by how
+# many boards happened to hit a rule. A MEASURED rule decides from a physical
+# number or a device parameter with a stated standard/threshold (R01/R02/R03/
+# R07/R08/R09). An INFERRED rule decides from a net NAME or connectivity
+# semantics (R04/R05/R06) -- the signal role is deduced, never measured.
+#
+# Why this matters: an inferred rule can be wrong even when every gate passed,
+# because the name may lie (SWD_SDA_PA13 is an SWD pin, SCLK is an I2S clock).
+# So inferred rules are informational and NEVER enter the core verdict; measured
+# rules are blocking. This is a property of the evidence, not a tuning knob.
+MEASURED_RULES: frozenset[str] = frozenset(
+    {"R01", "R02", "R03", "R07", "R08", "R09"})
+INFERRED_RULES: frozenset[str] = frozenset({"R04", "R05", "R06"})
+
+
+def rule_class(rule: str) -> str:
+    """Return 'measured' or 'inferred' for a rule id."""
+    r = str(rule).upper()
+    if r in MEASURED_RULES:
+        return "measured"
+    if r in INFERRED_RULES:
+        return "inferred"
+    # Unknown rule ids are treated as inferred: never let an unclassified rule
+    # silently acquire blocking power over the core verdict.
+    return "inferred"
+
+
+def is_core_rule(rule: str) -> bool:
+    """Only measured rules may enter the core verdict (clear_core)."""
+    return rule_class(rule) == "measured"
+
 
 def _merge(base: dict, over: dict, path: str = "") -> tuple[dict, dict]:
     """Deep-merge `over` onto `base`; return (merged, changed_leaves)."""

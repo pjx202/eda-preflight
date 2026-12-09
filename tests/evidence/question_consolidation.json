@@ -1,0 +1,87 @@
+{
+  "board": "B07",
+  "archive": "ProPrj_Moji 2.0 小智AI桌面机器人 5G Wi-Fi 长续航_2026-12-09.epro2",
+  "before": 53,
+  "before_basis": "改动前实跑 Moji 报告的 questions 总数（本轮实测记录）",
+  "after": 5,
+  "after_basis": "同一 .epro2 用当前代码重跑的 questions 总数",
+  "residual_tokens": [],
+  "questions": [
+    {
+      "rule": "R01/R02",
+      "ref": "C11",
+      "question": "以下电容所在网络未标出直流电压，请补充 vdc",
+      "detail": "C11@VSYS；C9@VSYS；C10@VSYS；C12@VSYS；C35@BOOT；C25@VBAT；TP1@VBAT；C26@VBAT；C31@VSYS；C38@ESPEN",
+      "why": "偏压比例与浪涌倍数都需要该轨的实际电压",
+      "refs": [
+        "C11",
+        "C9",
+        "C10",
+        "C12",
+        "C35",
+        "C25",
+        "TP1",
+        "C26",
+        "C31",
+        "C38"
+      ],
+      "occurrences": 10
+    },
+    {
+      "rule": "R01",
+      "ref": "TP1",
+      "question": "以下电容的介质型号无法从料号或器件库解析，请补充 dielectric",
+      "why": "DC-Bias 降额必须知道介质（X7R/X5R/Y5V/C0G），厂家曲线不通用",
+      "refs": [
+        "TP1",
+        "TP2",
+        "TP4",
+        "TP5"
+      ],
+      "occurrences": 4
+    },
+    {
+      "rule": "R01/R02",
+      "ref": "TP1",
+      "question": "以下电容的额定电压无法从料号或器件库解析，请补充 vrated",
+      "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准",
+      "refs": [
+        "TP1",
+        "TP2",
+        "TP4",
+        "TP5"
+      ],
+      "occurrences": 4
+    },
+    {
+      "rule": "R09",
+      "ref": "Q1",
+      "question": "Q1 还缺：工作 Vds 峰值、工作电流 I_rms。请补这些数。",
+      "why": "额定值取自器件库描述、封装取自真实网表；工作点不猜",
+      "refs": [
+        "Q1"
+      ],
+      "occurrences": 1
+    },
+    {
+      "rule": "R01",
+      "ref": "C36",
+      "question": "以下电容在直流偏压下有效容值衰减超过 20%，请确认各自需要的最小容值",
+      "detail": "C36（0.1µF X7R 16V）在 3.3V 直流偏压下有效容值约 0.07µF（保留 70%）；C37（10µF X5R 6.3V）在 3.3V 直流偏压下有效容值约 3.00µF（保留 30%）；C29（10µF X5R 6.3V）在 3.3V 直流偏压下有效容值约 3.00µF（保留 30%）；C30（0.1µF X7R 16V）在 3.3V 直流偏压下有效容值约 0.07µF（保留 70%）；C21（0.1µF X7R 16V）在 5V 直流偏压下有效容值约 0.07µF（保留 70%）；C32（10µF X5R 6.3V）在 3.3V 直流偏压下有效容值约 3.00µF（保留 30%）；C33（10µF X5R 6.3V）在 3.3V 直流偏压下有效容值约 3.00µF（保留 30%）；C27（0.1µF X7R 16V）在 3.3V 直流偏压下有效容值约 0.07µF（保留 70%）；C28（100µF X5R 6.3V）在 3.3V 直流偏压下有效容值约 30.00µF（保留 30%）",
+      "why": "直流偏压衰减是物理事实，是否够用取决于设计目标；没有目标值时不下结论",
+      "refs": [
+        "C36",
+        "C37",
+        "C29",
+        "C30",
+        "C21",
+        "C32",
+        "C33",
+        "C27",
+        "C28"
+      ],
+      "occurrences": 9
+    }
+  ],
+  "principle": "同类问题聚合（refs/occurrences 保留全部位号）；GND 0V 与 AC 耦合信号不提问；器件专属参数逐条保留"
+}

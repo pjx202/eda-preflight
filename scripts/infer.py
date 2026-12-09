@@ -410,6 +410,31 @@ def classify_net(name: str) -> dict[str, Any]:
     return out
 
 
+# Symbol-library pin names that PROVE a net is a debug/trace port, not I2C.
+# Kept deliberately narrow: only names that carry an explicit JTAG/SWD token.
+# Plain GPIO names (PB3, PB5, PB9) are NOT反驳 -- software I2C legitimately uses
+# GPIO. This is a refutation, not a general re-classifier: absence of a debug
+# token never turns a real I2C net off.
+DEBUG_PIN_RE = re.compile(
+    r"JTM[SDI]|JTMS|JTDI|JTDO|JTCK|TRACESWO|SWDIO|SWCLK|SWO\b", re.I)
+
+
+def pin_names_refute_signal(net: str, pin_contacts: list[dict[str, Any]]) -> str | None:
+    """Return a reason when authoritative pin names refute an inferred signal.
+
+    Only debug-port pin names refute a net-name classification. Called with the
+    net's own contacts; a net whose symbol pins say JTMS-SWDIO / TRACESWO is a
+    debug port regardless of a 'SDA'/'SCL' substring in its name.
+    """
+    for c in pin_contacts:
+        if str(c.get("net") or "") != net:
+            continue
+        pn = str(c.get("pin_name") or "")
+        if pn and DEBUG_PIN_RE.search(pn):
+            return f"符号引脚名 '{pn}' 指向 JTAG/SWD 调试口，反驳网络名的 I2C 分类"
+    return None
+
+
 def is_ground(net: str) -> bool:
     return bool(re.match(r"^(?:GND|AGND|DGND|PGND|SGND|VSS|0V)$", net or "", re.I))
 
@@ -426,6 +451,76 @@ def choose_decoupling_rail(power_nets: list[str]) -> str | None:
         if net and not is_ground(net):
             return net
     return None
+
+
+# A capacitor's DC-bias derating only makes sense on a node that actually
+# carries a DC level. These nets are AC-coupled signals or differential pairs
+# (microphone / speaker / analog ADC): their instantaneous voltage is set by
+# the signal, not by a supply rail, so "what is this net's DC voltage?" has no
+# single answer. Asking it produced 20 of the 53 questions on a real board.
+# The classification is deliberately narrow: only explicit AC/differential
+# tokens -- unknown nets are still asked about, never silently skipped.
+DC_BIAS_NA_RE = re.compile(
+    r"^(?:MIC[PN+-]?|OUT[PN+-]?|SPK[+-]?|LINE[PN+-]?|AUX[PN+-]?|"
+    r"HP[PN+-]?|ADC\d*|D[+-]|USB_D[+-]|DP$|DM$)", re.I)
+
+
+def dc_bias_applicability(net: str, cls: dict[str, Any] | None = None) -> str:
+    """Why DC-bias does/doesn't apply to a capacitor on `net`.
+
+    Returns 'ground' (0 V is known), 'signal_no_dc' (AC/differential node),
+    or 'applicable'. Never returns 'unknown' for a ground-like name.
+    """
+    n = (net or "").strip()
+    if is_ground(n) or (cls or {}).get("kind") == "ground":
+        return "ground"
+    if DC_BIAS_NA_RE.match(n):
+        return "signal_no_dc"
+    return "applicable"
+
+
+def consolidate_questions(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse per-component duplicates into one question with all refs.
+
+    The question text itself is the grouping key: two questions asking the
+    exact same thing about different refs become one entry carrying 'refs'
+    (all of them) and 'ref' (the first, for backwards compatibility). Nothing
+    is dropped -- every original ref appears, and 'occurrences' records how
+    many duplicates were folded. Rule/why come from the first member.
+    """
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    for q in questions:
+        key = (str(q.get("rule") or ""), str(q.get("question") or ""))
+        g = groups.get(key)
+        if g is None:
+            groups[key] = dict(q)
+            # An already-consolidated question carries its own 'refs' and
+            # 'occurrences'. Preserve them (audit.py consolidates a second
+            # time after appending its own soft questions).
+            groups[key]["refs"] = list(q.get("refs") or
+                                       ([q["ref"]] if q.get("ref") is not None else []))
+            groups[key]["occurrences"] = int(q.get("occurrences") or 1)
+        else:
+            n = int(q.get("occurrences") or 1)
+            if q.get("ref") is not None and q["ref"] not in g["refs"]:
+                g["refs"].append(q["ref"])
+            for r in (q.get("refs") or []):
+                if r not in g["refs"]:
+                    g["refs"].append(r)
+            # Merge per-item detail so consolidation never loses information.
+            d = q.get("detail")
+            if d and d not in (g.get("detail") or ""):
+                prior = g.get("detail")
+                g["detail"] = (prior + "；" + d) if prior else str(d)
+            g["occurrences"] += n
+    out: list[dict[str, Any]] = []
+    for g in groups.values():
+        refs = g["refs"]
+        if len(refs) > 1:
+            g["ref"] = refs[0]
+            g["refs"] = refs
+        out.append(g)
+    return out
 
 
 def is_power_rail(net: str) -> bool:
@@ -828,27 +923,33 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 f"net name '{net}' states {cls['voltage']}V"
             item["vdc_source"] = cls.get("voltage_source") or "L2_net_name"
             item["vdc_confidence"] = cls.get("voltage_confidence") or "high"
-        if not item.get("dielectric"):
+        # DC-bias applicability is decided ONCE per net and recorded on the
+        # capacitor. A question is only emitted when the derating check would
+        # actually need the missing value -- not for every capacitor on every
+        # AC-coupled signal.
+        applicability = dc_bias_applicability(net, cls)
+        item["dc_bias_applicability"] = applicability
+        if not item.get("dielectric") and applicability == "applicable":
             questions.append({
                 "rule": "R01", "ref": ref,
-                "question": f"{ref} 的介质型号无法从料号或器件库解析，请补充 dielectric",
+                "question": "以下电容的介质型号无法从料号或器件库解析，请补充 dielectric",
                 "why": "DC-Bias 降额必须知道介质（X7R/X5R/Y5V/C0G），厂家曲线不通用",
             })
-        if not item.get("vrated"):
+        if not item.get("vrated") and applicability == "applicable":
             questions.append({
                 "rule": "R01/R02", "ref": ref,
-                "question": f"{ref} 的额定电压无法从料号或器件库解析，请补充 vrated",
+                "question": "以下电容的额定电压无法从料号或器件库解析，请补充 vrated",
                 "why": "偏压比例 Vdc/Vrated 与浪涌裕量都以额定电压为基准",
             })
-        # A conflicting net already produced one precise question at the
-        # net level; don't ask the same thing again per capacitor.
-        # If the net itself is unknown, asking for its DC voltage is useless:
-        # the user cannot answer a question whose subject we cannot identify.
-        # Suppress it; the rule stays blocked and says so in coverage.
-        if not item.get("vdc") and net and not cls.get("voltage_conflict"):
+        # `not item.get("vdc")` used to be TRUE for 0.0 -- so every capacitor
+        # on GND was asked "what is GND's DC voltage?" even though vdc was
+        # already known to be 0. Test against None, not falsiness.
+        if (item.get("vdc") is None and net and applicability == "applicable"
+                and not cls.get("voltage_conflict")):
             questions.append({
                 "rule": "R01/R02", "ref": ref,
-                "question": f"{ref} 所在网络 '{net}' 未标出直流电压，请补充 vdc",
+                "question": "以下电容所在网络未标出直流电压，请补充 vdc",
+                "detail": f"{ref}@{net}",
                 "why": "偏压比例与浪涌倍数都需要该轨的实际电压",
             })
         capacitors.append(item)
@@ -866,7 +967,15 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                   "voltage_conflict"):
             if cls.get(k):
                 item[k] = cls[k]
-        if cls.get("i2c"):
+        # Authoritative symbol pin names can refute a name-based signal class.
+        # E.g. net 'SWD_SDA_PA13' whose pin is 'PA13(JTMS-SWDIO)' is a debug
+        # port, not I2C. When refuted, drop the signal class so R05 cannot
+        # fire on it; keep the evidence for the report. This is deliberately
+        # narrow (debug tokens only) -- GPIO-named pins are NOT refuted.
+        refute = pin_names_refute_signal(net, pin_contacts)
+        if refute and (cls.get("i2c") or cls.get("reset")):
+            item["signal_refuted"] = refute
+        elif cls.get("i2c"):
             item["signal"] = "i2c"
         elif cls.get("reset"):
             item["signal"] = "reset"
@@ -1183,7 +1292,7 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         "domains": domains,
         "regulators": regulators,
         "voltage_conflicts": voltage_conflicts,
-        "questions": questions,
+        "questions": consolidate_questions(questions),
         "coverage": {
             "rules_total": 9,
             "rules_automatically_evaluable": auto_count,

@@ -127,8 +127,25 @@ def main() -> int:
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--version", action="store_true",
                     help="print tool version, rule-set version and build commit, then exit")
+    ap.add_argument("--batch", metavar="DIR",
+                    help="batch mode: audit every .epro2/.eprj3 in DIR with the same pipeline")
+    ap.add_argument("--csv", metavar="PATH",
+                    help="with --batch: write a per-board CSV ledger here")
+    ap.add_argument("--fail-on", choices=("never", "critical", "high", "any"),
+                    default="any",
+                    help="CI gate: which finding severity makes the exit code 1 "
+                         "(default: any finding, for backwards compatibility; "
+                         "CI should pass 'critical'; questions never fail the build)")
     args = ap.parse_args()
 
+    if args.batch:
+        if not args.csv:
+            ap.error("--batch requires --csv <path>")
+        from batch import main as batch_main
+        return batch_main(["--batch", args.batch, "--csv", args.csv,
+                           "--fail-on", args.fail_on]
+                          + (["--html"] if args.html else [])
+                          + (["--quiet"] if args.quiet else []))
     if args.self_check:
         return self_check()
     if args.version:
@@ -350,7 +367,20 @@ def main() -> int:
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     _print_human_summary(payload, rep, out_dir, html_path, fixes_path, input_digest)
-    return 1 if (rep.get("summary") or {}).get("total") else 0
+    # CI gate by severity: --fail-on never/critical/high/any. Questions and
+    # coverage gaps never fail a build -- they are input for a human, not a
+    # broken board. Default stays 'any finding -> 1' for backwards behaviour.
+    if args.fail_on == "never":
+        return 0
+    total = (rep.get("summary") or {}).get("total") or 0
+    if not total:
+        return 0
+    if args.fail_on == "any":
+        return 1
+    sevs = {str(f.get("severity") or "").lower() for f in (rep.get("findings") or [])}
+    if args.fail_on == "high":
+        return 1 if sevs & {"critical", "high"} else 0
+    return 1 if "critical" in sevs else 0
 
 
 def _print_human_summary(payload: dict[str, Any], rep: dict[str, Any],

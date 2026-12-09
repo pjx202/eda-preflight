@@ -431,7 +431,9 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                   f'<span class="sev" style="background:{col}">'
                   f'{esc(sev.upper())}</span>'
                   f'<span class="rule">{esc(f.get("rule"))}</span>'
-                  f'<span>{esc(f.get("title"))}</span>'
+                  + (f'<span class="src">推断类·非阻塞</span>'
+                     if f.get("rule_class") == "inferred" else '')
+                  + f'<span>{esc(f.get("title"))}</span>'
                   f'<span class="src" style="margin-left:auto">'
                   f'{esc(f.get("source"))}</span></div><div class="fb">')
             if f.get("confidence"):
@@ -460,10 +462,39 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                 '这不等于"板子没有问题"：证据门禁未通过，或没有规则能被评估，'
                 '0 条只表示没有产出结论。' + esc(why) + '</p>')
         verdict_tag = "0 条 · 无可判定结论"
+    elif verdict.get("state") == "clear_core":
+        notes = "；".join(str(x) for x in (verdict.get("core_notes") or []))
+        info_n = int(verdict.get("informational_findings") or 0)
+        body = ('<p class="empty"><b>核心项通过。</b>'
+                '测量类规则（R01/R02/R03/R07/R08/R09）全部评估且未命中；'
+                'R04/R05/R06 为推断类，按网络名/连通性推断，非实测，'
+                '不进入核心判据。缺设计意图的规则未评估，不等于通过。'
+                + esc(notes) + '</p>')
+        verdict_tag = f"核心项通过 · 推断类旁注 {info_n} 条"
     else:
         body = ('<p class="empty">本次审查没有发现风险项。'
                 '注意：这只覆盖上面「已评估」的规则，未评估的规则不等于通过。</p>')
         verdict_tag = f"{len(findings)} 条"
+    # Ledger first, verdict state second. A reader should see what the tool
+    # actually DELIVERED (risks + questions + coverage) before the state
+    # label -- otherwise an `indeterminate` board looks like an empty result
+    # even when it produced evidence and 5 questions worth human attention.
+    coverage = report.get("coverage") or {}
+    n_risks = len(findings)
+    n_q = len(questions)
+    n_cov = int(coverage.get("rules_evaluable_count")
+                or verdict.get("evaluable_rules") or 0)
+    n_total = int(coverage.get("rules_total") or 9)
+    ledger = (f'<div class="kv"><div>实测风险</div><div><b>{n_risks}</b> 条'
+              f'（已核实的判定）</div>'
+              f'<div>待你确认</div><div><b>{n_q}</b> 项'
+              f'（工具不替你决定）</div>'
+              f'<div>规则覆盖</div><div><b>{n_cov}/{n_total}</b> 条'
+              f'（未评估不等于通过）</div></div>')
+    state_line = (f'<p class="note">结论状态：<b>{esc(verdict.get("state") or "—")}</b>'
+                  f'。状态是证据门限的表述，不等于报告价值；'
+                  f'上面三项才是这份报告实际交付的东西。</p>')
+    body = ledger + body + state_line
     body += ('<p class="note"><b>适用范围声明</b>：'
              + esc((report.get("disclaimer") or {}).get("zh") or "")
              + '</p>')
@@ -473,10 +504,21 @@ def render(facts: dict[str, Any], report: dict[str, Any],
 
     # ---------- questions ----------
     if questions:
-        qs = "".join(
-            f'<div class="q"><b>{esc(q.get("rule", ""))} · {esc(q.get("ref", ""))}</b> '
-            f'{esc(q.get("question"))}<div class="why">为什么要问：'
-            f'{esc(q.get("why"))}</div></div>' for q in questions)
+        def _q_html(q: dict[str, Any]) -> str:
+            refs = q.get("refs") or ([q["ref"]] if q.get("ref") else [])
+            label = "、".join(str(x) for x in refs[:12])
+            if len(refs) > 12:
+                label += f" 等 {len(refs)} 项"
+            n = q.get("occurrences") or 0
+            count = (f'<span class="why">（合并 {n} 条同类追问，位号未省略）</span>'
+                     if n > 1 else "")
+            detail = (f'<div class="why">逐项：{esc(q.get("detail"))}</div>'
+                      if q.get("detail") else "")
+            return (f'<div class="q"><b>{esc(q.get("rule", ""))} · {esc(label)}</b> '
+                    f'{esc(q.get("question"))}{count}{detail}'
+                    f'<div class="why">为什么要问：{esc(q.get("why"))}</div></div>')
+
+        qs = "".join(_q_html(q) for q in questions)
         parts.append(f'<section class="card"><h2>还需要你确认的 '
                      f'{len(questions)} 项</h2><div class="body">{qs}'
                      '<p class="note">这些是工程文件里读不出来的参数，工具不替人做决定，'

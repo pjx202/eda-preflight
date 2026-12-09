@@ -19,5 +19,12 @@ _bench_out/
 _preflight/
 *_preflight/
 
+# Re-run intermediates: the measured numbers live in the small evidence JSONs
+# (comparison_20boards.json / labeling.json / question_consolidation.json).
+# The full per-board runs are 53 MB and reproducible via scripts/.
+tests/evidence/compare_runs/
+tests/evidence/labeling_runs/
+tests/evidence/compare_20boards.log
+
 # personal video script: recording cue sheet, not a deliverable
 DEMO_SCRIPT.md

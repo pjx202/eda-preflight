@@ -9,6 +9,66 @@
 
 ---
 
+## v0.5.3 — 2026-12-09
+
+评委视角的三项修复：追问收敛、首屏价值化、批量与 CI 门槛。规则集版本不变（阈值一个没动）。
+
+**1. 追问收敛（Moji 53 → 5）**
+
+- 病根不是"GND 常量没跳过"，是 `not item.get("vdc")` 把 **0.0V 当成缺失**——GND 电容 vdc 明明已是 0，仍被问"未标出直流电压"（实测 12 条）。改成 `is None` 判定。
+- 新增 `dc_bias_applicability()`：GND = `ground`（0V 已知）、MICP/MICN/OUTP/OUTN 等 AC 耦合/差分网络 = `signal_no_dc`（不适用 DC-Bias），只对 `applicable` 的网络提问。不静默跳过：判定结果写在电容的 `dc_bias_applicability` 字段上。
+- 新增 `consolidate_questions()`：同一问题按 (rule, question) 聚合成一条，`refs` / `occurrences` / `detail` 保留全部位号与逐项信息；二次聚合（audit 追加 soft questions 后）不丢已收集的 refs。
+- 实测：Moji B07 **53 → 5**，无 GND/MICP/OUTP 残留；B08=5、B16=6。B03=11 中的 7 条是逐个 MOS 管的不同参数（Q1/U5 缺项不同），属精准问题，不为凑数合并。
+- 证据 `tests/evidence/question_consolidation.json`（脚本 `record_question_consolidation.py` 重算）。
+
+**2. 推断类只进提问清单 + 首屏价值化**
+
+- `audit.py` 的 `emit()` 统一分流：`rule_class == "inferred"` 的 R04/R05/R06 **完全不进 findings**，转成带完整证据 detail 的人工核对提问。消除了 `HIGH` 与"非阻塞"并排的矛盾标签。
+- B08 实测：R05 4 条 finding → 0 finding / 4 question，verdict 仍 indeterminate（证据门限未过，但报告价值可见）。
+- HTML 首屏在 verdict 状态之前先给三项交付价值条：**实测风险 N + 待你确认 M + 规则覆盖 X/9**，并明确"状态是证据门限的表述，不等于报告价值"。
+- 证据 `tests/evidence/inferred_to_questions.json`（脚本 `record_inferred_to_questions.py` 重算）。
+
+**3. 批量与 CI**
+
+- `scripts/batch.py`：`preflight.py --batch <dir> --csv <path>` 扫整个工程目录，逐块走同一条流水线，导出 SHA256/判定/findings/追问/覆盖/耗时的一张表。实测 1.4–1.8s/板。
+- `--fail-on never|critical|high|any`：按**已核实 finding 的严重度**决定退出码，待确认问题与覆盖缺口永不使构建失败。默认 `any` 保持向后兼容；CI 建议显式 `critical`。
+- 根目录 `ACCEPTANCE.md`：官方要求的目标验收表，由 `scripts/build_acceptance.py` 从 `tests/README.md` 基础表 + 证据 JSON 生成，数字不手写。
+- 53MB 重跑中间产物（compare_runs / labeling_runs）加入 `.gitignore`，关键数字已在小证据 JSON 里、可复现。
+
+**回归**：断言 57 → **73/73**；bench 3/3；`--self-check` 通过；20 块对照 SHA-256 逐块一致（未改规则集，对照表数字仍有效）。
+
+---
+
+## v0.5.2 — 2026-12-09
+
+R05 误报治理：先标注、后分级，再修根因（规则集版本不变，阈值一个没动）
+
+**第一步：人工标注基准（先做，未动规则代码）**
+
+- 从 20 块板的 R05 命中分布里选最坏三块 B16(5)/B08(4)/B15(2) 共 11 条逐条标注（`scripts/label_r05_evidence.py` 出拓扑底稿，`scripts/build_labeling.py` 写 `tests/evidence/labeling.json`）。
+- 每条带 basis（器件型号/符号引脚名/拓扑角色/电阻跨接）+ confidence（confirmed_by_schematic 5 / inferred 6）。**没有 basis 的标注不写**。
+- 从标注算出的数字：TP=0、FP=9、N/A=2、precision=0.0（adjudicated=9）。这是最坏情况抽样的下界，不得外推为规则级精度——原文与口径纪律写进 `docs/known-limitations.md`。B13 无 R05 命中，未纳入（豆包原建议选 B13，按真实分布改成 B08）。
+
+**第二步：规则分级（按证据类型，不按样本比例）**
+
+- `scripts/rules.py` 新增 `MEASURED_RULES`（R01/R02/R03/R07/R08/R09，阻塞）与 `INFERRED_RULES`（R04/R05/R06，旁注）。分级依据是证据类型——物理量/器件参数+标准阈值 vs 网络名/连通性推断——**不是命中率、不是样本比例**。
+- 每条 finding 带 `rule_class` 与 `blocking`；HTML 对推断类标"推断类·非阻塞"。
+
+**第三步：clear_core 第四态**
+
+- 保留 `clear` 严格定义（9/9 全评估且无命中），未被削弱；新增 `clear_core`：测量类核心项 ≥半数（6 条里至少 3 条）已评估且无命中。
+- 门槛是规则集结构属性（测量类过半），不是调命中率：太严（要求 6/6）在真实板上不可达（R03/R07/R09 要设计意图），太松（≥1 条）会让仅评估 R08 的 1/9 板被叫"核心通过"——断言已钉死这两端。
+- `verdict` 新增 `core_rules/core_evaluated/core_blocked/core_notes/blocking_findings/informational_findings`；几何门禁不过或有被拒结论时 clear_core 回退 indeterminate。
+
+**第四步：R05 根因（标注证据支持才改）**
+
+- 标注里 5 条 confirmed_by_schematic 显示符号库引脚名在反驳网络名分类：`SWD_SDA_PA13` 实为 `PA13(JTMS-SWDIO)`、`OLED_SCL_PB3` 实为 `PB3(JTDOTRACESWO)`、B15 的 SDA/SCL 实为 OLED 并口与普通 GPIO。
+- `infer.py` 新增 `pin_names_refute_signal()`：仅当符号引脚名含 JTAG/SWD 调试 token 时反驳网络名分类，转提问不出 finding。普通 GPIO（PB5/PB9）与真 `SCL` 不反驳——避免误伤软件 I2C。B16 实测 5 条 R05 中 2 条转为提问、3 条保留为旁注。
+
+**回归**：断言 54 → **57/57**；bench 3/3。20 块同口径重跑见 `tests/evidence/comparison_20boards.json`（SHA-256 逐块复核）。
+
+---
+
 ## v0.5.1 — 2026-12-09
 
 真实开源板批量验证（20 块星火计划工程）暴露并修复三个缺陷

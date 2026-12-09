@@ -1,0 +1,749 @@
+{
+  "kind": "before_after_comparison_20boards",
+  "method": "same pipeline, identical input bytes (SHA-256 verified); before from committed batch, after from live re-run",
+  "before_tool_version": "0.5.1",
+  "before_rules_version": "2026-12-09",
+  "after_tool_version": "0.5.2",
+  "after_rules_version": "2026-12-09",
+  "summary": {
+    "boards": 20,
+    "rerun_ok": 20,
+    "sha256_all_match": true,
+    "before_verdicts": {
+      "indeterminate": 7,
+      "findings": 13
+    },
+    "after_verdicts": {
+      "indeterminate": 18,
+      "findings": 2
+    },
+    "before_findings_total": 31,
+    "after_findings_total": 29,
+    "before_r05": 9,
+    "after_r05": 9
+  },
+  "rows": [
+    {
+      "id": "B01",
+      "archive": "P 低成本桌面级多模态具身智能开发平台_2026-12-08.epro2",
+      "sha256_expected": "f715109afd46490c5a8a00b7e6c494a1c5bdc4cf67653e89ff446db2c8ed7f80",
+      "before": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "rules_hit": [],
+        "evaluable": 4
+      },
+      "sha256_actual": "f715109afd46490c5a8a00b7e6c494a1c5bdc4cf67653e89ff446db2c8ed7f80",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "blocking": 0,
+        "informational": 0,
+        "rules_hit": [],
+        "evaluable": 4,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B02",
+      "archive": "ProPrj_200W超低纹波可调数字电源-LRP3212_2026-12-09.epro2",
+      "sha256_expected": "82f9266ffce3fbfc7a4db4cd18c2f1bcc612b2fdc38bf845932eb9135a7afd43",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 1,
+        "rules_hit": [
+          "R04"
+        ],
+        "evaluable": 5
+      },
+      "sha256_actual": "82f9266ffce3fbfc7a4db4cd18c2f1bcc612b2fdc38bf845932eb9135a7afd43",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 1,
+        "blocking": 0,
+        "informational": 1,
+        "rules_hit": [
+          "R04"
+        ],
+        "evaluable": 5,
+        "core_evaluated": [
+          "R01",
+          "R08"
+        ],
+        "core_blocked": [
+          "R02",
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B03",
+      "archive": "ProPrj_BLE+UART迷你串口调试器_2026-12-09.epro2",
+      "sha256_expected": "44d4872c094be47537526db4076dae8631dd79513db0193c6b0c377ae14e44b6",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 2,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "44d4872c094be47537526db4076dae8631dd79513db0193c6b0c377ae14e44b6",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 2,
+        "blocking": 0,
+        "informational": 2,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B04",
+      "archive": "ProPrj_ESP32S3多功能SWDJTAG调试器_2026-12-09.epro2",
+      "sha256_expected": "27c8770e07107d26d4a85febad00736a3f85253de64ca7a9c894e7d38dc452f6",
+      "before": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "rules_hit": [],
+        "evaluable": 5
+      },
+      "sha256_actual": "27c8770e07107d26d4a85febad00736a3f85253de64ca7a9c894e7d38dc452f6",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "blocking": 0,
+        "informational": 0,
+        "rules_hit": [],
+        "evaluable": 5,
+        "core_evaluated": [
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R01",
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B05",
+      "archive": "ProPrj_FOC力反馈方向盘手柄，带挡杆_2026-12-09.epro2",
+      "sha256_expected": "1edb8811b4b5bf7e73b0ba8d27eed09a82091f399fb45549ae0ab22af4719b91",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 2,
+        "rules_hit": [
+          "R06",
+          "R07"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "1edb8811b4b5bf7e73b0ba8d27eed09a82091f399fb45549ae0ab22af4719b91",
+      "sha256_match": true,
+      "after": {
+        "verdict": "findings",
+        "findings_total": 2,
+        "blocking": 1,
+        "informational": 1,
+        "rules_hit": [
+          "R06",
+          "R07"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B06",
+      "archive": "ProPrj_MoH618 我把 AI Agent 装进了一个 3 英寸盒子_2026-12-09.epro2",
+      "sha256_expected": "b5a7067a7a795279bde43b71d63ee7756b96da22254df40498b279f79019d373",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 2,
+        "rules_hit": [
+          "R04",
+          "R05"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "b5a7067a7a795279bde43b71d63ee7756b96da22254df40498b279f79019d373",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 2,
+        "blocking": 0,
+        "informational": 2,
+        "rules_hit": [
+          "R04",
+          "R05"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B07",
+      "archive": "ProPrj_Moji 2.0 小智AI桌面机器人 5G Wi-Fi 长续航_2026-12-09.epro2",
+      "sha256_expected": "6670edf330edb2cf101bd098fdfe94d08257d38aaf0fb40baf838859b17a2d62",
+      "before": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "rules_hit": [],
+        "evaluable": 5
+      },
+      "sha256_actual": "6670edf330edb2cf101bd098fdfe94d08257d38aaf0fb40baf838859b17a2d62",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "blocking": 0,
+        "informational": 0,
+        "rules_hit": [],
+        "evaluable": 5,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B08",
+      "archive": "ProPrj_Pocket-KVM  泰山派6寸掌上运维终端_2026-12-09.epro2",
+      "sha256_expected": "f5b2db5d60de41b4ef07ff5ed56adbecb2d5ea72b07015493ce4abb9cafdeb8b",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 4,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "f5b2db5d60de41b4ef07ff5ed56adbecb2d5ea72b07015493ce4abb9cafdeb8b",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 4,
+        "blocking": 0,
+        "informational": 4,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B09",
+      "archive": "ProPrj_Power Ultra 高精度迷你数控电源_2026-12-09.epro2",
+      "sha256_expected": "69f6d3ed4ab10eab015b8ab6689478778bb0ee83da1a0231ab8af67aa310dab0",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 2,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "69f6d3ed4ab10eab015b8ab6689478778bb0ee83da1a0231ab8af67aa310dab0",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 2,
+        "blocking": 0,
+        "informational": 2,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B10",
+      "archive": "ProPrj_PowerPico：便携uA级电流功耗计，可调PD诱骗电源！_2026-12-09.epro2",
+      "sha256_expected": "02e177d4e6aecb5d7553eb3ba8af02ee3e32942f610c04ce7ccd5b33b0bb0cc3",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 1,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "02e177d4e6aecb5d7553eb3ba8af02ee3e32942f610c04ce7ccd5b33b0bb0cc3",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 1,
+        "blocking": 0,
+        "informational": 1,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B11",
+      "archive": "ProPrj_STM32智能桌面宠物_2026-01-02.epro2",
+      "sha256_expected": "5cbeeaaa8abe25dca5650f97e8fdcc8fdf1d00a8b700353c173cd573fdac6cab",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 2,
+        "rules_hit": [
+          "R05",
+          "R07"
+        ],
+        "evaluable": 5
+      },
+      "sha256_actual": "5cbeeaaa8abe25dca5650f97e8fdcc8fdf1d00a8b700353c173cd573fdac6cab",
+      "sha256_match": true,
+      "after": {
+        "verdict": "findings",
+        "findings_total": 2,
+        "blocking": 1,
+        "informational": 1,
+        "rules_hit": [
+          "R05",
+          "R07"
+        ],
+        "evaluable": 5,
+        "core_evaluated": [
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R01",
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B12",
+      "archive": "ProPrj_STM32空心杯四轴飞行器无人机_2026-12-09.epro2",
+      "sha256_expected": "24caf73b7dd93827089fdb5c5b8b2d9be488c669c4095322400e97a84b6e5ce2",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 3,
+        "rules_hit": [
+          "R04",
+          "R05"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "24caf73b7dd93827089fdb5c5b8b2d9be488c669c4095322400e97a84b6e5ce2",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 3,
+        "blocking": 0,
+        "informational": 3,
+        "rules_hit": [
+          "R04",
+          "R05"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B13",
+      "archive": "ProPrj_XM_POWER_KIT 数控电源+示波器+万用表+信号源四合一_2026-12-09.epro2",
+      "sha256_expected": "5239024592abe1ce422e793f3e786a307a90679c02549ddadc9b2579ab2f39a6",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 1,
+        "rules_hit": [
+          "R06"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "5239024592abe1ce422e793f3e786a307a90679c02549ddadc9b2579ab2f39a6",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 1,
+        "blocking": 0,
+        "informational": 1,
+        "rules_hit": [
+          "R06"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B14",
+      "archive": "ProPrj_【星火计划】ProtoBlade调试终端_2026-12-08.epro2",
+      "sha256_expected": "df8abb86210de90595795747fb70bb7c9b657df8a5f2e5c639ec50e50a3942c9",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 1,
+        "rules_hit": [
+          "R04"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "df8abb86210de90595795747fb70bb7c9b657df8a5f2e5c639ec50e50a3942c9",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 1,
+        "blocking": 0,
+        "informational": 1,
+        "rules_hit": [
+          "R04"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B15",
+      "archive": "ProPrj_【立创开发板】追问•具身AI六轴机械臂_2026-12-09.epro2",
+      "sha256_expected": "e0bffe4988f6c01c3de67be35fe03a15bcc3a0e4c5605e4de2af93d790f40e82",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 5,
+        "rules_hit": [
+          "R04",
+          "R05"
+        ],
+        "evaluable": 5
+      },
+      "sha256_actual": "e0bffe4988f6c01c3de67be35fe03a15bcc3a0e4c5605e4de2af93d790f40e82",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 5,
+        "blocking": 0,
+        "informational": 5,
+        "rules_hit": [
+          "R04",
+          "R05"
+        ],
+        "evaluable": 5,
+        "core_evaluated": [
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R01",
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B16",
+      "archive": "ProPrj_提醒喝水杯垫V2.0_2026-12-09.epro2",
+      "sha256_expected": "2cfe8b48bef45aed1cb70da1af3b8bbca712d5392de98040a442019f1d6ebac3",
+      "before": {
+        "verdict": "findings",
+        "findings_total": 5,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6
+      },
+      "sha256_actual": "2cfe8b48bef45aed1cb70da1af3b8bbca712d5392de98040a442019f1d6ebac3",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 3,
+        "blocking": 0,
+        "informational": 3,
+        "rules_hit": [
+          "R05"
+        ],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B17",
+      "archive": "ProPrj_智能手表多功能终端_2026-12-09.epro2",
+      "sha256_expected": "4f3312244e0a298dc75efc18b7894594bd8830a8f17c44ae39a08f0e81ca8ba8",
+      "before": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "rules_hit": [],
+        "evaluable": 6
+      },
+      "sha256_actual": "4f3312244e0a298dc75efc18b7894594bd8830a8f17c44ae39a08f0e81ca8ba8",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "blocking": 0,
+        "informational": 0,
+        "rules_hit": [],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B18",
+      "archive": "ProPrj_泰拉瑞亚瓶装水-电子音乐磁流体-模拟火焰_2026-12-09.epro2",
+      "sha256_expected": "3b718ad8e97af2702ae04b208511646186a40722b683510deea088c00880e5a4",
+      "before": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "rules_hit": [],
+        "evaluable": 6
+      },
+      "sha256_actual": "3b718ad8e97af2702ae04b208511646186a40722b683510deea088c00880e5a4",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "blocking": 0,
+        "informational": 0,
+        "rules_hit": [],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B19",
+      "archive": "ProPrj_深职大NFC_2026-11-25.epro2",
+      "sha256_expected": "e3b00733828e4418b9f44f2615069a7025b5d18e1f8e763330036be78da79e2f",
+      "before": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "rules_hit": [],
+        "evaluable": 1
+      },
+      "sha256_actual": "e3b00733828e4418b9f44f2615069a7025b5d18e1f8e763330036be78da79e2f",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "blocking": 0,
+        "informational": 0,
+        "rules_hit": [],
+        "evaluable": 1,
+        "core_evaluated": [
+          "R08"
+        ],
+        "core_blocked": [
+          "R01",
+          "R02",
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    },
+    {
+      "id": "B20",
+      "archive": "ProPrj_迷你蓝牙音箱_2026-12-09.epro2",
+      "sha256_expected": "9f1526f3e3338a7a8f5c40898afaa1fd1f15ac49026cbc8372bd56ab3f5bd0cb",
+      "before": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "rules_hit": [],
+        "evaluable": 6
+      },
+      "sha256_actual": "9f1526f3e3338a7a8f5c40898afaa1fd1f15ac49026cbc8372bd56ab3f5bd0cb",
+      "sha256_match": true,
+      "after": {
+        "verdict": "indeterminate",
+        "findings_total": 0,
+        "blocking": 0,
+        "informational": 0,
+        "rules_hit": [],
+        "evaluable": 6,
+        "core_evaluated": [
+          "R01",
+          "R02",
+          "R08"
+        ],
+        "core_blocked": [
+          "R03",
+          "R07",
+          "R09"
+        ],
+        "tool_version": "0.5.2",
+        "rules_version": "2026-12-09"
+      }
+    }
+  ]
+}

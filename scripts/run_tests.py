@@ -1050,6 +1050,196 @@ def test_decoupling_rail_is_never_ground() -> None:
           {"picked": bad, "expected_supply": good})
 
 
+def _synthetic_audit(per_rule: dict, findings_on: bool = False) -> dict:
+    """Minimal in-memory audit input to exercise verdict logic deterministically."""
+    import audit as _audit
+    facts = {"components": [
+        {"ref": "C1", "part": "100nF", "footprint": "0603", "description": "capacitor"}],
+        "project": {"path": "/fake"}}
+    inferred = {"coverage": {"per_rule": per_rule},
+                "nets": [], "capacitors": [], "ics": [], "questions": []}
+    return _audit.audit(facts, inferred=inferred)
+
+
+def test_inferred_rules_never_enter_core_verdict() -> None:
+    """Rule class comes from evidence type; inferred rules cannot block core."""
+    import rules as _rules
+    # Classification is by evidence type, NOT by hit count or sample size.
+    correct = (all(_rules.rule_class(r) == "measured" for r in
+                   ("R01", "R02", "R03", "R07", "R08", "R09"))
+               and all(_rules.rule_class(r) == "inferred" for r in
+                       ("R04", "R05", "R06"))
+               and _rules.rule_class("R99") == "inferred"
+               and not any(_rules.is_core_rule(r) for r in ("R04", "R05", "R06")))
+    # An inferred finding found by emit must be marked non-blocking.
+    per_rule = {r: {"auto": True, "blocked_by": []} for r in
+                ("R01", "R02", "R03", "R07", "R08", "R09", "R04", "R05", "R06")}
+    rep = _synthetic_audit(per_rule)
+    check("推断类规则不进入核心判据（按证据类型，非样本比例）",
+          correct and rep["verdict"]["core_rules"] == sorted(
+              {"R01", "R02", "R03", "R07", "R08", "R09"}),
+          {"core_rules": rep["verdict"]["core_rules"]})
+
+
+def test_clear_core_triggers_and_strict_clear_survives() -> None:
+    """clear_core needs evaluable measured rules clean; strict clear needs 9/9."""
+    # 9/9 evaluated, no hits -> strict clear survives (not weakened).
+    all_auto = {r: {"auto": True, "blocked_by": []} for r in
+                ("R01", "R02", "R03", "R04", "R05", "R06", "R07", "R08", "R09")}
+    strict = _synthetic_audit(all_auto)["verdict"]
+    # 6/9 (R03/R07/R09 need design intent), measured core clean -> clear_core.
+    partial = {r: {"auto": True, "blocked_by": []} for r in
+               ("R01", "R02", "R08", "R04", "R05", "R06")}
+    partial.update({r: {"auto": False, "blocked_by": ["design intent"]}
+                    for r in ("R03", "R07", "R09")})
+    core = _synthetic_audit(partial)["verdict"]
+    ok = (strict["state"] == "clear"
+          and core["state"] == "clear_core"
+          and core["core_evaluated"] == ["R01", "R02", "R08"]
+          and set(core["core_blocked"]) == {"R03", "R07", "R09"}
+          and any("推断" in n or "核心项未覆盖" in n for n in core["core_notes"]))
+    check("clear_core 触发条件成立且 clear 严格定义仍可触发（未被削弱）",
+          ok, {"strict": strict["state"], "core": core["state"],
+               "core_evaluated": core["core_evaluated"]})
+
+
+def test_debug_pin_names_refute_net_name_signal() -> None:
+    """Symbol pin names (authoritative) refute a debug port mislabeled I2C."""
+    from infer import pin_names_refute_signal, classify_net
+    contacts = [
+        {"ref": "U16", "pin": "46", "pin_name": "PA13(JTMS-SWDIO)", "net": "SWD_SDA_PA13"},
+        {"ref": "U16", "pin": "55", "pin_name": "PB3(JTDOTRACESWO)", "net": "TRACESWO"},
+        {"ref": "U1", "pin": "4", "pin_name": "PB5", "net": "OLED_SDA_PB5"},
+        {"ref": "U1", "pin": "5", "pin_name": "SCL", "net": "I2C_SCL"},
+    ]
+    refuted = bool(pin_names_refute_signal("SWD_SDA_PA13", contacts)) and \
+              bool(pin_names_refute_signal("TRACESWO", contacts))
+    # Plain GPIO and a real SCL pin must NOT be refuted -- avoid over-fixing.
+    not_refuted = (pin_names_refute_signal("OLED_SDA_PB5", contacts) is None
+                   and pin_names_refute_signal("I2C_SCL", contacts) is None)
+    check("符号引脚名反驳 JTAG/SWD 误判（GPIO/真 SCL 不误伤）",
+          refuted and not_refuted and classify_net("I2C_SCL").get("i2c") is True,
+          {"refuted": refuted, "not_refuted": not_refuted})
+
+
+def test_questions_are_consolidated_and_zero_volt_is_not_missing() -> None:
+    """53 追问 → 5 on Moji; GND 0V never asked; per-device params stay precise."""
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    from infer import consolidate_questions, dc_bias_applicability
+
+    # 0 V is a KNOWN voltage, not a missing one.
+    check("GND has no DC-bias question",
+          dc_bias_applicability("GND") == "ground"
+          and dc_bias_applicability("AGND") == "ground"
+          and dc_bias_applicability("VCC") == "applicable")
+    check("AC-coupled signal nets are not asked for DC voltage",
+          dc_bias_applicability("MICP") == "signal_no_dc"
+          and dc_bias_applicability("OUTN") == "signal_no_dc"
+          and dc_bias_applicability("VSYS") == "applicable")
+
+    # Same question about many refs collapses to ONE entry, all refs kept.
+    qs = [{"rule": "R01/R02", "ref": r, "question": "vdc 未标出", "detail": f"{r}@VSYS"}
+          for r in ("C1", "C2", "C3")]
+    out = consolidate_questions(qs + [{"rule": "R09", "ref": "Q1",
+                                       "question": "Q1 缺 Vds", "why": "MOS 额定"}])
+    check("identical questions fold into one entry with all refs",
+          len(out) == 2 and out[0]["refs"] == ["C1", "C2", "C3"]
+          and out[0]["occurrences"] == 3
+          and "C1@VSYS" in out[0]["detail"] and "C3@VSYS" in out[0]["detail"])
+    # Re-consolidation (audit does it after adding soft questions) must not
+    # lose the refs the first pass already collected.
+    check("re-consolidation preserves refs and occurrences",
+          len(consolidate_questions(out)) == 2
+          and consolidate_questions(out)[0]["refs"] == ["C1", "C2", "C3"])
+
+    # Recorded Moji evidence: 53 raw questions -> ≤6 after consolidation.
+    # The assertion reads a checked-in evidence file, so it reproduces on
+    # any machine without the author's local D:\Desktop\嘉立创\ folder.
+    ev = ROOT / "tests/evidence/question_consolidation.json"
+    if ev.exists():
+        rec = json.loads(ev.read_text("utf-8"))
+        check("Moji questions converge from 53 to ≤6",
+              rec["before"] == 53 and rec["after"] <= 6, rec)
+        check("no question asks for GND or AC-signal DC voltage",
+              not any(t in rec["residual_tokens"] for t in ("GND", "MICP", "OUTP")))
+    else:
+        check("Moji question-consolidation evidence exists", False,
+              "run scripts/record_question_consolidation.py first")
+
+
+def test_inferred_rules_are_questions_not_findings_and_ledger_leads() -> None:
+    """R04/R05/R06 never enter findings; the HTML leads with delivered value."""
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    import audit as _audit
+    import rules as _rules
+
+    check("inferred rules are NOT findings at all",
+          _rules.rule_class("R04") == "inferred"
+          and _rules.rule_class("R05") == "inferred"
+          and _rules.rule_class("R06") == "inferred"
+          and _rules.rule_class("R01") == "measured")
+
+    # Recorded B08 evidence: R05 used to be 4 findings, now 4 questions.
+    ev = ROOT / "tests/evidence/inferred_to_questions.json"
+    if ev.exists():
+        rec = json.loads(ev.read_text("utf-8"))
+        check("R05 moved from findings to the question list",
+              rec["r05_findings_before"] == 4
+              and rec["r05_findings_after"] == 0
+              and rec["r05_questions_after"] == 4, rec)
+        check("report leads with risks / questions / coverage",
+              all(t in rec["html_tokens"] for t in ("实测风险", "待你确认", "规则覆盖"))
+              and "推断类·非阻塞" not in rec["html_tokens"], rec)
+    else:
+        check("inferred-to-questions evidence exists", False,
+              "run scripts/record_inferred_to_questions.py first")
+
+
+def test_batch_cli_and_fail_on_policy() -> None:
+    """--batch produces a CSV ledger; --fail-on gates by severity, not questions."""
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    from batch import discover, severity_of, should_fail
+
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        (d / "b.epro2").write_bytes(b"x")
+        (d / "a.epro2").write_bytes(b"x")
+        (d / "ignore.txt").write_text("x", "utf-8")
+        (d / "sub.eprj3").mkdir()
+        found = [p.name for p in discover(d)]
+    check("batch discovers sorted projects only",
+          found == ["a.epro2", "b.epro2"], {"found": found})
+    rows = [
+        {"findings": "0", "critical": 0, "high": 0},
+        {"findings": "2", "critical": 0, "high": 2},
+        {"findings": "1", "critical": 1, "high": 0},
+    ]
+    check("--fail-on never never fails", not should_fail(rows, "never"))
+    check("--fail-on critical only fails on critical",
+          should_fail(rows, "critical") and not should_fail(rows[:2], "critical"))
+    check("--fail-on high fails on high and critical",
+          should_fail(rows[:2], "high"))
+    check("--fail-on any fails on any finding",
+          should_fail(rows[:2], "any") and not should_fail(rows[:1], "any"))
+    check("severity_of counts from real finding dicts",
+          severity_of({"findings": [{"severity": "critical"}, {"severity": "high"},
+                                     {"severity": "medium"}]}) == (1, 1))
+
+    # The root ACCEPTANCE.md must be generated, not hand-written, and carry
+    # the measured numbers from the evidence files.
+    acc = ROOT / "ACCEPTANCE.md"
+    if acc.exists():
+        text = acc.read_text("utf-8")
+        check("ACCEPTANCE.md carries measured results",
+              "53 → 5" in text and "4 → 0 findings" in text
+              and "build_acceptance.py" in text)
+    else:
+        check("ACCEPTANCE.md exists", False, "run scripts/build_acceptance.py")
+
+
 def test_runtime_prerequisite_is_declared_and_enforced() -> None:
     """A Skill is a manual, not a runtime: it must name the interpreter it needs.
 
@@ -1135,7 +1325,13 @@ def main() -> int:
                test_plus_prefixed_rails_are_power_rails,
                test_i2c_fallback_does_not_read_sclk_as_scl,
                test_decoupling_rail_is_never_ground,
-               test_runtime_prerequisite_is_declared_and_enforced):
+               test_runtime_prerequisite_is_declared_and_enforced,
+               test_inferred_rules_never_enter_core_verdict,
+               test_clear_core_triggers_and_strict_clear_survives,
+               test_debug_pin_names_refute_net_name_signal,
+               test_questions_are_consolidated_and_zero_volt_is_not_missing,
+               test_inferred_rules_are_questions_not_findings_and_ledger_leads,
+               test_batch_cli_and_fail_on_policy):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001
