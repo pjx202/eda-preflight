@@ -253,7 +253,9 @@
         "blocked_by": [],
         "evidence": {
           "capacitors": 1,
-          "capacitors_with_full_parameters": 0
+          "judged": 1,
+          "judged_with_rail_voltage": 0,
+          "partial": false
         }
       },
       "R02": {
@@ -266,7 +268,9 @@
           "capacitor rated voltage / steady rail voltage"
         ],
         "evidence": {
-          "capacitors_on_known_rails": 0
+          "capacitors_on_known_rails": 0,
+          "capacitors": 1,
+          "partial": true
         }
       },
       "R03": {
@@ -294,7 +298,8 @@
         ],
         "evidence": {
           "ics": 0,
-          "ics_with_power_net": 0
+          "ics_with_power_net": 0,
+          "partial": false
         }
       },
       "R05": {

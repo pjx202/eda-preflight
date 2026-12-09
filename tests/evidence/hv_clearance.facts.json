@@ -50,6 +50,8 @@
         "y": 300,
         "width": 60,
         "height": 60,
+        "shape": "ELLIPSE",
+        "hole": null,
         "layer": 1
       },
       {
@@ -59,6 +61,8 @@
         "y": 360,
         "width": 60,
         "height": 60,
+        "shape": "ELLIPSE",
+        "hole": null,
         "layer": 1
       }
     ],
@@ -119,8 +123,32 @@
       }
     ],
     "pours": [],
+    "measurement_integrity": {
+      "negative_cross_net_gap_count": 0,
+      "negative_cross_net_gap_pairs": [],
+      "outline_unique_points": 4,
+      "outline_closed": true,
+      "outline_rings": 1,
+      "outline_rect_reading": "corners",
+      "outline_holes": 0,
+      "outline_bbox": {
+        "xmin": -1181.0,
+        "xmax": 1181.0,
+        "ymin": -787.5,
+        "ymax": 787.5
+      },
+      "copper_bbox": {
+        "xmin": -800,
+        "xmax": 800,
+        "ymin": 210,
+        "ymax": 760
+      },
+      "outline_coordinate_mismatch": false,
+      "outline_coverage": 1.0
+    },
     "outline_points": 5,
     "outline_layer": "OUTLINE (layerId=11)",
+    "outline_rect_reading": "corners",
     "outline_polygon": [
       [
         -1181.0,
@@ -143,6 +171,20 @@
         -787.5
       ]
     ],
+    "outline_rings": [
+      {
+        "kind": "PATH",
+        "points": 5,
+        "closed": true,
+        "bbox": {
+          "xmin": -1181.0,
+          "xmax": 1181.0,
+          "ymin": -787.5,
+          "ymax": 787.5
+        }
+      }
+    ],
+    "outline_holes": [],
     "bbox_mil": {
       "xmin": -1181.0,
       "xmax": 1181.0,
@@ -241,12 +283,20 @@
         "a": {
           "kind": "trace",
           "net": "HV_BUS",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "b": {
           "kind": "trace",
           "net": "GND",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "edge_mil": 50.0,
         "edge_mm": 1.27,
@@ -263,18 +313,26 @@
         "a": {
           "kind": "pad",
           "net": "HV_BUS",
-          "num": "1"
+          "num": "1",
+          "layer": 1,
+          "shape": "ELLIPSE",
+          "w": 60.0,
+          "h": 60.0
         },
         "b": {
           "kind": "trace",
           "net": "GND",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
-        "edge_mil": 137.63,
-        "edge_mm": 3.496,
+        "edge_mil": 173.81,
+        "edge_mm": 4.415,
         "pa": [
-          -770.0,
-          330.0
+          -800.0,
+          300.0
         ],
         "pb": [
           -600.0,
@@ -285,18 +343,26 @@
         "a": {
           "kind": "pad",
           "net": "GND",
-          "num": "2"
+          "num": "2",
+          "layer": 1,
+          "shape": "ELLIPSE",
+          "w": 60.0,
+          "h": 60.0
         },
         "b": {
           "kind": "trace",
           "net": "HV_BUS",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
-        "edge_mil": 137.63,
-        "edge_mm": 3.496,
+        "edge_mil": 173.81,
+        "edge_mm": 4.415,
         "pa": [
-          770.0,
-          330.0
+          800.0,
+          360.0
         ],
         "pb": [
           600.0,
@@ -307,17 +373,25 @@
         "a": {
           "kind": "via",
           "net": "GND",
-          "num": null
+          "num": null,
+          "layer": null,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "b": {
           "kind": "trace",
           "net": "HV_BUS",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
-        "edge_mil": 176.25,
-        "edge_mm": 4.477,
+        "edge_mil": 194.32,
+        "edge_mm": 4.936,
         "pa": [
-          780.0,
+          800.0,
           210.0
         ],
         "pb": [
@@ -327,36 +401,22 @@
       },
       {
         "a": {
-          "kind": "pad",
+          "kind": "trace",
           "net": "GND",
-          "num": "2"
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "b": {
           "kind": "trace",
           "net": "HV_AUX",
-          "num": null
-        },
-        "edge_mil": 372.19,
-        "edge_mm": 9.454,
-        "pa": [
-          770.0,
-          390.0
-        ],
-        "pb": [
-          600.0,
-          760.0
-        ]
-      },
-      {
-        "a": {
-          "kind": "trace",
-          "net": "GND",
-          "num": null
-        },
-        "b": {
-          "kind": "trace",
-          "net": "HV_AUX",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "edge_mil": 390.0,
         "edge_mm": 9.906,
@@ -372,22 +432,30 @@
       {
         "a": {
           "kind": "pad",
-          "net": "HV_BUS",
-          "num": "1"
+          "net": "GND",
+          "num": "2",
+          "layer": 1,
+          "shape": "ELLIPSE",
+          "w": 60.0,
+          "h": 60.0
         },
         "b": {
           "kind": "trace",
           "net": "HV_AUX",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
-        "edge_mil": 427.39,
-        "edge_mm": 10.856,
+        "edge_mil": 412.21,
+        "edge_mm": 10.47,
         "pa": [
-          -770.0,
-          330.0
+          800.0,
+          360.0
         ],
         "pb": [
-          -600.0,
+          600.0,
           760.0
         ]
       },
@@ -395,12 +463,20 @@
         "a": {
           "kind": "trace",
           "net": "HV_BUS",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "b": {
           "kind": "trace",
           "net": "HV_AUX",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "edge_mil": 450.0,
         "edge_mm": 11.43,
@@ -415,19 +491,57 @@
       },
       {
         "a": {
-          "kind": "via",
-          "net": "GND",
-          "num": null
+          "kind": "pad",
+          "net": "HV_BUS",
+          "num": "1",
+          "layer": 1,
+          "shape": "ELLIPSE",
+          "w": 60.0,
+          "h": 60.0
         },
         "b": {
           "kind": "trace",
           "net": "HV_AUX",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
-        "edge_mil": 553.71,
-        "edge_mm": 14.064,
+        "edge_mil": 466.6,
+        "edge_mm": 11.852,
         "pa": [
-          780.0,
+          -800.0,
+          300.0
+        ],
+        "pb": [
+          -600.0,
+          760.0
+        ]
+      },
+      {
+        "a": {
+          "kind": "via",
+          "net": "GND",
+          "num": null,
+          "layer": null,
+          "shape": null,
+          "w": null,
+          "h": null
+        },
+        "b": {
+          "kind": "trace",
+          "net": "HV_AUX",
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
+        },
+        "edge_mil": 560.23,
+        "edge_mm": 14.23,
+        "pa": [
+          800.0,
           210.0
         ],
         "pb": [
@@ -439,44 +553,60 @@
         "a": {
           "kind": "pad",
           "net": "HV_BUS",
-          "num": "1"
+          "num": "1",
+          "layer": 1,
+          "shape": "ELLIPSE",
+          "w": 60.0,
+          "h": 60.0
         },
         "b": {
           "kind": "pad",
           "net": "GND",
-          "num": "2"
+          "num": "2",
+          "layer": 1,
+          "shape": "ELLIPSE",
+          "w": 60.0,
+          "h": 60.0
         },
-        "edge_mil": 1480.0,
-        "edge_mm": 37.592,
+        "edge_mil": 1541.12,
+        "edge_mm": 39.145,
         "pa": [
-          -770.0,
-          330.0
+          -800,
+          300
         ],
         "pb": [
-          770.0,
-          330.0
+          800,
+          360
         ]
       },
       {
         "a": {
           "kind": "pad",
           "net": "HV_BUS",
-          "num": "1"
+          "num": "1",
+          "layer": 1,
+          "shape": "ELLIPSE",
+          "w": 60.0,
+          "h": 60.0
         },
         "b": {
           "kind": "via",
           "net": "GND",
-          "num": null
+          "num": null,
+          "layer": null,
+          "shape": null,
+          "w": null,
+          "h": null
         },
-        "edge_mil": 1501.16,
-        "edge_mm": 38.129,
+        "edge_mil": 1552.53,
+        "edge_mm": 39.434,
         "pa": [
-          -770.0,
-          270.0
+          -800,
+          300
         ],
         "pb": [
-          780.0,
-          210.0
+          800,
+          210
         ]
       }
     ],
@@ -486,12 +616,20 @@
         "a": {
           "kind": "trace",
           "net": "HV_BUS",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "b": {
           "kind": "trace",
           "net": "GND",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "edge_mil": 50.0,
         "edge_mm": 1.27,
@@ -506,42 +644,58 @@
       },
       "GND|HV_AUX": {
         "a": {
-          "kind": "pad",
+          "kind": "trace",
           "net": "GND",
-          "num": "2"
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "b": {
           "kind": "trace",
           "net": "HV_AUX",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
-        "edge_mil": 372.19,
-        "edge_mm": 9.454,
+        "edge_mil": 390.0,
+        "edge_mm": 9.906,
         "pa": [
-          770.0,
-          390.0
+          -600.0,
+          360.0
         ],
         "pb": [
-          600.0,
+          -600.0,
           760.0
         ]
       },
       "HV_AUX|HV_BUS": {
         "a": {
-          "kind": "pad",
+          "kind": "trace",
           "net": "HV_BUS",
-          "num": "1"
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
         "b": {
           "kind": "trace",
           "net": "HV_AUX",
-          "num": null
+          "num": null,
+          "layer": 1,
+          "shape": null,
+          "w": null,
+          "h": null
         },
-        "edge_mil": 427.39,
-        "edge_mm": 10.856,
+        "edge_mil": 450.0,
+        "edge_mm": 11.43,
         "pa": [
-          -770.0,
-          330.0
+          -600.0,
+          300.0
         ],
         "pb": [
           -600.0,

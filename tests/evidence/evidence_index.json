@@ -168,7 +168,7 @@
       "file": "sample_report.html",
       "what": "单文件 HTML+SVG 报告（0 外部引用，SVG 板图 + 实测标注线）",
       "result": {
-        "bytes": 9979,
+        "bytes": 12017,
         "external_refs": [],
         "svg_count": 1,
         "has_1_27mm_annotation": true

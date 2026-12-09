@@ -1,16 +1,137 @@
 {
   "ok": true,
-  "tool": "eda-preflight",
-  "generated_at": "2026-12-06T12:37:00.578200+00:00",
+  "tool": {
+    "name": "eda-preflight",
+    "version": "0.5.0",
+    "rules_version": "2026-12-09",
+    "commit": "e8925e4b2fc2",
+    "commit_note": "构建该报告的提交号"
+  },
+  "generated_at": "2026-12-09T04:47:24.530040+00:00",
+  "ruleset": {
+    "version": "2026-12-09",
+    "basis": "默认阈值出处：R07 爬电距离按 IEC 60664-1 污染等级 2（海平面，PCB 外部 / 涂覆）取下限；R01 降额保留率是无厂家 DC-Bias 曲线时的保守下限（实际随厂家曲线浮动）；R03 电阻功率为封装额定值（0402=1/16W、0603=1/10W、0805=1/8W、1206=1/4W）；R02 浪涌系数、R04 去耦距离、R08 网表画法比值、R09 封装热耗上限为工程经验值，无标准条款，不构成判定依据。",
+    "overridden": false,
+    "overrides": {},
+    "source": "default",
+    "thresholds_applied": {
+      "r01_retention": {
+        "c0g": {
+          "0.2": 0.98,
+          "0.5": 0.97,
+          "0.8": 0.96,
+          "1.0": 0.95
+        },
+        "np0": {
+          "0.2": 0.98,
+          "0.5": 0.97,
+          "0.8": 0.96,
+          "1.0": 0.95
+        },
+        "x7r": {
+          "0.2": 0.9,
+          "0.5": 0.7,
+          "0.8": 0.4,
+          "1.0": 0.3
+        },
+        "x5r": {
+          "0.2": 0.85,
+          "0.5": 0.6,
+          "0.8": 0.3,
+          "1.0": 0.2
+        },
+        "y5v": {
+          "0.2": 0.5,
+          "0.5": 0.2,
+          "0.8": 0.08,
+          "1.0": 0.05
+        }
+      },
+      "r02_surge_k": {
+        "usb_vbus": 1.5,
+        "motor": 2.0,
+        "relay": 2.0,
+        "ldo": 1.3,
+        "dc_dc": 1.4,
+        "general": 1.2,
+        "default": 1.2
+      },
+      "r03": {
+        "resistor_power_w": {
+          "0402": 0.063,
+          "0603": 0.1,
+          "0805": 0.125,
+          "1206": 0.25,
+          "default": 0.1
+        },
+        "power_derating": 0.5,
+        "vout_tolerance": 0.05
+      },
+      "r04": {
+        "single_cap_max_uf": 10.0,
+        "max_distance_mm": 3.0
+      },
+      "r07": {
+        "creepage_mm": {
+          "60-150": 0.5,
+          "150-300": 1.0,
+          "300-500": 2.0,
+          ">500": 4.0
+        },
+        "board_edge_min_mm": 0.25
+      },
+      "r08": {
+        "label_per_component": 3.0,
+        "wire_per_component": 0.5,
+        "label_to_wire": 5.0
+      },
+      "r09": {
+        "package_max_w": {
+          "sot23": 0.25,
+          "sop8": 0.5,
+          "so8": 0.5,
+          "to252": 1.5,
+          "to220": 2.0,
+          "to247": 50.0,
+          "default": 0.25
+        },
+        "cond_derating": 0.6,
+        "vds_derating": 0.8
+      }
+    }
+  },
+  "disclaimer": {
+    "zh": "本报告为设计辅助检查结果，不构成设计放行依据；不替代 ERC/DRC、可靠性验证与安规认证。规则阈值与依据见 references/rules.md；未评估项不等于通过。使用方对最终设计负责。",
+    "en": "Design-assistance output only. Not a release gate, not a substitute for ERC/DRC, reliability validation or safety certification. Unevaluated is not passed. The user owns the final design.",
+    "basis": "references/rules.md"
+  },
+  "input": {
+    "kind": "project",
+    "name": "live_project",
+    "bytes": 603106,
+    "sha256": "684846712b86773e2f72290bd5448b2fae372744fe2eb80ca3d8459829e349f0",
+    "files": 8,
+    "hash_basis": "清单哈希：按相对路径排序的 (相对路径, 字节数, 文件 SHA-256) 列表"
+  },
   "project": {
     "name": "live_project",
     "path": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project"
+  },
+  "geometry_gate": {
+    "status": "no_geometry",
+    "cross_net_trusted": false,
+    "board_edge_trusted": false,
+    "nets_reconstructed": 0,
+    "negative_gap_count": 0,
+    "reasons": [
+      "工程中没有 .epcb2 几何数据"
+    ]
   },
   "gate": {
     "blocked": false,
     "real_netlist_components": 6,
     "geometry_only": false,
-    "pcb_geometry_source": null,
+    "pcb_geometry_source": "",
     "rejected_findings": [
       {
         "rule": "R01/R02/R04",
@@ -40,6 +161,17 @@
     "high": 2,
     "medium": 0,
     "low": 0
+  },
+  "verdict": {
+    "state": "findings",
+    "findings": 3,
+    "evaluable_rules": 3,
+    "rejected_conclusions": 2,
+    "geometry_gate": "no_geometry",
+    "reasons": [
+      "2 条结论被证据门禁拦下，未参与结论"
+    ],
+    "note": "indeterminate means the board was NOT cleared: evidence was gated or no rule could be evaluated. It is not a pass."
   },
   "findings": [
     {

@@ -825,6 +825,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             "overridden": bool(_ruleset.get("overridden")),
             "overrides": _ruleset.get("overrides") or {},
             "source": _ruleset.get("source"),
+            # The thresholds that were actually applied, copied into the report.
+            # Three months later "which numbers did you use?" has to be
+            # answerable from this file alone, not from a git checkout.
+            "thresholds_applied": rules.TH,
         },
         "disclaimer": {
             "zh": toolmeta.DISCLAIMER,

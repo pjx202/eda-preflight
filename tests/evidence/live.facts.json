@@ -91,7 +91,43 @@
         "DeviceName": "1615-TLED-共阴",
         "FootprintName": "LED-SMD_4P-L1.6-W1.5-TL_1615-TLED"
       },
-      "net_id": "gge1"
+      "net_id": "gge1",
+      "partId": "5a5f005c2f5eade2",
+      "library_part": "1615-TLED-共阴.1",
+      "pins": [
+        {
+          "partId": "1615-TLED-共阴.1",
+          "number": "1",
+          "name": "-",
+          "x": -40,
+          "y": 10,
+          "raw_id": "1615-TLED-共阴.1"
+        },
+        {
+          "partId": "1615-TLED-共阴.1",
+          "number": "2",
+          "name": "+",
+          "x": 40,
+          "y": 10,
+          "raw_id": "1615-TLED-共阴.1"
+        },
+        {
+          "partId": "1615-TLED-共阴.1",
+          "number": "4",
+          "name": "+",
+          "x": 40,
+          "y": -20,
+          "raw_id": "1615-TLED-共阴.1"
+        },
+        {
+          "partId": "1615-TLED-共阴.1",
+          "number": "3",
+          "name": "+",
+          "x": -40,
+          "y": -20,
+          "raw_id": "1615-TLED-共阴.1"
+        }
+      ]
     },
     {
       "ref": "C2",
@@ -128,7 +164,27 @@
         "DeviceName": "MLCC",
         "FootprintName": "C0805"
       },
-      "net_id": "gge2"
+      "net_id": "gge2",
+      "partId": "f11a1f6a4ac5a6de",
+      "library_part": "MLCC.1",
+      "pins": [
+        {
+          "partId": "MLCC.1",
+          "number": "1",
+          "name": "1",
+          "x": -20,
+          "y": 0,
+          "raw_id": "MLCC.1"
+        },
+        {
+          "partId": "MLCC.1",
+          "number": "2",
+          "name": "2",
+          "x": 20,
+          "y": 0,
+          "raw_id": "MLCC.1"
+        }
+      ]
     },
     {
       "ref": "R1",
@@ -165,7 +221,27 @@
         "DeviceName": "KRMV0805G350NXT?",
         "FootprintName": "R0805"
       },
-      "net_id": "gge3"
+      "net_id": "gge3",
+      "partId": "c07f674e94e1b76f",
+      "library_part": "KRMV0805G350NXT?.1",
+      "pins": [
+        {
+          "partId": "KRMV0805G350NXT?.1",
+          "number": "1",
+          "name": "1",
+          "x": -20,
+          "y": 0,
+          "raw_id": "KRMV0805G350NXT?.1"
+        },
+        {
+          "partId": "KRMV0805G350NXT?.1",
+          "number": "2",
+          "name": "2",
+          "x": 20,
+          "y": 0,
+          "raw_id": "KRMV0805G350NXT?.1"
+        }
+      ]
     },
     {
       "ref": "R2",
@@ -199,7 +275,51 @@
         "DeviceName": "DIP-VR-3P-2.54MM-RV09",
         "FootprintName": "RES-ADJ-TH_DIP-VR-3P-2.54MM-RV09"
       },
-      "net_id": "gge4"
+      "net_id": "gge4",
+      "partId": "5260b3135e1af9b0",
+      "library_part": "DIP-VR-3P-2.54MM-RV09.1",
+      "pins": [
+        {
+          "partId": "DIP-VR-3P-2.54MM-RV09.1",
+          "number": "5",
+          "name": "5",
+          "x": 20,
+          "y": -20,
+          "raw_id": "DIP-VR-3P-2.54MM-RV09.1"
+        },
+        {
+          "partId": "DIP-VR-3P-2.54MM-RV09.1",
+          "number": "4",
+          "name": "4",
+          "x": 20,
+          "y": -15,
+          "raw_id": "DIP-VR-3P-2.54MM-RV09.1"
+        },
+        {
+          "partId": "DIP-VR-3P-2.54MM-RV09.1",
+          "number": "3",
+          "name": "3",
+          "x": -20,
+          "y": 0,
+          "raw_id": "DIP-VR-3P-2.54MM-RV09.1"
+        },
+        {
+          "partId": "DIP-VR-3P-2.54MM-RV09.1",
+          "number": "1",
+          "name": "1",
+          "x": 20,
+          "y": 0,
+          "raw_id": "DIP-VR-3P-2.54MM-RV09.1"
+        },
+        {
+          "partId": "DIP-VR-3P-2.54MM-RV09.1",
+          "number": "2",
+          "name": "2",
+          "x": 0,
+          "y": 20,
+          "raw_id": "DIP-VR-3P-2.54MM-RV09.1"
+        }
+      ]
     },
     {
       "ref": "U1",
@@ -236,7 +356,523 @@
         "DeviceName": "STM32F103RET6_C9900089298",
         "FootprintName": "LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL"
       },
-      "net_id": "gge5"
+      "net_id": "gge5",
+      "partId": "17340f90ab15b20c",
+      "library_part": "STM32F103RET6_C9900089298.1",
+      "pins": [
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "1",
+          "name": "VBAT",
+          "x": -85,
+          "y": 155,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "2",
+          "name": "PC13-TAMPER-RTC",
+          "x": -85,
+          "y": 145,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "3",
+          "name": "PC14-OSC32_IN",
+          "x": -85,
+          "y": 135,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "4",
+          "name": "PC15-OSC32_OUT",
+          "x": -85,
+          "y": 125,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "5",
+          "name": "PH0-OSC_IN",
+          "x": -85,
+          "y": 115,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "6",
+          "name": "PH1-OSC_OUT",
+          "x": -85,
+          "y": 105,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "7",
+          "name": "NRST",
+          "x": -85,
+          "y": 95,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "8",
+          "name": "PC0",
+          "x": -85,
+          "y": 85,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "9",
+          "name": "PC1",
+          "x": -85,
+          "y": 75,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "10",
+          "name": "PC2",
+          "x": -85,
+          "y": 65,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "11",
+          "name": "PC3",
+          "x": -85,
+          "y": 55,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "12",
+          "name": "VSSA",
+          "x": -85,
+          "y": 45,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "13",
+          "name": "VDDA",
+          "x": -85,
+          "y": 35,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "14",
+          "name": "PA0-WKUP",
+          "x": -85,
+          "y": 25,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "15",
+          "name": "PA1",
+          "x": -85,
+          "y": 15,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "16",
+          "name": "PA2",
+          "x": -85,
+          "y": 5,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "17",
+          "name": "PA3",
+          "x": -85,
+          "y": -5,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "18",
+          "name": "VSS_4",
+          "x": -85,
+          "y": -15,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "19",
+          "name": "VDD_4",
+          "x": -85,
+          "y": -25,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "20",
+          "name": "PA4",
+          "x": -85,
+          "y": -35,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "21",
+          "name": "PA5",
+          "x": -85,
+          "y": -45,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "22",
+          "name": "PA6",
+          "x": -85,
+          "y": -55,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "23",
+          "name": "PA7",
+          "x": -85,
+          "y": -65,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "24",
+          "name": "PC4",
+          "x": -85,
+          "y": -75,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "25",
+          "name": "PC5",
+          "x": -85,
+          "y": -85,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "26",
+          "name": "PB0",
+          "x": -85,
+          "y": -95,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "27",
+          "name": "PB1",
+          "x": -85,
+          "y": -105,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "28",
+          "name": "PB2",
+          "x": -85,
+          "y": -115,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "29",
+          "name": "PB10",
+          "x": -85,
+          "y": -125,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "30",
+          "name": "PB11",
+          "x": -85,
+          "y": -135,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "31",
+          "name": "VSS_1",
+          "x": -85,
+          "y": -145,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "32",
+          "name": "VDD_1",
+          "x": -85,
+          "y": -155,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "33",
+          "name": "PB12",
+          "x": 85,
+          "y": -155,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "34",
+          "name": "PB13",
+          "x": 85,
+          "y": -145,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "35",
+          "name": "PB14",
+          "x": 85,
+          "y": -135,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "36",
+          "name": "PB15",
+          "x": 85,
+          "y": -125,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "37",
+          "name": "PC6",
+          "x": 85,
+          "y": -115,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "38",
+          "name": "PC7",
+          "x": 85,
+          "y": -105,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "39",
+          "name": "PC8",
+          "x": 85,
+          "y": -95,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "40",
+          "name": "PC9",
+          "x": 85,
+          "y": -85,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "41",
+          "name": "PA8",
+          "x": 85,
+          "y": -75,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "42",
+          "name": "PA9",
+          "x": 85,
+          "y": -65,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "43",
+          "name": "PA10",
+          "x": 85,
+          "y": -55,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "44",
+          "name": "PA11",
+          "x": 85,
+          "y": -45,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "45",
+          "name": "PA12",
+          "x": 85,
+          "y": -35,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "46",
+          "name": "PA13",
+          "x": 85,
+          "y": -25,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "47",
+          "name": "VSS_2",
+          "x": 85,
+          "y": -15,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "48",
+          "name": "VDD_2",
+          "x": 85,
+          "y": -5,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "49",
+          "name": "PA14",
+          "x": 85,
+          "y": 5,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "50",
+          "name": "PA15",
+          "x": 85,
+          "y": 15,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "51",
+          "name": "PC10",
+          "x": 85,
+          "y": 25,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "52",
+          "name": "PC11",
+          "x": 85,
+          "y": 35,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "53",
+          "name": "PC12",
+          "x": 85,
+          "y": 45,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "54",
+          "name": "PD2",
+          "x": 85,
+          "y": 55,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "55",
+          "name": "PB3",
+          "x": 85,
+          "y": 65,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "56",
+          "name": "PB4",
+          "x": 85,
+          "y": 75,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "57",
+          "name": "PB5",
+          "x": 85,
+          "y": 85,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "58",
+          "name": "PB6",
+          "x": 85,
+          "y": 95,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "59",
+          "name": "PB7",
+          "x": 85,
+          "y": 105,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "60",
+          "name": "BOOT0",
+          "x": 85,
+          "y": 115,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "61",
+          "name": "PB8",
+          "x": 85,
+          "y": 125,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "62",
+          "name": "PB9",
+          "x": 85,
+          "y": 135,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "63",
+          "name": "VSS_3",
+          "x": 85,
+          "y": 145,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        },
+        {
+          "partId": "STM32F103RET6_C9900089298.1",
+          "number": "64",
+          "name": "VDD_3",
+          "x": 85,
+          "y": 155,
+          "raw_id": "STM32F103RET6_C9900089298.1"
+        }
+      ]
     },
     {
       "ref": "Q1",
@@ -273,7 +909,35 @@
         "DeviceName": "HY5204",
         "FootprintName": "TO-247-3_L15.8-W5.0-P5.44-L-1"
       },
-      "net_id": "gge6"
+      "net_id": "gge6",
+      "partId": "ed3df261b840fa04",
+      "library_part": "HY5204.1",
+      "pins": [
+        {
+          "partId": "HY5204.1",
+          "number": "3",
+          "name": "S",
+          "x": 0,
+          "y": -20,
+          "raw_id": "HY5204.1"
+        },
+        {
+          "partId": "HY5204.1",
+          "number": "1",
+          "name": "G",
+          "x": -20,
+          "y": 0,
+          "raw_id": "HY5204.1"
+        },
+        {
+          "partId": "HY5204.1",
+          "number": "2",
+          "name": "D",
+          "x": 0,
+          "y": 20,
+          "raw_id": "HY5204.1"
+        }
+      ]
     }
   ],
   "wires": [
@@ -384,14 +1048,14 @@
     "netlist_source": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\fixtures\\live_project\\editor_netlist.json",
     "netlist_components": 6,
     "schematic_wires": 10,
-    "pins_attached": 0
+    "pins_attached": 80
   },
   "pcb_geometry": null,
   "summary": {
     "components": 6,
     "sheets": 2,
     "wires": 10,
-    "pins": 0,
+    "pins": 80,
     "source_files": 3
   }
 }

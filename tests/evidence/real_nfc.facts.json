@@ -50,6 +50,8 @@
         "y": 832,
         "width": 30,
         "height": 22,
+        "shape": "ELLIPSE",
+        "hole": null,
         "layer": 2
       },
       {
@@ -59,6 +61,8 @@
         "y": 868,
         "width": 30,
         "height": 22,
+        "shape": "ELLIPSE",
+        "hole": null,
         "layer": 2
       },
       {
@@ -68,6 +72,8 @@
         "y": 868,
         "width": 30,
         "height": 22,
+        "shape": "ELLIPSE",
+        "hole": null,
         "layer": 2
       },
       {
@@ -77,6 +83,8 @@
         "y": 832,
         "width": 30,
         "height": 22,
+        "shape": "ELLIPSE",
+        "hole": null,
         "layer": 2
       }
     ],
@@ -263,8 +271,32 @@
       }
     ],
     "pours": [],
+    "measurement_integrity": {
+      "negative_cross_net_gap_count": 0,
+      "negative_cross_net_gap_pairs": [],
+      "outline_unique_points": 4,
+      "outline_closed": true,
+      "outline_rings": 1,
+      "outline_rect_reading": "corners",
+      "outline_holes": 0,
+      "outline_bbox": {
+        "xmin": -1299.0,
+        "xmax": 1299.0,
+        "ymin": -1004.0,
+        "ymax": 964.0
+      },
+      "copper_bbox": {
+        "xmin": -1185,
+        "xmax": 1080.0,
+        "ymin": -880.0,
+        "ymax": 900.0
+      },
+      "outline_coordinate_mismatch": false,
+      "outline_coverage": 1.0
+    },
     "outline_points": 5,
     "outline_layer": "OUTLINE (layerId=11)",
+    "outline_rect_reading": "corners",
     "outline_polygon": [
       [
         -1299.0,
@@ -287,6 +319,20 @@
         -1004.0
       ]
     ],
+    "outline_rings": [
+      {
+        "kind": "PATH",
+        "points": 5,
+        "closed": true,
+        "bbox": {
+          "xmin": -1299.0,
+          "xmax": 1299.0,
+          "ymin": -1004.0,
+          "ymax": 964.0
+        }
+      }
+    ],
+    "outline_holes": [],
     "bbox_mil": {
       "xmin": -1299.0,
       "xmax": 1299.0,

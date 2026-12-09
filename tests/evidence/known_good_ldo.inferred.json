@@ -329,7 +329,9 @@
         "blocked_by": [],
         "evidence": {
           "capacitors": 3,
-          "capacitors_with_full_parameters": 3
+          "judged": 3,
+          "judged_with_rail_voltage": 3,
+          "partial": false
         }
       },
       "R02": {
@@ -340,7 +342,9 @@
         "auto": true,
         "blocked_by": [],
         "evidence": {
-          "capacitors_on_known_rails": 3
+          "capacitors_on_known_rails": 3,
+          "capacitors": 3,
+          "partial": false
         }
       },
       "R03": {
@@ -368,7 +372,8 @@
         ],
         "evidence": {
           "ics": 0,
-          "ics_with_power_net": 0
+          "ics_with_power_net": 0,
+          "partial": false
         }
       },
       "R05": {
