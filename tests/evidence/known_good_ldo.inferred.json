@@ -218,7 +218,8 @@
       "vdc": 5.0,
       "vdc_basis": "net name 'VIN_5V' states 5.0V",
       "vdc_source": "L2_net_name",
-      "vdc_confidence": "high"
+      "vdc_confidence": "high",
+      "dc_bias_applicability": "applicable"
     },
     {
       "ref": "C2",
@@ -239,7 +240,8 @@
       "vdc": 3.3,
       "vdc_basis": "U2 输出脚 VOUT = 3.3V（datasheet field '输出电压:3.3V'）；与网络名 'VCC_3V3' 标注一致",
       "vdc_source": "L3_regulator_output",
-      "vdc_confidence": "high"
+      "vdc_confidence": "high",
+      "dc_bias_applicability": "applicable"
     },
     {
       "ref": "C3",
@@ -267,7 +269,8 @@
       "vdc": 3.3,
       "vdc_basis": "U2 输出脚 VOUT = 3.3V（datasheet field '输出电压:3.3V'）；与网络名 'VCC_3V3' 标注一致",
       "vdc_source": "L3_regulator_output",
-      "vdc_confidence": "high"
+      "vdc_confidence": "high",
+      "dc_bias_applicability": "applicable"
     }
   ],
   "ics": [],

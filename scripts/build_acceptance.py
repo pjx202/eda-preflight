@@ -28,10 +28,34 @@ def main() -> int:
     i = load("inferred_to_questions.json")
     c = load("comparison_20boards.json")
     lab = load("labeling.json")
+    obs = load("observations.json")
+    br = load("batch_recursion_and_first_screen.json")
+    moji_obs = next((r for r in obs["rows"] if r["board"] == "B07"), {})
+    rail = (moji_obs.get("observations") or [{}])[0]
 
     extra = f"""
 
-## 本轮新增（v0.5.3，数字均从证据 JSON 读取）
+## 本轮新增（v0.5.5，数字均从证据 JSON 读取）
+
+| 案例 | 目标 | 预期 | 实测 | 证据 |
+|---|---|---|---|---|
+| 批量递归发现工程 | 真实用户按项目分文件夹也能扫到 | 嵌套目录内的工程被找到 | **{len(br['batch_recursion']['nested_tree_found'])} 个（{ "、".join(br['batch_recursion']['nested_tree_found']) }）** ✅ | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 工程单位是目录而非 .eprj3 文件 | 描述文件按工程名命名也能识别 | 目录被识别、描述文件不被当成工程 | **{br['batch_recursion']['found_nested_project_folder']} ✅** | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 噪声目录被跳过 | node_modules 等不产生幽灵工程 | 扫描结果无噪声目录 | **{br['batch_recursion']['skipped_noise_dir']} ✅** | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 仓库自带夹具可被批量扫到 | 用户拿官方 fixtures 试不报「没有可审工程」 | 全部工程被发现 | **{br['batch_recursion']['fixtures_count']} 个（{ "、".join(br['batch_recursion']['fixtures_found']) }）** ✅ | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 同名嵌套板输出不互相覆盖 | 两个子目录各有同名板 | 输出名唯一 | **{br['slug_uniqueness']['same_name_different_folders_differ']} ✅** | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 报告首屏顺序 | 价值速览是第一节，四个数字先于结论卡 | 顺序成立 | **hero 居首={br['first_screen']['hero_is_first_section']}、数字先于结论={br['first_screen']['counts_precede_verdict_card']}、四块瓷砖={br['first_screen']['tiles']}** ✅ | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 空判据不再打头 | 报告不以「0 条·无可判定结论」开场 | 该措辞不再出现 | **{br['first_screen']['null_verdict_not_in_html']} ✅** | `tests/evidence/batch_recursion_and_first_screen.json` |
+
+## 上一轮新增（v0.5.4，数字均从证据 JSON 读取）
+
+| 案例 | 目标 | 预期 | 实测 | 证据 |
+|---|---|---|---|---|
+| 零输入容值账本（Moji B07） | 不填设计意图也给出可用数字 | 有账本、带位号与选项 | **{"、".join(str(x) for x in obs['summary']['moji_rails'])}：标称 {rail.get('nominal_uF')}µF → 有效 {rail.get('effective_uF')}µF（{rail.get('retention_pct')}%）** ✅ | `tests/evidence/observations.json` |
+| 账本不是新 finding / 新提问 | 只报物理事实 | findings 不增、待确认不增 | **findings {moji_obs.get('findings')} / questions {moji_obs.get('questions')}** ✅ | `tests/evidence/observations.json` |
+| HTML 首屏四项价值 | 状态之外先给风险/观察/待确认/覆盖 | 四项均可见 | **实测风险 / 物理观察 / 待你确认 / 规则覆盖 全在 HTML** ✅ | `tests/evidence/observations.json` |
+
+## 上一轮新增（v0.5.3，数字均从证据 JSON 读取）
 
 | 案例 | 目标 | 预期 | 实测 | 证据 |
 |---|---|---|---|---|

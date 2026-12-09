@@ -297,7 +297,8 @@
       "vdc": 3.3,
       "vdc_basis": "net name 'VCC_3V3' states 3.3V",
       "vdc_source": "L2_net_name",
-      "vdc_confidence": "high"
+      "vdc_confidence": "high",
+      "dc_bias_applicability": "applicable"
     },
     {
       "ref": "C2",
@@ -318,7 +319,8 @@
       "vdc": 3.3,
       "vdc_basis": "net name 'VCC_3V3' states 3.3V",
       "vdc_source": "L2_net_name",
-      "vdc_confidence": "high"
+      "vdc_confidence": "high",
+      "dc_bias_applicability": "applicable"
     }
   ],
   "ics": [

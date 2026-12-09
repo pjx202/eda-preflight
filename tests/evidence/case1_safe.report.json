@@ -2,12 +2,12 @@
   "ok": true,
   "tool": {
     "name": "eda-preflight",
-    "version": "0.5.0",
+    "version": "0.5.5",
     "rules_version": "2026-12-09",
-    "commit": "a321d37fb3ed",
+    "commit": "bb459c896958",
     "commit_note": "构建该报告的提交号"
   },
-  "generated_at": "2026-12-09T11:05:27.728508+00:00",
+  "generated_at": "2026-12-09T14:39:07.433599+00:00",
   "ruleset": {
     "version": "2026-12-09",
     "basis": "默认阈值出处：R07 爬电距离按 IEC 60664-1 污染等级 2（海平面，PCB 外部 / 涂覆）取下限；R01 降额保留率是无厂家 DC-Bias 曲线时的保守下限（实际随厂家曲线浮动）；R03 电阻功率为封装额定值（0402=1/16W、0603=1/10W、0805=1/8W、1206=1/4W）；R02 浪涌系数、R04 去耦距离、R08 网表画法比值、R09 封装热耗上限为工程经验值，无标准条款，不构成判定依据。",
@@ -146,15 +146,38 @@
   "verdict": {
     "state": "indeterminate",
     "findings": 0,
+    "blocking_findings": 0,
+    "informational_findings": 0,
     "evaluable_rules": 0,
+    "core_rules": [
+      "R01",
+      "R02",
+      "R03",
+      "R07",
+      "R08",
+      "R09"
+    ],
+    "core_evaluated": [],
+    "core_blocked": [
+      "R01",
+      "R02",
+      "R03",
+      "R07",
+      "R08",
+      "R09"
+    ],
+    "core_notes": [
+      "核心项未覆盖：R01, R02, R03, R07, R08, R09（缺设计意图/几何，未评估；未评估不等于通过）"
+    ],
     "rejected_conclusions": 0,
     "geometry_gate": "no_geometry",
     "reasons": [
       "没有可自动评估的规则，0 条不代表通过"
     ],
-    "note": "indeterminate means the board was NOT cleared: evidence was gated or no rule could be evaluated. It is not a pass."
+    "note": "indeterminate = 证据门禁未过或无规则可评估，不是通过；clear = 九条全评估且无命中；clear_core = 测量类核心项全评估且无命中，推断类规则不进入核心判据，缺设计意图的规则未评估不等于通过。"
   },
   "findings": [],
+  "observations": [],
   "coverage": {
     "rules_total": 9,
     "rules_hit": [],

@@ -64,6 +64,20 @@ header{background:var(--head);color:#fff;padding:28px 32px 24px}
 header h1{margin:0 0 6px;font-size:22px;letter-spacing:.3px}
 header .sub{color:#aeb6c2;font-size:13px}
 .wrap{max-width:1080px;margin:0 auto;padding:24px 20px 60px}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  box-shadow:var(--shadow);margin:0 0 18px;padding:16px 18px 18px}
+.hero h2{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:10px}
+.hero h2 .tag{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400}
+.hero .lead{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px}
+.tile{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fbfcfd}
+.tile .v{font-size:30px;font-weight:700;line-height:1.12;letter-spacing:-.5px;
+  font-variant-numeric:tabular-nums}
+.tile .v small{font-size:14px;font-weight:600;color:var(--muted);margin-left:2px}
+.tile .k{font-size:13px;font-weight:600;margin-top:3px}
+.tile .d{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.45}
+.tile.hot .v{color:#c92a2a}
+.tile.hot{border-color:#f1c2c2;background:#fff5f5}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
   box-shadow:var(--shadow);margin:0 0 18px;overflow:hidden}
 .card>h2{margin:0;padding:14px 18px;font-size:15px;border-bottom:1px solid var(--line);
@@ -336,6 +350,22 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     blocked = cov.get("blocked_by_design_intent") or {}
     questions = report.get("questions") or inferred.get("questions") or []
     rejected = ((report.get("gate") or {}).get("rejected_findings")) or []
+    observations = report.get("observations") or []
+
+    # ---------- the four numbers ----------
+    # Computed up front because the FIRST thing on the page must be what
+    # this run actually delivered -- not a verdict label. A board with
+    # "0 条 · 无可判定结论" on top and the useful counts buried three
+    # sections down reads as an empty report, even when the tool just
+    # delivered 21 physical observations.
+    verdict = report.get("verdict") or {}
+    n_risks = len(findings)
+    n_obs = len(observations)
+    n_q = len(questions)
+    n_cov = int(cov.get("rules_evaluable_count")
+                or verdict.get("evaluable_rules") or 0)
+    n_total = int(cov.get("rules_total") or 9)
+    n_blocked = len(blocked)
 
     hl = pick_highlight(report, geo, ggate)
 
@@ -354,6 +384,52 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                  f' · 规则集 {esc(str(_tool.get("rules_version") or "未知"))}'
                  f'</div></header>')
     parts.append('<div class="wrap">')
+
+    # ---------- first screen: what this run delivered ----------
+    # The order here is the whole point: VALUE first, verdict label second.
+    # The four tiles are the report's answer; the conclusion card below
+    # explains them. Leading with "0 条 · 无可判定结论" hid real output
+    # behind a null verdict.
+    tiles = [
+        ("实测风险", n_risks, "条", "已核实的判定，逐条附证据",
+         n_risks > 0),
+        ("物理观察", n_obs, "条", "零输入即可算出的物理事实",
+         False),
+        ("待你确认", n_q, "项", "只能由你提供的参数，工具不替你决定",
+         False),
+        ("规则覆盖", f"{n_cov}/{n_total}", "", "已评估的规则；未评估≠通过",
+         False),
+    ]
+    tile_html = "".join(
+        f'<div class="tile{" hot" if hot else ""}"><div class="v">{esc(val)}'
+        f'{f"<small>{esc(unit)}</small>" if unit else ""}</div>'
+        f'<div class="k">{esc(name)}</div>'
+        f'<div class="d">{esc(desc)}</div></div>'
+        for name, val, unit, desc, hot in tiles)
+
+    state = verdict.get("state") or "—"
+    if state == "findings":
+        lead = (f"本次审查在 {n_risks} 条已核实风险之外，还交付了 "
+                f"{n_obs} 条物理观察、{n_q} 项待确认，"
+                f"覆盖 {n_cov}/{n_total} 条规则。")
+    elif state == "indeterminate":
+        lead = (f"证据门禁未通过，工具没有替你下「没问题」的结论；"
+                f"它交付了 {n_obs} 条物理观察、{n_q} 项待确认，"
+                f"并评估了 {n_cov}/{n_total} 条规则。")
+    elif state == "clear_core":
+        lead = (f"测量类规则（核心项）全部评估且未命中；"
+                f"另有 {n_obs} 条物理观察、{n_q} 项待确认，"
+                f"覆盖 {n_cov}/{n_total} 条规则。")
+    else:
+        lead = (f"本次未发现风险；覆盖 {n_cov}/{n_total} 条规则，"
+                f"另有 {n_obs} 条物理观察、{n_q} 项待确认。")
+    if n_blocked:
+        lead += f" 另有 {n_blocked} 条规则因缺设计意图未评估——未经检验不等于通过。"
+
+    parts.append('<section class="hero"><h2>本次审查交付了什么'
+                 f'<span class="tag">结论状态 {esc(state)}</span></h2>'
+                 f'<p class="lead">{esc(lead)}</p>'
+                 f'<div class="tiles">{tile_html}</div></section>')
 
     # ---------- coverage ----------
     chips = []
@@ -419,7 +495,6 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                        '</div></section>')
 
     # ---------- findings ----------
-    verdict = report.get("verdict") or {}
     if findings:
         fcards = []
         for f in findings:
@@ -455,13 +530,15 @@ def render(facts: dict[str, Any], report: dict[str, Any],
             fc += "</div></div>"
             fcards.append(fc)
         body = "".join(fcards)
-        verdict_tag = f"{len(findings)} 条"
+        verdict_tag = f"{len(findings)} 条已核实风险"
     elif verdict.get("state") == "indeterminate":
         why = "；".join(str(x) for x in (verdict.get("reasons") or [])[:3])
-        body = ('<p class="empty"><b>本次无可判定结论（0 条）。</b>'
+        body = ('<p class="empty"><b>本次未产出可判定结论（0 条 finding）。</b>'
                 '这不等于"板子没有问题"：证据门禁未通过，或没有规则能被评估，'
-                '0 条只表示没有产出结论。' + esc(why) + '</p>')
-        verdict_tag = "0 条 · 无可判定结论"
+                '0 条只表示没有产出判定结论。'
+                '上面的四项数字是本次实际交付的内容——物理观察与待确认项'
+                '同样来自真实工程文件。' + esc(why) + '</p>')
+        verdict_tag = "未判定 · 证据门禁未通过"
     elif verdict.get("state") == "clear_core":
         notes = "；".join(str(x) for x in (verdict.get("core_notes") or []))
         info_n = int(verdict.get("informational_findings") or 0)
@@ -474,33 +551,57 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     else:
         body = ('<p class="empty">本次审查没有发现风险项。'
                 '注意：这只覆盖上面「已评估」的规则，未评估的规则不等于通过。</p>')
-        verdict_tag = f"{len(findings)} 条"
-    # Ledger first, verdict state second. A reader should see what the tool
-    # actually DELIVERED (risks + questions + coverage) before the state
-    # label -- otherwise an `indeterminate` board looks like an empty result
-    # even when it produced evidence and 5 questions worth human attention.
-    coverage = report.get("coverage") or {}
-    n_risks = len(findings)
-    n_q = len(questions)
-    n_cov = int(coverage.get("rules_evaluable_count")
-                or verdict.get("evaluable_rules") or 0)
-    n_total = int(coverage.get("rules_total") or 9)
-    ledger = (f'<div class="kv"><div>实测风险</div><div><b>{n_risks}</b> 条'
-              f'（已核实的判定）</div>'
-              f'<div>待你确认</div><div><b>{n_q}</b> 项'
-              f'（工具不替你决定）</div>'
-              f'<div>规则覆盖</div><div><b>{n_cov}/{n_total}</b> 条'
-              f'（未评估不等于通过）</div></div>')
+        verdict_tag = "未发现风险项"
+    # The four numbers now live in the hero at the top of the page. They
+    # are not repeated here: the conclusion card explains what was found,
+    # it does not re-list the same counters the reader just read.
     state_line = (f'<p class="note">结论状态：<b>{esc(verdict.get("state") or "—")}</b>'
                   f'。状态是证据门限的表述，不等于报告价值；'
-                  f'上面三项才是这份报告实际交付的东西。</p>')
-    body = ledger + body + state_line
+                  f'页面最上方的四项数字才是这份报告实际交付的东西。</p>')
+    body = body + state_line
     body += ('<p class="note"><b>适用范围声明</b>：'
              + esc((report.get("disclaimer") or {}).get("zh") or "")
              + '</p>')
     parts.append(f'<section class="card"><h2>审查结论'
                  f'<span class="tag">{verdict_tag}</span></h2>'
                  f'<div class="body">{body}</div></section>')
+
+    # ---------- zero-input physical observations ----------
+    # These are the numbers the tool can stand behind WITHOUT any user
+    # declaration. They come before the questions on purpose: a reader gets
+    # an answer first, and only then the things the tool cannot decide.
+    if observations:
+        def _obs_row(o: dict[str, Any]) -> str:
+            alerts = o.get("alerts") or []
+            src = "、".join(
+                f"{a.get('ref')}（{a.get('nominal_uF'):g}µF "
+                f"{str(a.get('dielectric') or '').upper()} {a.get('vrated'):g}V"
+                f"→{a.get('effective_uF'):g}µF）" for a in alerts[:6])
+            if len(alerts) > 6:
+                src += f" 等 {len(alerts)} 颗"
+            opts = "".join(f'<div class="why">{esc(x)}</div>'
+                           for x in (o.get("options") or []))
+            skip = (f'<div class="why">另有 {o.get("caps_skipped")} 颗因缺介质/耐压/'
+                    '直流电压未计入，未猜测补齐</div>') if o.get("caps_skipped") else ""
+            return (
+                f'<tr><td><code>{esc(o.get("net"))}</code>'
+                f'<div class="why">{o.get("rail_voltage"):g}V · '
+                f'{o.get("caps_counted")} 颗计入</div></td>'
+                f'<td>{o.get("nominal_uF"):g}µF</td>'
+                f'<td><b>{o.get("effective_uF"):g}µF</b></td>'
+                f'<td><b>{o.get("retention_pct"):g}%</b></td>'
+                f'<td>{esc(src) or "—"}{opts}{skip}</td></tr>')
+
+        obs_rows = "".join(_obs_row(o) for o in observations)
+        parts.append(
+            f'<section class="card"><h2>物理观察 · 电源网络容值账本'
+            f'<span class="tag">{len(observations)} 条</span></h2><div class="body">'
+            '<p class="note">以下数字只依赖板上真实器件与已确定的网络电压，'
+            '<b>不需要你输入设计意图</b>。它们是物理事实，不是判定，也不计入待确认；'
+            '是否够用取决于你的纹波/瞬态目标。选项只是量化后的改法，不是替你定方案。</p>'
+            '<table><thead><tr><th>电源网络</th><th>标称合计</th>'
+            '<th>偏压后有效</th><th>保留</th><th>主要衰减源与选项</th></tr></thead>'
+            f'<tbody>{obs_rows}</tbody></table></div></section>')
 
     # ---------- questions ----------
     if questions:

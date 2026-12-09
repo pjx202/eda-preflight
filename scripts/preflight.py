@@ -136,6 +136,10 @@ def main() -> int:
                     help="CI gate: which finding severity makes the exit code 1 "
                          "(default: any finding, for backwards compatibility; "
                          "CI should pass 'critical'; questions never fail the build)")
+    ap.add_argument("--emit-declared", metavar="PATH",
+                    help="write a pre-filled declared.json draft: every field "
+                         "derived from the project is filled in; only truly "
+                         "unknown fields stay null")
     args = ap.parse_args()
 
     if args.batch:
@@ -292,6 +296,17 @@ def main() -> int:
     inf = json.loads(inferred.read_text(encoding="utf-8"))
     top = json.loads(topo.read_text(encoding="utf-8"))
 
+    declared_draft = None
+    if args.emit_declared:
+        # Zero-effort hand-off: the user edits only what the tool could not
+        # derive, then re-runs with --declared pointing at this very file.
+        from emit_declared import build_declared
+        draft = build_declared(inf)
+        draft_path = Path(args.emit_declared)
+        draft_path.write_text(json.dumps(draft, ensure_ascii=False, indent=2),
+                              encoding="utf-8")
+        declared_draft = str(draft_path)
+
     html_path = None
     if args.html or args.html_out:
         html_path = Path(args.html_out) if args.html_out else (out_dir / "report.html")
@@ -353,6 +368,8 @@ def main() -> int:
         "rules_automatically_evaluable": (rep.get("coverage") or {}).get(
             "rules_automatically_evaluable", []),
         "questions": len(rep.get("questions") or []),
+        "observations": len(rep.get("observations") or []),
+        "declared_draft": declared_draft,
         "nets_rebuilt": len(top.get("nets") or {}),
         "pin_contacts": len(top.get("pin_contacts") or []),
         "components": len(top.get("components") or []),

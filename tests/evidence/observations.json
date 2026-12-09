@@ -1,0 +1,130 @@
+{
+  "note": "Measured at record time from the original .epro2 files. No target capacitance was supplied by the user.",
+  "rows": [
+    {
+      "board": "B07",
+      "exit": 0,
+      "findings": 0,
+      "questions": 4,
+      "observations": [
+        {
+          "kind": "rail_capacitance_budget",
+          "net": "+3V3",
+          "rail_voltage": 3.3,
+          "caps_counted": 9,
+          "caps_skipped": 1,
+          "nominal_uF": 140.4,
+          "effective_uF": 42.3,
+          "retention_pct": 30.1,
+          "alerts": [
+            {
+              "ref": "C28",
+              "nominal_uF": 100.0,
+              "effective_uF": 30.0,
+              "retention": 0.3,
+              "dielectric": "x5r",
+              "vrated": 6.3,
+              "vdc": 3.3
+            },
+            {
+              "ref": "C37",
+              "nominal_uF": 10.0,
+              "effective_uF": 3.0,
+              "retention": 0.3,
+              "dielectric": "x5r",
+              "vrated": 6.3,
+              "vdc": 3.3
+            },
+            {
+              "ref": "C29",
+              "nominal_uF": 10.0,
+              "effective_uF": 3.0,
+              "retention": 0.3,
+              "dielectric": "x5r",
+              "vrated": 6.3,
+              "vdc": 3.3
+            },
+            {
+              "ref": "C32",
+              "nominal_uF": 10.0,
+              "effective_uF": 3.0,
+              "retention": 0.3,
+              "dielectric": "x5r",
+              "vrated": 6.3,
+              "vdc": 3.3
+            },
+            {
+              "ref": "C33",
+              "nominal_uF": 10.0,
+              "effective_uF": 3.0,
+              "retention": 0.3,
+              "dielectric": "x5r",
+              "vrated": 6.3,
+              "vdc": 3.3
+            }
+          ],
+          "options": [
+            "选项（非结论）：C28、C37、C29、C32、C33 的偏压保持率低于 70%；若在同位置改用偏压保持率≥70% 的介质且耐压≥2×Vdc，本网络有效容值可回升至约 98.3µF。是否必要取决于你的纹波/瞬态目标。"
+          ],
+          "basis": "真实网表位号 + 料号介质/耐压 + 网络已知直流电压 + rules.json 降额表（未改动）",
+          "note": "物理观察，不是判定：未假设目标容值，未产生 finding，也不计入待确认。是否够用由设计目标决定。"
+        }
+      ],
+      "html_tokens": {
+        "物理观察": true,
+        "电源网络容值账本": true,
+        "零输入即可算出的数字": true,
+        "选项（非结论）": true
+      }
+    },
+    {
+      "board": "B16",
+      "exit": 0,
+      "findings": 0,
+      "questions": 8,
+      "observations": [
+        {
+          "kind": "rail_capacitance_budget",
+          "net": "VCC",
+          "rail_voltage": 3.3,
+          "caps_counted": 10,
+          "caps_skipped": 3,
+          "nominal_uF": 17.2,
+          "effective_uF": 12.13,
+          "retention_pct": 70.5,
+          "alerts": [
+            {
+              "ref": "C21",
+              "nominal_uF": 10.0,
+              "effective_uF": 6.0,
+              "retention": 0.6,
+              "dielectric": "x5r",
+              "vrated": 10.0,
+              "vdc": 3.3
+            }
+          ],
+          "options": [
+            "选项（非结论）：C21 的偏压保持率低于 70%；若在同位置改用偏压保持率≥70% 的介质且耐压≥2×Vdc，本网络有效容值可回升至约 13.13µF。是否必要取决于你的纹波/瞬态目标。"
+          ],
+          "basis": "真实网表位号 + 料号介质/耐压 + 网络已知直流电压 + rules.json 降额表（未改动）",
+          "note": "物理观察，不是判定：未假设目标容值，未产生 finding，也不计入待确认。是否够用由设计目标决定。"
+        }
+      ],
+      "html_tokens": {
+        "物理观察": true,
+        "电源网络容值账本": true,
+        "零输入即可算出的数字": true,
+        "选项（非结论）": true
+      }
+    }
+  ],
+  "summary": {
+    "boards": 2,
+    "moji_observations": 1,
+    "moji_questions": 4,
+    "moji_rails": [
+      "+3V3"
+    ],
+    "all_html_ledger": true
+  }
+}

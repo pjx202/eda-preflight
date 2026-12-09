@@ -101,6 +101,8 @@
       "rule": "R07",
       "severity": "critical",
       "confidence": "medium",
+      "rule_class": "measured",
+      "blocking": true,
       "title": "HV 与 GND 间距不足",
       "evidence": {
         "Vdiff": 310,
@@ -138,6 +140,8 @@
       "rule": "R09",
       "severity": "high",
       "confidence": "medium",
+      "rule_class": "measured",
+      "blocking": true,
       "title": "MOS Q1 功耗或耐压裕量不足",
       "evidence": {
         "ref": "Q1",

@@ -2,12 +2,12 @@
   "ok": true,
   "tool": {
     "name": "eda-preflight",
-    "version": "0.5.0",
+    "version": "0.5.5",
     "rules_version": "2026-12-09",
-    "commit": "a321d37fb3ed",
+    "commit": "bb459c896958",
     "commit_note": "构建该报告的提交号"
   },
-  "generated_at": "2026-12-09T11:05:30.484372+00:00",
+  "generated_at": "2026-12-09T14:39:09.923684+00:00",
   "ruleset": {
     "version": "2026-12-09",
     "basis": "默认阈值出处：R07 爬电距离按 IEC 60664-1 污染等级 2（海平面，PCB 外部 / 涂覆）取下限；R01 降额保留率是无厂家 DC-Bias 曲线时的保守下限（实际随厂家曲线浮动）；R03 电阻功率为封装额定值（0402=1/16W、0603=1/10W、0805=1/8W、1206=1/4W）；R02 浪涌系数、R04 去耦距离、R08 网表画法比值、R09 封装热耗上限为工程经验值，无标准条款，不构成判定依据。",
@@ -108,8 +108,8 @@
   "input": {
     "kind": "project",
     "name": "known_good_stm32",
-    "bytes": 587341,
-    "sha256": "62efda7bf81c17c51f47f28cc1e00a8e2e968bc15b3289394c5f90a3e1c12549",
+    "bytes": 588630,
+    "sha256": "cb699cdad6387fcad66361cbbbc6bd56c1979eb2fe2e1221a70ddfe21e434caf",
     "files": 9,
     "hash_basis": "清单哈希：按相对路径排序的 (相对路径, 字节数, 文件 SHA-256) 列表"
   },
@@ -158,16 +158,55 @@
   "verdict": {
     "state": "indeterminate",
     "findings": 0,
+    "blocking_findings": 0,
+    "informational_findings": 0,
     "evaluable_rules": 6,
+    "core_rules": [
+      "R01",
+      "R02",
+      "R03",
+      "R07",
+      "R08",
+      "R09"
+    ],
+    "core_evaluated": [
+      "R01",
+      "R02",
+      "R08"
+    ],
+    "core_blocked": [
+      "R03",
+      "R07",
+      "R09"
+    ],
+    "core_notes": [
+      "核心项未覆盖：R03, R07, R09（缺设计意图/几何，未评估；未评估不等于通过）"
+    ],
     "rejected_conclusions": 1,
     "geometry_gate": "no_geometry",
     "reasons": [
       "只评估了 6/9 条规则，另外 3 条缺设计意图（R03, R07, R09）未评估，不能据此判为无风险",
       "1 条结论被证据门禁拦下，未参与结论"
     ],
-    "note": "indeterminate means the board was NOT cleared: evidence was gated or no rule could be evaluated. It is not a pass."
+    "note": "indeterminate = 证据门禁未过或无规则可评估，不是通过；clear = 九条全评估且无命中；clear_core = 测量类核心项全评估且无命中，推断类规则不进入核心判据，缺设计意图的规则未评估不等于通过。"
   },
   "findings": [],
+  "observations": [
+    {
+      "kind": "rail_capacitance_budget",
+      "net": "VCC_3V3",
+      "rail_voltage": 3.3,
+      "caps_counted": 2,
+      "caps_skipped": 0,
+      "nominal_uF": 10.1,
+      "effective_uF": 8.59,
+      "retention_pct": 85.0,
+      "alerts": [],
+      "options": [],
+      "basis": "真实网表位号 + 料号介质/耐压 + 网络已知直流电压 + rules.json 降额表（未改动）",
+      "note": "物理观察，不是判定：未假设目标容值，未产生 finding，也不计入待确认。是否够用由设计目标决定。"
+    }
+  ],
   "coverage": {
     "rules_total": 9,
     "rules_hit": [],

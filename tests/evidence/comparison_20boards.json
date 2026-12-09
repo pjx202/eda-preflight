@@ -3,7 +3,7 @@
   "method": "same pipeline, identical input bytes (SHA-256 verified); before from committed batch, after from live re-run",
   "before_tool_version": "0.5.1",
   "before_rules_version": "2026-12-09",
-  "after_tool_version": "0.5.2",
+  "after_tool_version": "0.5.4",
   "after_rules_version": "2026-12-09",
   "summary": {
     "boards": 20,
@@ -18,9 +18,12 @@
       "findings": 2
     },
     "before_findings_total": 31,
-    "after_findings_total": 29,
+    "after_findings_total": 2,
     "before_r05": 9,
-    "after_r05": 9
+    "after_r05": 0,
+    "after_observations_total": 21,
+    "after_boards_with_observations": 12,
+    "after_questions_total": 151
   },
   "rows": [
     {
@@ -52,7 +55,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 1,
+        "questions": 1,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -72,12 +77,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 1,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 1,
-        "rules_hit": [
-          "R04"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 5,
         "core_evaluated": [
           "R01",
@@ -89,7 +92,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 0,
+        "questions": 4,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -109,12 +114,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 2,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 2,
-        "rules_hit": [
-          "R05"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -126,7 +129,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 1,
+        "questions": 12,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -159,7 +164,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 0,
+        "questions": 3,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -180,11 +187,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "findings",
-        "findings_total": 2,
+        "findings_total": 1,
         "blocking": 1,
-        "informational": 1,
+        "informational": 0,
         "rules_hit": [
-          "R06",
           "R07"
         ],
         "evaluable": 6,
@@ -198,7 +204,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 1,
+        "questions": 5,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -219,13 +227,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 2,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 2,
-        "rules_hit": [
-          "R04",
-          "R05"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -237,7 +242,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 2,
+        "questions": 5,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -270,7 +277,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 1,
+        "questions": 4,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -290,12 +299,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 4,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 4,
-        "rules_hit": [
-          "R05"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -307,7 +314,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 0,
+        "questions": 9,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -327,12 +336,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 2,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 2,
-        "rules_hit": [
-          "R05"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -344,7 +351,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 0,
+        "questions": 10,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -364,12 +373,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 1,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 1,
-        "rules_hit": [
-          "R05"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -381,7 +388,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 3,
+        "questions": 8,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -402,11 +411,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "findings",
-        "findings_total": 2,
+        "findings_total": 1,
         "blocking": 1,
-        "informational": 1,
+        "informational": 0,
         "rules_hit": [
-          "R05",
           "R07"
         ],
         "evaluable": 5,
@@ -420,7 +428,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 0,
+        "questions": 4,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -441,13 +451,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 3,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 3,
-        "rules_hit": [
-          "R04",
-          "R05"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -459,7 +466,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 0,
+        "questions": 16,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -479,12 +488,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 1,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 1,
-        "rules_hit": [
-          "R06"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -496,7 +503,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 2,
+        "questions": 20,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -516,12 +525,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 1,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 1,
-        "rules_hit": [
-          "R04"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -533,7 +540,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 4,
+        "questions": 4,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -554,13 +563,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 5,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 5,
-        "rules_hit": [
-          "R04",
-          "R05"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 5,
         "core_evaluated": [
           "R02",
@@ -572,7 +578,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 0,
+        "questions": 26,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -592,12 +600,10 @@
       "sha256_match": true,
       "after": {
         "verdict": "indeterminate",
-        "findings_total": 3,
+        "findings_total": 0,
         "blocking": 0,
-        "informational": 3,
-        "rules_hit": [
-          "R05"
-        ],
+        "informational": 0,
+        "rules_hit": [],
         "evaluable": 6,
         "core_evaluated": [
           "R01",
@@ -609,7 +615,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 1,
+        "questions": 8,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -642,7 +650,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 2,
+        "questions": 5,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -675,7 +685,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 2,
+        "questions": 3,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -708,7 +720,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 0,
+        "questions": 0,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -741,7 +755,9 @@
           "R07",
           "R09"
         ],
-        "tool_version": "0.5.2",
+        "observations": 1,
+        "questions": 4,
+        "tool_version": "0.5.4",
         "rules_version": "2026-12-09"
       }
     }

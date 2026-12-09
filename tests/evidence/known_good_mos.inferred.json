@@ -200,7 +200,8 @@
         "tolerance": "±10%"
       },
       "decode_read_from": "size=10 dielectric=B value=104 voltage=B",
-      "decode_code": "Samsung CL-series ordering code"
+      "decode_code": "Samsung CL-series ordering code",
+      "dc_bias_applicability": "applicable"
     }
   ],
   "ics": [],
@@ -226,14 +227,23 @@
     {
       "rule": "R01/R02",
       "ref": "C1",
-      "question": "C1 所在网络 'LOAD_OUT' 未标出直流电压，请补充 vdc",
-      "why": "偏压比例与浪涌倍数都需要该轨的实际电压"
+      "question": "以下电容所在网络未标出直流电压，请补充 vdc",
+      "detail": "C1@LOAD_OUT",
+      "why": "偏压比例与浪涌倍数都需要该轨的实际电压",
+      "refs": [
+        "C1"
+      ],
+      "occurrences": 1
     },
     {
       "rule": "R09",
       "ref": "Q1",
       "question": "Q1 还缺：工作 Vds 峰值、工作电流 I_rms。请补这些数。",
-      "why": "额定值取自器件库描述、封装取自真实网表；工作点不猜"
+      "why": "额定值取自器件库描述、封装取自真实网表；工作点不猜",
+      "refs": [
+        "Q1"
+      ],
+      "occurrences": 1
     }
   ],
   "coverage": {

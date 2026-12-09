@@ -14,11 +14,14 @@ import hashlib
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+import toolmeta  # noqa: E402
 BATCH = ROOT / "tests" / "evidence" / "real_boards_batch.json"
 OUT = ROOT / "tests" / "evidence" / "comparison_20boards.json"
 RUNS = ROOT / "tests" / "evidence" / "compare_runs"
@@ -60,6 +63,12 @@ def main() -> int:
         row["sha256_actual"] = actual
         row["sha256_match"] = (actual == b.get("sha256"))
         out = RUNS / b["id"]
+        # Never reuse a previous run's artefacts. A failed rerun that silently
+        # reads a stale report.json is evidence contamination: B15 once kept a
+        # v0.5.2 report (209 questions) inside a v0.5.4 comparison table.
+        # Compare mtime instead of deleting directories (bulk-delete guards
+        # refuse to remove a whole run tree, and deletion is unnecessary).
+        started = time.time()
         r = subprocess.run(
             [sys.executable, str(SCRIPTS / "preflight.py"), str(src),
              "--out", str(out), "--quiet"],
@@ -71,7 +80,21 @@ def main() -> int:
             print(f"{b['id']}: no report (exit {r.returncode})", flush=True)
             rows.append(row)
             continue
+        if rep.stat().st_mtime < started - 1:
+            row["after"] = {"error": "stale report from a previous run",
+                            "exit": r.returncode}
+            print(f"{b['id']}: stale report (mtime before rerun)", flush=True)
+            rows.append(row)
+            continue
         d = json.loads(rep.read_text(encoding="utf-8"))
+        current_version = toolmeta.TOOL_VERSION
+        if (d.get("tool") or {}).get("version") != current_version:
+            row["after"] = {"error": "stale/wrong tool version in report",
+                            "exit": r.returncode,
+                            "reported_version": (d.get("tool") or {}).get("version")}
+            print(f"{b['id']}: stale report version", flush=True)
+            rows.append(row)
+            continue
         v = d.get("verdict") or {}
         findings = d.get("findings") or []
         row["after"] = {
@@ -83,6 +106,8 @@ def main() -> int:
             "evaluable": v.get("evaluable_rules"),
             "core_evaluated": v.get("core_evaluated"),
             "core_blocked": v.get("core_blocked"),
+            "observations": len(d.get("observations") or []),
+            "questions": len(d.get("questions") or []),
             "tool_version": (d.get("tool") or {}).get("version"),
             "rules_version": (d.get("ruleset") or {}).get("version"),
         }
@@ -112,6 +137,10 @@ def main() -> int:
             "after_findings_total": sum(r["after"]["findings_total"] for r in ok),
             "before_r05": sum(1 for r in ok if "R05" in r["before"]["rules_hit"]),
             "after_r05": sum(1 for r in ok if "R05" in r["after"]["rules_hit"]),
+            "after_observations_total": sum(r["after"].get("observations") or 0 for r in ok),
+            "after_boards_with_observations": sum(
+                1 for r in ok if (r["after"].get("observations") or 0) > 0),
+            "after_questions_total": sum(r["after"].get("questions") or 0 for r in ok),
         },
         "rows": rows,
     }

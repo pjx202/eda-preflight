@@ -1197,11 +1197,196 @@ def test_inferred_rules_are_questions_not_findings_and_ledger_leads() -> None:
               "run scripts/record_inferred_to_questions.py first")
 
 
+def test_rail_budget_is_a_zero_input_physical_observation() -> None:
+    """Capacitance budget reports physics; it is not a verdict or a question."""
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    import audit as _audit
+
+    caps = [
+        {"ref": "C1", "net": "+3V3", "value": "10uF", "dielectric": "X5R",
+         "vrated": 6.3, "vdc": 3.3},
+        {"ref": "C2", "net": "+3V3", "value": "10uF", "dielectric": "X5R",
+         "vrated": 6.3, "vdc": 3.3},
+        {"ref": "C3", "net": "+3V3", "value": "1uF", "dielectric": "unverified",
+         "vrated": 10, "vdc": 3.3},
+        {"ref": "C4", "net": "SIG", "value": "1uF", "dielectric": "X7R",
+         "vrated": 10, "vdc": None},
+    ]
+    objs = _audit.rail_capacitance_budget(caps, [{"net": "+3V3", "voltage": 3.3}])
+    check("one budget for the one known rail", len(objs) == 1, objs)
+    o = objs[0]
+    check("nominal vs biased effective is computed, not declared",
+          o["nominal_uF"] == 20.0 and o["effective_uF"] == 6.0
+          and o["retention_pct"] == 30.0, o)
+    check("every counted ref survives into the budget",
+          [a["ref"] for a in o["alerts"]] == ["C1", "C2"], o)
+    check("unusable parts are counted as skipped, never guessed",
+          o["caps_skipped"] == 1, o)
+    check("upgrade path is labelled an option, not a conclusion",
+          bool(o["options"]) and "选项（非结论）" in o["options"][0]
+          and "纹波" in o["options"][0], o["options"])
+    check("observation carries no finding fields",
+          not any(k in o for k in ("severity", "blocking", "rule")), o)
+    check("dict-form nets are accepted",
+          len(_audit.rail_capacitance_budget(caps, {"+3V3": {"voltage": 3.3}})) == 1)
+    check("a single-cap rail is not turned into a budget",
+          _audit.rail_capacitance_budget([caps[0]], [{"net": "+3V3", "voltage": 3.3}]) == [])
+
+
+def test_zero_input_observations_measured_on_real_boards() -> None:
+    """Recorded real-board evidence: derating moved from question to answer."""
+    ev = ROOT / "tests/evidence/observations.json"
+    if not ev.exists():
+        check("observation evidence exists", False, "run scripts/record_observations.py first")
+        return
+    rec = json.loads(ev.read_text("utf-8"))
+    moji = next((r for r in rec["rows"] if r["board"] == "B07"), None)
+    check("Moji observation record present", moji is not None, rec["summary"])
+    if not moji:
+        return
+    obs = moji["observations"]
+    check("Moji produced a rail budget without user input",
+          bool(obs) and obs[0]["net"] == "+3V3", obs)
+    if obs:
+        o = obs[0]
+        check("budget numbers come from real capacitors",
+              100 < o["nominal_uF"] < 200
+              and 0 < o["effective_uF"] < o["nominal_uF"]
+              and o["caps_counted"] >= 5, o)
+    check("old 'confirm minimum capacitance' question is gone",
+          moji["questions"] <= 4 and moji["findings"] == 0,
+          {"questions": moji["questions"], "findings": moji["findings"]})
+    check("HTML shows the ledger on every measured board",
+          rec["summary"]["all_html_ledger"] is True, rec["summary"])
+
+
+def test_prefilled_declared_preserves_inferred_values() -> None:
+    """The draft fills what is known and leaves the rest honestly null."""
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    from emit_declared import build_declared
+
+    inf = {
+        "capacitors": [
+            {"ref": "C1", "net": "MICP", "value": "1uF", "dielectric": "X5R",
+             "vrated": 25.0, "vdc": None, "dc_bias_applicability": "signal_no_dc"},
+            {"ref": "C2", "net": "+3V3", "value": "10uF", "dielectric": "X5R",
+             "vrated": 6.3, "vdc": 3.3},
+        ],
+        "nets": [{"net": "+3V3", "voltage": 3.3, "voltage_source": "regulator U1"}],
+    }
+    draft = build_declared(inf)
+    c1, c2 = draft["capacitors"]
+    check("known vdc is prefilled", c2["vdc"] == 3.3, c2)
+    check("unknown vdc stays null", c1["vdc"] is None, c1)
+    check("AC-coupled net records why vdc is not applicable",
+          "不适用直流偏压" in c1.get("_vdc_note", ""), c1)
+    check("rail voltage is prefilled with its basis",
+          draft["nets"]["+3V3"]["voltage"] == 3.3
+          and draft["nets"]["+3V3"]["_voltage_basis"] == "regulator U1",
+          draft["nets"])
+    check("draft tells the user how to reuse it", "_hint" in draft)
+
+
+def test_first_screen_leads_with_delivered_value_not_a_null_verdict() -> None:
+    """The report's first screen must show what the run DELIVERED.
+
+    The old first screen led with "0 条 · 无可判定结论" and buried the
+    counts three sections down. This asserts the ORDER, not just
+    presence -- a token check alone would have passed the old layout.
+    """
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    from report_html import render
+
+    report = {
+        "verdict": {"state": "indeterminate", "reasons": ["证据门禁未通过"]},
+        "findings": [],
+        "questions": [{"rule": "R01", "ref": "C1", "question": "目标容值？",
+                       "why": "缺目标值", "detail": "C1"}],
+        "observations": [{"net": "+3V3", "rail_voltage": 3.3, "caps_counted": 2,
+                          "nominal_uF": 20.0, "effective_uF": 12.0,
+                          "retention_pct": 60.0, "alerts": [], "options": [],
+                          "caps_skipped": 0}],
+        "coverage": {"rules_total": 9, "rules_evaluable_count": 4,
+                     "rules_automatically_evaluable": ["R01", "R02", "R04", "R08"],
+                     "blocked_by_design_intent": {"R03": ["Vref"], "R07": [],
+                                                 "R09": []}},
+        "disclaimer": {"zh": "仅供设计参考。"},
+    }
+    html = render({}, report, {}, {}, "首屏测试", "facts.json", "report.json")
+
+    hero_at = html.find('<section class="hero">')
+    check("the value summary is the FIRST section of the page",
+          hero_at > 0 and hero_at < html.find("本次审查覆盖范围"),
+          {"hero_at": hero_at})
+
+    hero = html[hero_at:html.find("</section>", hero_at)]
+    for label in ("实测风险", "物理观察", "待你确认", "规则覆盖"):
+        check(f"first screen shows the {label} count",
+              label in hero, {"hero": hero[:200]})
+
+    check("the four counts are rendered as tiles, not a plain list",
+          hero.count('class="tile"') == 4,
+          {"tiles": hero.count('class="tile"')})
+
+    check("the null verdict no longer opens the report",
+          "0 条 · 无可判定结论" not in html,
+          {"hit": "0 条 · 无可判定结论" in html})
+    check("the four counts appear before the verdict card",
+          html.find("实测风险") < html.find("审查结论"),
+          {"risk_at": html.find("实测风险"),
+           "verdict_at": html.find("审查结论")})
+
+
+def test_batch_recursion_evidence_is_recorded_and_passing() -> None:
+    """The recorded evidence for the two friction points must still hold.
+
+    The evidence file is written by scripts/record_batch_recursion.py from a
+    real scan and a real rendered report. If a later change breaks recursion
+    or the first-screen order, this assertion fails instead of the claim
+    quietly going stale.
+    """
+    ev_path = ROOT / "tests/evidence/batch_recursion_and_first_screen.json"
+    if not ev_path.exists():
+        check("batch recursion evidence exists", False,
+              "run scripts/record_batch_recursion.py first")
+        return
+    ev = json.loads(ev_path.read_text(encoding="utf-8"))
+    br = ev.get("batch_recursion") or {}
+    fs = ev.get("first_screen") or {}
+    check("recorded evidence says every check passed", ev.get("all_pass") is True,
+          {"all_pass": ev.get("all_pass")})
+    check("a nested project folder is found",
+          br.get("found_nested_project_folder") is True, br)
+    check("a nested .epro2 archive is found",
+          br.get("found_nested_archive") is True, br)
+    check("noise directories are skipped",
+          br.get("skipped_noise_dir") is True, br)
+    check("the repo's own fixtures are all discoverable",
+          br.get("fixtures_count") == 3, br)
+    check("same-named nested boards get distinct output names",
+          (ev.get("slug_uniqueness") or {}).get(
+              "same_name_different_folders_differ") is True,
+          ev.get("slug_uniqueness"))
+    check("the first screen is the value summary",
+          fs.get("hero_is_first_section") is True, fs)
+    check("the four counts come before the verdict card",
+          fs.get("counts_precede_verdict_card") is True, fs)
+    check("the null verdict no longer opens the report",
+          fs.get("null_verdict_not_in_html") is True, fs)
+    check("exactly four tiles are rendered",
+          fs.get("tiles") == 4, fs)
+    check("all four labels are present",
+          fs.get("has_all_four_labels") is True, fs)
+
+
 def test_batch_cli_and_fail_on_policy() -> None:
     """--batch produces a CSV ledger; --fail-on gates by severity, not questions."""
     import sys as _s
     _s.path.insert(0, str(Path(__file__).parent))
-    from batch import discover, severity_of, should_fail
+    from batch import discover, severity_of, should_fail, slug_for, is_project_dir
 
     with tempfile.TemporaryDirectory() as td:
         d = Path(td)
@@ -1212,6 +1397,45 @@ def test_batch_cli_and_fail_on_policy() -> None:
         found = [p.name for p in discover(d)]
     check("batch discovers sorted projects only",
           found == ["a.epro2", "b.epro2"], {"found": found})
+
+    # A real project tree: one folder per board, nested, with the .eprj3
+    # descriptor named AFTER the project -- not the literal "project.eprj3"
+    # the old rule required. The old rule found nothing here and reported
+    # "没有可审工程" on the user's own fixtures.
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        (d / "boardA").mkdir()
+        (d / "boardA" / "深职大NFC.eprj3").write_text("{}", "utf-8")
+        (d / "boardA" / "sch").mkdir()
+        (d / "group").mkdir()
+        (d / "group" / "boardB").mkdir()
+        (d / "group" / "boardB" / "preflight_live_1.eprj3").write_text("{}", "utf-8")
+        (d / "group" / "boardC.epro2").write_bytes(b"x")
+        (d / "noise").mkdir()
+        (d / "noise" / "node_modules").mkdir()
+        (d / "noise" / "node_modules" / "junk.epro2").write_bytes(b"x")
+        found = [p.relative_to(d).as_posix() for p in discover(d)]
+    check("batch recurses into subfolders and finds nested projects",
+          "boardA" in found
+          and "group/boardB" in found
+          and "group/boardC.epro2" in found,
+          {"found": found})
+    check("batch skips noise directories",
+          not any("node_modules" in f for f in found), {"found": found})
+    check("a project folder is the unit, not the .eprj3 file",
+          "boardA" in found and "boardA/深职大NFC.eprj3" not in found,
+          {"found": found})
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        (d / "p.eprj3").write_text("{}", "utf-8")
+        check("is_project_dir identifies a folder by its descriptor",
+              is_project_dir(d) and not is_project_dir(d / "p.eprj3"))
+        check("slug_for folds the relative path in so names stay unique",
+              slug_for(d / "a" / "b.epro2", d) == "a__b"
+              and slug_for(d / "c" / "b.epro2", d) == "c__b",
+              {"a": slug_for(d / "a" / "b.epro2", d),
+               "c": slug_for(d / "c" / "b.epro2", d)})
+
     rows = [
         {"findings": "0", "critical": 0, "high": 0},
         {"findings": "2", "critical": 0, "high": 2},
@@ -1233,9 +1457,20 @@ def test_batch_cli_and_fail_on_policy() -> None:
     acc = ROOT / "ACCEPTANCE.md"
     if acc.exists():
         text = acc.read_text("utf-8")
+        # Read the expected numbers from the evidence, never hard-code them:
+        # an assertion that pins an old measurement breaks every time the
+        # tool genuinely improves (53 -> 5 became 53 -> 4 here).
+        qev = json.loads((ROOT / "tests/evidence/question_consolidation.json")
+                         .read_text("utf-8"))
+        iev = json.loads((ROOT / "tests/evidence/inferred_to_questions.json")
+                         .read_text("utf-8"))
+        q_pair = f"{qev['before']} → {qev['after']}"
+        f_pair = (f"{iev['r05_findings_before']} → "
+                  f"{iev['r05_findings_after']} findings")
         check("ACCEPTANCE.md carries measured results",
-              "53 → 5" in text and "4 → 0 findings" in text
-              and "build_acceptance.py" in text)
+              q_pair in text and f_pair in text
+              and "build_acceptance.py" in text,
+              {"question_pair": q_pair, "finding_pair": f_pair})
     else:
         check("ACCEPTANCE.md exists", False, "run scripts/build_acceptance.py")
 
@@ -1331,6 +1566,11 @@ def main() -> int:
                test_debug_pin_names_refute_net_name_signal,
                test_questions_are_consolidated_and_zero_volt_is_not_missing,
                test_inferred_rules_are_questions_not_findings_and_ledger_leads,
+               test_rail_budget_is_a_zero_input_physical_observation,
+               test_zero_input_observations_measured_on_real_boards,
+               test_prefilled_declared_preserves_inferred_values,
+               test_first_screen_leads_with_delivered_value_not_a_null_verdict,
+               test_batch_recursion_evidence_is_recorded_and_passing,
                test_batch_cli_and_fail_on_policy):
         try:
             fn()

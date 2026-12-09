@@ -171,11 +171,31 @@ python scripts/model_check.py --vendor doubao --offline-selftest
 
 **v1 → v2 的原因**：v1 提示词没说明位号来源、也没排除网络名，智谱两款免费模型把 finding 标题里的网络名（`SDA`/`SCL`/`VCC_3V3`）当成位号，漏掉 `R1`/`R2`/`U1`，`ref_recall` 失败。v2 只做消歧，样例与断言口径都没放宽；v1 的失败记录一份未删。
 
-## 本轮新增（v0.5.3，数字均从证据 JSON 读取）
+## 本轮新增（v0.5.5，数字均从证据 JSON 读取）
 
 | 案例 | 目标 | 预期 | 实测 | 证据 |
 |---|---|---|---|---|
-| 追问收敛（Moji B07） | 一次审查的待确认项可读 | ≤ 6 条 | **53 → 5** ✅ | `tests/evidence/question_consolidation.json` |
+| 批量递归发现工程 | 真实用户按项目分文件夹也能扫到 | 嵌套目录内的工程被找到 | **2 个（projects/NFC板、projects/Power/power_board.epro2）** ✅ | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 工程单位是目录而非 .eprj3 文件 | 描述文件按工程名命名也能识别 | 目录被识别、描述文件不被当成工程 | **True ✅** | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 噪声目录被跳过 | node_modules 等不产生幽灵工程 | 扫描结果无噪声目录 | **True ✅** | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 仓库自带夹具可被批量扫到 | 用户拿官方 fixtures 试不报「没有可审工程」 | 全部工程被发现 | **3 个（hv_clearance_pcb、live_project、real_nfc_pcb）** ✅ | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 同名嵌套板输出不互相覆盖 | 两个子目录各有同名板 | 输出名唯一 | **True ✅** | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 报告首屏顺序 | 价值速览是第一节，四个数字先于结论卡 | 顺序成立 | **hero 居首=True、数字先于结论=True、四块瓷砖=4** ✅ | `tests/evidence/batch_recursion_and_first_screen.json` |
+| 空判据不再打头 | 报告不以「0 条·无可判定结论」开场 | 该措辞不再出现 | **True ✅** | `tests/evidence/batch_recursion_and_first_screen.json` |
+
+## 上一轮新增（v0.5.4，数字均从证据 JSON 读取）
+
+| 案例 | 目标 | 预期 | 实测 | 证据 |
+|---|---|---|---|---|
+| 零输入容值账本（Moji B07） | 不填设计意图也给出可用数字 | 有账本、带位号与选项 | **+3V3：标称 140.4µF → 有效 42.3µF（30.1%）** ✅ | `tests/evidence/observations.json` |
+| 账本不是新 finding / 新提问 | 只报物理事实 | findings 不增、待确认不增 | **findings 0 / questions 4** ✅ | `tests/evidence/observations.json` |
+| HTML 首屏四项价值 | 状态之外先给风险/观察/待确认/覆盖 | 四项均可见 | **实测风险 / 物理观察 / 待你确认 / 规则覆盖 全在 HTML** ✅ | `tests/evidence/observations.json` |
+
+## 上一轮新增（v0.5.3，数字均从证据 JSON 读取）
+
+| 案例 | 目标 | 预期 | 实测 | 证据 |
+|---|---|---|---|---|
+| 追问收敛（Moji B07） | 一次审查的待确认项可读 | ≤ 6 条 | **53 → 4** ✅ | `tests/evidence/question_consolidation.json` |
 | 推断类规则不进 findings（B08） | R05 仅作人工核对提问 | findings 0 / questions 4 | **4 → 0 findings / 4 questions** ✅ | `tests/evidence/inferred_to_questions.json` |
 | 首屏交付价值 | 状态之外先给风险/待确认/覆盖 | 三项均可见 | **实测风险 / 待你确认 / 规则覆盖 全在 HTML** ✅ | `tests/evidence/inferred_to_questions.json` |
 | R05 误报治理标注 | 先标注后调规则 | 每条有 basis + confidence | **11 条，TP=0 FP=9 N/A=2** | `tests/evidence/labeling.json` |

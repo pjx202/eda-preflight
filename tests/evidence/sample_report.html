@@ -14,6 +14,20 @@ header{background:var(--head);color:#fff;padding:28px 32px 24px}
 header h1{margin:0 0 6px;font-size:22px;letter-spacing:.3px}
 header .sub{color:#aeb6c2;font-size:13px}
 .wrap{max-width:1080px;margin:0 auto;padding:24px 20px 60px}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  box-shadow:var(--shadow);margin:0 0 18px;padding:16px 18px 18px}
+.hero h2{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:10px}
+.hero h2 .tag{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400}
+.hero .lead{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px}
+.tile{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fbfcfd}
+.tile .v{font-size:30px;font-weight:700;line-height:1.12;letter-spacing:-.5px;
+  font-variant-numeric:tabular-nums}
+.tile .v small{font-size:14px;font-weight:600;color:var(--muted);margin-left:2px}
+.tile .k{font-size:13px;font-weight:600;margin-top:3px}
+.tile .d{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.45}
+.tile.hot .v{color:#c92a2a}
+.tile.hot{border-color:#f1c2c2;background:#fff5f5}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
   box-shadow:var(--shadow);margin:0 0 18px;overflow:hidden}
 .card>h2{margin:0;padding:14px 18px;font-size:15px;border-bottom:1px solid var(--line);
@@ -62,10 +76,11 @@ svg{width:100%;height:auto;display:block;background:#fbfcfd;border-radius:8px}
   margin-right:6px;vertical-align:-2px}
 .note{font-size:12.5px;color:var(--muted);margin-top:10px}
 </style></head><body>
-<header><h1>eda-preflight 审查报告 · 多网络铜板（R07 实测 1.27mm）</h1><div class="sub">eda-preflight · 参数级安全裕量审查 · 生成于 2026-12-09 19:05:36 中国标准时间 · 工具 0.5.0 · 规则集 2026-12-09</div></header>
+<header><h1>eda-preflight 审查报告 · 多网络铜板（R07 实测 1.27mm）</h1><div class="sub">eda-preflight · 参数级安全裕量审查 · 生成于 2026-12-09 22:39:17 中国标准时间 · 工具 0.5.5 · 规则集 2026-12-09</div></header>
 <div class="wrap">
+<section class="hero"><h2>本次审查交付了什么<span class="tag">结论状态 findings</span></h2><p class="lead">本次审查在 1 条已核实风险之外，还交付了 0 条物理观察、0 项待确认，覆盖 1/9 条规则。 另有 8 条规则因缺设计意图未评估——未经检验不等于通过。</p><div class="tiles"><div class="tile hot"><div class="v">1<small>条</small></div><div class="k">实测风险</div><div class="d">已核实的判定，逐条附证据</div></div><div class="tile"><div class="v">0<small>条</small></div><div class="k">物理观察</div><div class="d">零输入即可算出的物理事实</div></div><div class="tile"><div class="v">0<small>项</small></div><div class="k">待你确认</div><div class="d">只能由你提供的参数，工具不替你决定</div></div><div class="tile"><div class="v">1/9</div><div class="k">规则覆盖</div><div class="d">已评估的规则；未评估≠通过</div></div></div></section>
 <section class="card"><h2>本次审查覆盖范围<span class="tag">1/9 条规则由工程文件自动评估</span></h2><div class="body"><div class="chips"><span class="chip off">R01 缺设计意图</span><span class="chip off">R02 缺设计意图</span><span class="chip off">R03 缺设计意图</span><span class="chip off">R04 缺设计意图</span><span class="chip off">R05 缺设计意图</span><span class="chip off">R06 缺设计意图</span><span class="chip off">R07 缺设计意图</span><span class="chip on">R08 已评估</span><span class="chip off">R09 缺设计意图</span></div><p class="note">「已评估」表示这条规则所需的证据确实在工程文件里，结论成立；「缺设计意图」表示还缺只能由人提供的参数（目标容值、目标输出电压、工作点等），工具不猜，会在下方明确提问；「无证据」表示工程文件里没有相关对象，按规则约定不作结论——<b>未经检验不等于通过</b>。</p></div></section>
-<section class="card"><h2>审查结论<span class="tag">1 条</span></h2><div class="body"><div class="finding"><div class="fh"><span class="sev" style="background:#c92a2a">CRITICAL</span><span class="rule">R07</span><span>HV_BUS 与 GND 间距不足</span><span class="src" style="margin-left:auto">&lt;netlist+datasheet&gt;</span></div><div class="fb"><div class="kv"><div>置信度</div><div>high</div><pre>{
+<section class="card"><h2>审查结论<span class="tag">1 条已核实风险</span></h2><div class="body"><div class="finding"><div class="fh"><span class="sev" style="background:#c92a2a">CRITICAL</span><span class="rule">R07</span><span>HV_BUS 与 GND 间距不足</span><span class="src" style="margin-left:auto">&lt;netlist+datasheet&gt;</span></div><div class="fb"><div class="kv"><div>置信度</div><div>high</div><pre>{
   &quot;Vdiff&quot;: 310,
   &quot;required_mm&quot;: 2.0,
   &quot;actual_mm&quot;: 1.27,
@@ -95,7 +110,8 @@ svg{width:100%;height:auto;display:block;background:#fbfcfd;border-radius:8px}
       &quot;h&quot;: null
     }
   }
-}</pre><div class="sugg"><b>建议</b>：加大间距至 ≥2.0mm，按 IEC 60664 复核。</div></div></div><p class="note"><b>适用范围声明</b>：本报告为设计辅助检查结果，不构成设计放行依据；不替代 ERC/DRC、可靠性验证与安规认证。规则阈值与依据见 references/rules.md；未评估项不等于通过。使用方对最终设计负责。</p></div></section>
+}</pre><div class="sugg"><b>建议</b>：加大间距至 ≥2.0mm，按 IEC 60664 复核。</div></div></div><p class="note">结论状态：<b>findings</b>。状态是证据门限的表述，不等于报告价值；页面最上方的四项数字才是这份报告实际交付的东西。</p><p class="note"><b>适用范围声明</b>：本报告为设计辅助检查结果，不构成设计放行依据；不替代 ERC/DRC、可靠性验证与安规认证。规则阈值与依据见 references/rules.md；未评估项不等于通过。使用方对最终设计负责。</p></div></section>
+<section class="card"><h2>门禁拦下的结论<span class="tag">1 条</span></h2><div class="body"><table><thead><tr><th>规则</th><th>涉及位号</th><th>拦截原因</th></tr></thead><tbody><tr><td><code>R07</code></td><td>板级（无位号）</td><td>unmeasured: both nets have copper but no cross-net pair measured</td></tr></tbody></table><p class="note">这些结论没有被输出：位号在真实网表里不存在、器件真实类型与声明矛盾、声明与真实连通性冲突；或几何证据未通过门禁（此时为板级规则，无位号）。</p></div></section>
 <section class="card"><h2>PCB 几何与间距实测<span class="tag">板框 5 点 · 板边间距已实测 · 数据源 PCB1.epcb2</span></h2><div class="body"><svg viewBox="0 0 1000 697.5" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PCB copper geometry">
 <polygon points="46.00,651.46 46.00,46.00 954.00,46.00 954.00,651.46 46.00,651.46" fill="#ffffff" stroke="#39424e" stroke-width="2" stroke-linejoin="round"/>
 <path d="M269.35,233.40 L730.65,233.40" fill="none" stroke="#2f9e44" stroke-width="3.84" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
@@ -113,7 +129,7 @@ svg{width:100%;height:auto;display:block;background:#fbfcfd;border-radius:8px}
 <line x1="46.00" y1="674.4614733276884" x2="46.00" y2="684.4614733276884" stroke="#39424e" stroke-width="2.4"/>
 <line x1="121.67" y1="674.4614733276884" x2="121.67" y2="684.4614733276884" stroke="#39424e" stroke-width="2.4"/>
 <text x="83.84" y="670.4614733276884" fill="#39424e" font-size="12" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">5 mm</text>
-</svg><div class="legend"><span><i style="background:#1c7ed6"></i>GND</span><span><i style="background:#e8590c"></i>HV_AUX</span><span><i style="background:#2f9e44"></i>HV_BUS</span></div><h3 style="font-size:13.5px;margin:18px 0 6px">跨网络铜箔间距实测（铜箔边缘对铜箔边缘）</h3><table><thead><tr><th>网络对</th><th>实测间距</th><th>对象类型</th></tr></thead><tbody><tr><td><code>GND</code> ↔ <code>HV_BUS</code></td><td>1.27 mm</td><td>trace / trace</td></tr><tr><td><code>GND</code> ↔ <code>HV_AUX</code></td><td>9.906 mm</td><td>trace / trace</td></tr><tr><td><code>HV_AUX</code> ↔ <code>HV_BUS</code></td><td>11.43 mm</td><td>trace / trace</td></tr></tbody></table><p class="note">图形由 .epcb2 真实几何直接生成。只有连通图建立、且不出现负间距时，铜箔间距才作为实测结论输出；否则整表标注未判定。未经检验不等于通过。</p></div></section>
-<section class="card"><h2>数据来源与本次审查的版本</h2><div class="body"><table><tbody><tr><td>审查输入（网表/几何）</td><td class="mono">&lt;临时目录&gt;\tmpo39fqk9s\html_case\facts.json</td></tr><tr><td>结论文件</td><td class="mono">&lt;临时目录&gt;\tmpo39fqk9s\html_case\report.json</td></tr><tr><td>工具版本</td><td class="mono">eda-preflight 0.5.0</td></tr><tr><td>规则集版本</td><td class="mono">2026-12-09</td></tr><tr><td>规则集是否被覆盖</td><td class="mono">否（使用内置阈值）</td></tr><tr><td>构建提交号</td><td class="mono">a321d37fb3ed</td></tr><tr><td>输入指纹 SHA-256</td><td class="mono">7efa76640a105c09e69bcabf93f7589b098738531c9ea61a3fb3d3a66b676e81</td></tr><tr><td>输入大小 / 文件数</td><td class="mono">116489 字节 / 6 个文件</td></tr><tr><td>报告生成时间</td><td class="mono">2026-12-09T11:05:36.796614+00:00</td></tr><tr><td>引脚级连通网络数</td><td class="mono">0</td></tr><tr><td>引脚-网络接触点</td><td class="mono">0</td></tr><tr><td>PCB 铜网络数（来自 .epcb2）</td><td class="mono">3</td></tr><tr><td>几何证据门禁</td><td class="mono">通过</td></tr></tbody></table><p class="note">所有数字都来自上面的工程文件与真实编辑器；本报告不含任何手工填写的结论。引脚级网络与 PCB 铜网络是两类独立证据：纯 PCB 工程中前者为 0 是正常的，跨网络结论只在铜网络存在且间距无负值时输出。</p><p class="note"><b>适用范围声明</b>：本报告为设计辅助检查结果，不构成设计放行依据；不替代 ERC/DRC、可靠性验证与安规认证。规则阈值与依据见 references/rules.md；未评估项不等于通过。使用方对最终设计负责。</p></div></section>
+</svg><div class="legend"><span><i style="background:#1c7ed6"></i>GND</span><span><i style="background:#e8590c"></i>HV_AUX</span><span><i style="background:#2f9e44"></i>HV_BUS</span></div><h3 style="font-size:13.5px;margin:18px 0 6px">跨网络铜箔间距实测（铜箔边缘对铜箔边缘）</h3><table><thead><tr><th>网络对</th><th>实测间距</th><th>对象类型</th></tr></thead><tbody><tr><td><code>GND</code> ↔ <code>HV_BUS</code></td><td>1.27 mm</td><td>trace / trace</td></tr></tbody></table><p class="note">图形由 .epcb2 真实几何直接生成。只有连通图建立、且不出现负间距时，铜箔间距才作为实测结论输出；否则整表标注未判定。未经检验不等于通过。</p></div></section>
+<section class="card"><h2>数据来源与本次审查的版本</h2><div class="body"><table><tbody><tr><td>审查输入（网表/几何）</td><td class="mono">&lt;临时目录&gt;\tmpr29qc9br\html_case\facts.json</td></tr><tr><td>结论文件</td><td class="mono">&lt;临时目录&gt;\tmpr29qc9br\html_case\report.json</td></tr><tr><td>工具版本</td><td class="mono">eda-preflight 0.5.5</td></tr><tr><td>规则集版本</td><td class="mono">2026-12-09</td></tr><tr><td>规则集是否被覆盖</td><td class="mono">否（使用内置阈值）</td></tr><tr><td>构建提交号</td><td class="mono">bb459c896958</td></tr><tr><td>输入指纹 SHA-256</td><td class="mono">7efa76640a105c09e69bcabf93f7589b098738531c9ea61a3fb3d3a66b676e81</td></tr><tr><td>输入大小 / 文件数</td><td class="mono">116489 字节 / 6 个文件</td></tr><tr><td>报告生成时间</td><td class="mono">2026-12-09T14:39:17.024228+00:00</td></tr><tr><td>引脚级连通网络数</td><td class="mono">0</td></tr><tr><td>引脚-网络接触点</td><td class="mono">0</td></tr><tr><td>PCB 铜网络数（来自 .epcb2）</td><td class="mono">3</td></tr><tr><td>几何证据门禁</td><td class="mono">通过</td></tr></tbody></table><p class="note">所有数字都来自上面的工程文件与真实编辑器；本报告不含任何手工填写的结论。引脚级网络与 PCB 铜网络是两类独立证据：纯 PCB 工程中前者为 0 是正常的，跨网络结论只在铜网络存在且间距无负值时输出。</p><p class="note"><b>适用范围声明</b>：本报告为设计辅助检查结果，不构成设计放行依据；不替代 ERC/DRC、可靠性验证与安规认证。规则阈值与依据见 references/rules.md；未评估项不等于通过。使用方对最终设计负责。</p></div></section>
 <footer>eda-preflight · 规则库与实现见仓库 references/rules.md · 本文件自包含，无外部依赖 · 本报告为设计辅助检查结果，不构成设计放行依据；不替代 ERC/DRC、可靠性验证与安规认证。规则阈值与依据见 references/rules.md；未评估项不等于通过。使用方对最终设计负责。</footer>
 </div></body></html>

@@ -1,0 +1,33 @@
+{
+  "note": "Measured at record time. The nested tree is synthetic but shaped like a real user layout; the fixtures and the HTML are real.",
+  "batch_recursion": {
+    "nested_tree_found": [
+      "projects/NFC板",
+      "projects/Power/power_board.epro2"
+    ],
+    "found_nested_project_folder": true,
+    "found_nested_archive": true,
+    "skipped_noise_dir": true,
+    "descriptor_may_be_named_after_project": true,
+    "fixtures_found": [
+      "hv_clearance_pcb",
+      "live_project",
+      "real_nfc_pcb"
+    ],
+    "fixtures_count": 3
+  },
+  "slug_uniqueness": {
+    "same_name_different_folders_differ": true
+  },
+  "first_screen": {
+    "hero_is_first_section": true,
+    "counts_precede_verdict_card": true,
+    "null_verdict_not_in_html": true,
+    "tiles": 4,
+    "has_all_four_labels": true,
+    "verdict_state": "indeterminate",
+    "observations": 0,
+    "questions": 2
+  },
+  "all_pass": true
+}

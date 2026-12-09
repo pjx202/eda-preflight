@@ -85,6 +85,116 @@ def retention(dielectric: str, ratio: float) -> float:
     return max(table.values()) if table else 1.0
 
 
+def rail_capacitance_budget(caps: list[dict[str, Any]],
+                            nets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Per-DC-rail nominal vs DC-biased effective capacitance.
+
+    This is a PHYSICAL OBSERVATION, not a verdict. No target capacitance is
+    assumed, no threshold is crossed, no finding is emitted: the tool reports
+    what the parts on this very board actually contribute after DC bias and
+    leaves the design decision to the reader. Every number is traceable to
+    real refs and to the active (unmodified) retention rule set.
+
+    Only rails whose voltage is KNOWN from the project (net name, regulator
+    output or user declaration) are budgeted. Capacitors lacking dielectric,
+    rating or DC voltage are skipped and counted, never guessed.
+    """
+    # `declared["nets"]` is a dict keyed by net name after the inferred merge;
+    # callers outside audit() may hand us the inferred list form. Accept both.
+    net_items: list[dict[str, Any]] = []
+    if isinstance(nets, dict):
+        net_items = [dict(spec, net=name) if isinstance(spec, dict) else {"net": name}
+                     for name, spec in nets.items()]
+    else:
+        net_items = [n for n in (nets or []) if isinstance(n, dict)]
+
+    volts: dict[str, float] = {}
+    for n in net_items:
+        name = n.get("net")
+        v = n.get("voltage")
+        if name and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+            volts[str(name)] = float(v)
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    skipped: dict[str, int] = {}
+    for c in caps or []:
+        net = str(c.get("net") or "")
+        if net not in volts:
+            continue
+        cn = cap_f(c.get("value") or c.get("cn") or "")
+        vr = c.get("vrated")
+        vd = c.get("vdc")
+        d = str(c.get("dielectric") or "").lower()
+        if not cn or not vr or vd is None or d not in RETENTION:
+            skipped[net] = skipped.get(net, 0) + 1
+            continue
+        vdc = float(vd)
+        vrated = float(vr)
+        if vrated <= 0 or vdc < 0:
+            skipped[net] = skipped.get(net, 0) + 1
+            continue
+        ratio = vdc / vrated
+        keep = retention(d, ratio)
+        groups.setdefault(net, []).append({
+            "ref": str(c.get("ref") or ""),
+            "dielectric": d,
+            "vrated": vrated,
+            "vdc": vdc,
+            "bias_ratio": round(ratio, 3),
+            "retention": round(keep, 3),
+            "nominal_uF": round(cn * 1e6, 6),
+            "effective_uF": round(cn * keep * 1e6, 6),
+        })
+
+    out: list[dict[str, Any]] = []
+    for net in sorted(groups):
+        items = groups[net]
+        # A one-cap "budget" invites a conclusion from a single data point.
+        if len(items) < 2:
+            continue
+        nominal = round(sum(i["nominal_uF"] for i in items), 6)
+        effective = round(sum(i["effective_uF"] for i in items), 6)
+        pct = round(100.0 * effective / nominal, 1) if nominal else 0.0
+        worst = sorted((i for i in items if i["retention"] < 0.7),
+                       key=lambda i: -i["nominal_uF"] * (1 - i["retention"]))
+        alerts = [{
+            "ref": i["ref"], "nominal_uF": i["nominal_uF"],
+            "effective_uF": i["effective_uF"],
+            "retention": i["retention"], "dielectric": i["dielectric"],
+            "vrated": i["vrated"], "vdc": i["vdc"],
+        } for i in worst]
+        options: list[str] = []
+        if alerts:
+            # Quantify an UPGRADE PATH without picking a part number: assume a
+            # dielectric with >=70% retention at the same bias, which is what
+            # the active table gives X7R at ratio <= 0.5. Labelled an option,
+            # never a finding or a recommendation of a specific component.
+            recovered = round(sum(a["nominal_uF"] * 0.7 for a in alerts)
+                              + (effective - sum(a["effective_uF"] for a in alerts)), 6)
+            refs = "、".join(a["ref"] for a in alerts[:6])
+            more = f" 等 {len(alerts)} 颗" if len(alerts) > 6 else ""
+            options.append(
+                f"选项（非结论）：{refs}{more} 的偏压保持率低于 70%；"
+                f"若在同位置改用偏压保持率≥70% 的介质且耐压≥2×Vdc，"
+                f"本网络有效容值可回升至约 {recovered:g}µF。是否必要取决于你的纹波/瞬态目标。")
+        out.append({
+            "kind": "rail_capacitance_budget",
+            "net": net,
+            "rail_voltage": volts[net],
+            "caps_counted": len(items),
+            "caps_skipped": skipped.get(net, 0),
+            "nominal_uF": nominal,
+            "effective_uF": effective,
+            "retention_pct": pct,
+            "alerts": alerts,
+            "options": options,
+            "basis": "真实网表位号 + 料号介质/耐压 + 网络已知直流电压 + rules.json 降额表（未改动）",
+            "note": "物理观察，不是判定：未假设目标容值，未产生 finding，"
+                    "也不计入待确认。是否够用由设计目标决定。",
+        })
+    return out
+
+
 def _pub_path(p: Any) -> str:
     """Collapse a local absolute path to placeholders before it is published.
 
@@ -346,21 +456,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         declared_req = cap_f(cap.get("required", "")) if cap.get("required") else 0.0
         if not declared_req:
             # Without a stated requirement there is nothing to be SHORT of.
-            # Comparing the effective value against the part's own nominal
-            # would turn every X7R under bias into a "high" finding -- an
-            # invented spec, exactly what this tool refuses to do. The physics
-            # is still reported, as a question instead of a verdict.
-            if keep < 0.8:
-                soft_questions.append({
-                    "rule": "R01", "ref": ref,
-                    "question": ("以下电容在直流偏压下有效容值衰减超过 20%，"
-                                 "请确认各自需要的最小容值"),
-                    "detail": (f"{ref}（{cn * 1e6:.3g}µF {d.upper()} {vr:g}V）"
-                               f"在 {vd:g}V 直流偏压下有效容值约 {eff * 1e6:.2f}µF"
-                               f"（保留 {keep * 100:.0f}%）"),
-                    "why": "直流偏压衰减是物理事实，是否够用取决于设计目标；"
-                           "没有目标值时不下结论",
-                })
+            # The physics is NOT hidden as a "please tell me your target"
+            # question any more: rail_capacitance_budget() reports the same
+            # number as a first-class observation with an explicit upgrade
+            # OPTION, so the reader gets an answer without typing anything.
             continue
         if eff < declared_req * 0.8:
             emit("R01", "high", "high", f"{ref} 直流偏压下有效容值不足", [ref],
@@ -955,6 +1054,11 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                        for s in ("critical", "high", "medium", "low")}},
         "verdict": verdict,
         "findings": findings,
+        # Zero-input physics: nominal vs DC-biased effective capacitance per
+        # known power rail. Observations are NOT findings and NOT questions:
+        # they are numbers the tool can stand behind without design intent.
+        "observations": rail_capacitance_budget(
+            declared.get("capacitors") or [], declared.get("nets") or []),
         "coverage": {
             "rules_total": rules_total,
             "rules_hit": hit,
