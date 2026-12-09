@@ -21,16 +21,23 @@ from typing import Any
 
 from extract import evaluate_geometry_gate
 
+import rules
+import toolmeta
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# The rule set is data, not code: rules.json at the repository root holds the
+# thresholds together with their stated basis, and a company file can replace
+# any of them (`--rules company.json`). Until a company file is applied, this
+# is the built-in set.
+rules.apply_rules()
+
 SEV = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
-RETENTION = {
-    "c0g": {0.2: 0.98, 0.5: 0.97, 0.8: 0.96, 1.0: 0.95},
-    "np0": {0.2: 0.98, 0.5: 0.97, 0.8: 0.96, 1.0: 0.95},
-    "x7r": {0.2: 0.90, 0.5: 0.70, 0.8: 0.40, 1.0: 0.30},
-    "x5r": {0.2: 0.85, 0.5: 0.60, 0.8: 0.30, 1.0: 0.20},
-    "y5v": {0.2: 0.50, 0.5: 0.20, 0.8: 0.08, 1.0: 0.05},
-}
-SURGE_K = {"usb_vbus": 1.5, "motor": 2.0, "relay": 2.0, "ldo": 1.3, "dc_dc": 1.4, "general": 1.2}
+# Backwards-compatible alias. The tables themselves live in rules.json now;
+# this name stays because fix.py and the tests import it.
+RETENTION = rules.TH.get("r01_retention", {})
+SURGE_K = rules.TH.get("r02_surge_k", {})
 
 
 def cap_f(s: str) -> float | None:
@@ -52,7 +59,8 @@ def ohm(s: str) -> float | None:
 
 
 def retention(dielectric: str, ratio: float) -> float:
-    table = RETENTION.get(dielectric.lower(), {})
+    """Conservative DC-bias retention, read from the active rule set."""
+    table = rules.retention_table(dielectric)
     for k in sorted(table):
         if ratio <= k + 1e-9:
             return table[k]
@@ -339,17 +347,20 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         if not role_ok(ref, "capacitor")[0]:
             continue
         net = str(cap.get("net", "")); nt = nets.get(net, {}).get("type", "") or "general"
-        for k in SURGE_K:
+        for k in rules.TH.get("r02_surge_k", {}):
+            if k == "default":
+                continue
             if k in net.lower():
                 nt = k; break
         vr = cap.get("vrated"); vs = cap.get("vdc") or nets.get(net, {}).get("voltage")
         if not vr or vs is None:
             continue
-        need = float(vs) * SURGE_K.get(nt, 1.2)
+        k_surge = rules.surge_k(nt)
+        need = float(vs) * k_surge
         if float(vr) < need:
             emit("R02", "high", "high", f"{ref} 耐压不足以承受浪涌", [ref],
                  {"net": net, "net_type": nt, "Vsteady": vs, "Vrated": vr,
-                  "K_surge": SURGE_K.get(nt, 1.2), "Vrequired": round(need, 2)},
+                  "K_surge": k_surge, "Vrequired": round(need, 2)},
                  f"耐压至少选到 {need:.1f}V。")
 
     for fb in declared.get("feedback_dividers", []):
@@ -360,10 +371,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             continue
         vout = float(vref) * (1 + rt / rb); p = vout ** 2 / (rt + rb)
         pk = str(fb.get("package", "0402")).lower()
-        pr = {"0402": 0.063, "0603": 0.1, "0805": 0.125, "1206": 0.25}.get(pk, 0.1)
+        pr = rules.resistor_power_w(pk)
         pe = max(p * rt / (rt + rb), p * rb / (rt + rb))
         err = abs(vout - float(tgt)) / float(tgt)
-        if err > 0.05 or pe > 0.5 * pr:
+        if err > rules.r03().get("vout_tolerance", 0.05) or pe > rules.r03().get("power_derating", 0.5) * pr:
             emit("R03", "high", "medium", "反馈分压输出偏差或功耗过大", refs,
                  {"refs": refs, "Rtop": rt, "Rbottom": rb, "Vref": vref,
                   "Vout_calc": round(vout, 4), "Vout_target": tgt,
@@ -385,18 +396,20 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             continue
         cs = [c for c in caps if c.get("net") == net]
         issues = []
+        max_uf = float(rules.r04().get("single_cap_max_uf", 10.0))
+        max_dist = float(rules.r04().get("max_distance_mm", 3.0))
         if not cs:
             issues.append("no_decoupling")
-        elif len(cs) == 1 and (cap_f(cs[0].get("value", "")) or 0) > 10e-6:
+        elif len(cs) == 1 and (cap_f(cs[0].get("value", "")) or 0) > max_uf * 1e-6:
             issues.append("no_hf_decoupling")
         for c in cs:
-            if c.get("distance_mm") is not None and float(c["distance_mm"]) > 3:
+            if c.get("distance_mm") is not None and float(c["distance_mm"]) > max_dist:
                 issues.append(f"too_far:{c.get('ref')}")
         if issues:
             emit("R04", "high" if "no_decoupling" in issues else "medium", "medium",
                  f"{ref} 去耦有效性不足", [ref],
                  {"ic": ref, "power_net": net, "caps": [c.get("ref") for c in cs], "issues": issues},
-                 "每个电源脚就近放 100nF（<3mm）。")
+                 f"每个电源脚就近放 100nF（<{max_dist:g}mm）。")
 
     for net, spec in nets.items():
         members = [r for r in spec.get("members", []) if r]
@@ -568,7 +581,7 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             continue
         net_hv = item.get("net_hv") or "HV"
         net_lv = item.get("net_lv") or "LV"
-        req = 0.5 if v <= 150 else 1.0 if v <= 300 else 2.0 if v <= 500 else 4.0
+        req = rules.creepage_mm(v)
 
         # Only copper that actually belongs to one of the two declared nets
         # may serve as the measurement.
@@ -643,15 +656,16 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     # false positive, so we hold the finding and ask instead of asserting a
     # physical violation from a coordinate that cannot be a board feature.
     implausible_edge = (measured_edge_mm is not None and measured_edge_mm < -1.0)
-    if measured_edge_mm is not None and measured_edge_mm < 0.25 and not implausible_edge:
+    edge_min = float(rules.r07().get("board_edge_min_mm", 0.25))
+    if measured_edge_mm is not None and measured_edge_mm < edge_min and not implausible_edge:
         geo_refs = [c.get("ref") for c in facts.get("components", [])][:1]
         emit("R07", "high", "high", "铜箔到板边间距过小（PCB 几何实测）", [],
-             {"actual_mm": measured_edge_mm, "min_mm": 0.25,
+             {"actual_mm": measured_edge_mm, "min_mm": edge_min,
               "measurement_basis": "measured_copper_to_board_outline_from_epcb2",
               "owner_net": edge_owner.get("net", ""),
               "owner_kind": edge_owner.get("kind"),
               "outline_points": outline_pts, "pcb_bytes": geo.get("bytes")},
-             "将铜箔内缩至距板边 ≥0.25mm。", source="<epcb2>")
+             f"将铜箔内缩至距板边 ≥{edge_min:g}mm。", source="<epcb2>")
     elif implausible_edge:
         emit("R07", "medium", "low", "板框与公司坐标可能不匹配，板边间距未判定", [],
              {"reported_edge_mm": measured_edge_mm,
@@ -683,7 +697,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         # "Netlist-style": many labels but almost no wires relative to labels.
         # A single token wire must not mask 30 labels on 1 part.
         label_to_wire = labels / max(wires, 1)
-        if lpc > 3 and (wpc <= 0.5 or label_to_wire >= 5):
+        r08 = rules.r08()
+        if (lpc > r08.get("label_per_component", 3.0)
+                and (wpc <= r08.get("wire_per_component", 0.5)
+                     or label_to_wire >= r08.get("label_to_wire", 5.0))):
             emit("R08", "medium", "high", f"图页 {sheet.get('name')} 疑似网表画法", [],
                  {"sheet": sheet.get("name"), "netlabels": labels, "wires": wires,
                   "parts": parts, "labels_per_part": round(lpc, 2), "wires_per_part": round(wpc, 2)},
@@ -704,9 +721,6 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             return "sop8"
         return None
 
-    pmax_table = {"sot23": 0.25, "sop8": 0.5, "so8": 0.5,
-                  "to252": 1.5, "to220": 2.0, "to247": 50.0}
-
     for mos in declared.get("mosfets", []):
         ref = mos.get("ref")
         if not ref or ref not in real:
@@ -724,11 +738,12 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         # 声明 sot23 / 网表 TO-247 导致 P_max 算错 200 倍的真 bug。
         pk = net_pk or declared_pk or "sot23"
         conflict = bool(declared_pk and net_pk and declared_pk != net_pk)
-        pm = pmax_table.get(pk, 0.25)
+        pm = rules.package_max_w(pk)
         issues = []
-        if p > 0.6 * pm:
+        r09 = rules.r09()
+        if p > r09.get("cond_derating", 0.6) * pm:
             issues.append("power")
-        if vds and float(vds) > 0.8 * float(vr):
+        if vds and float(vds) > r09.get("vds_derating", 0.8) * float(vr):
             issues.append("vds")
         if issues:
             emit("R09", "high", "medium", f"MOS {ref} 功耗或耐压裕量不足", [ref],
@@ -787,9 +802,36 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                 "gated or no rule could be evaluated. It is not a pass.",
     }
 
+    # Which bytes were judged. preflight.py injects the digest of the file the
+    # user actually handed over; when audit.py runs on its own we fall back to
+    # the project path recorded in facts.json. Either way it is a hash of the
+    # input, never a claim that the input was "the current version".
+    _input_block = dict(facts.get("input") or {})
+    if not _input_block.get("sha256"):
+        _pp = (facts.get("project") or {}).get("path")
+        if _pp:
+            _input_block = toolmeta.digest_input(Path(str(_pp)))
+
+    _tool = toolmeta.tool_block(ROOT)
+    _ruleset = rules.meta()
+    _tool["rules_version"] = _ruleset.get("version") or _tool.get("rules_version")
+
     return {
-        "ok": True, "tool": "eda-preflight",
+        "ok": True, "tool": _tool,
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "ruleset": {
+            "version": _ruleset.get("version"),
+            "basis": _ruleset.get("basis"),
+            "overridden": bool(_ruleset.get("overridden")),
+            "overrides": _ruleset.get("overrides") or {},
+            "source": _ruleset.get("source"),
+        },
+        "disclaimer": {
+            "zh": toolmeta.DISCLAIMER,
+            "en": toolmeta.DISCLAIMER_EN,
+            "basis": "references/rules.md",
+        },
+        "input": _input_block,
         "project": {**facts.get("project", {}),
                     "path": _pub_path((facts.get("project") or {}).get("path"))},
         "geometry_gate": ggate,
@@ -826,12 +868,16 @@ def main() -> int:
     ap.add_argument("--declared")
     ap.add_argument("--inferred", help="Optional inferred.json from infer.py (zero-declaration path)")
     ap.add_argument("--topology", help="Optional topology.json from connectivity.py")
+    ap.add_argument("--rules", help="Optional company rule set (JSON) overriding the "
+                                    "built-in thresholds in rules.json")
     ap.add_argument("--out")
     args = ap.parse_args()
     topology = None
     if args.topology and Path(args.topology).exists():
         topology = json.loads(Path(args.topology).read_text(encoding="utf-8"))
     try:
+        if args.rules:
+            rules.apply_rules(args.rules)
         facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
         dec = json.loads(Path(args.declared).read_text(encoding="utf-8")) if args.declared else {}
         inf = json.loads(Path(args.inferred).read_text(encoding="utf-8")) if args.inferred else {}

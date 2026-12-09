@@ -37,7 +37,8 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from audit import RETENTION, audit  # noqa: E402
+import rules  # noqa: E402
+from audit import audit  # noqa: E402
 
 STD_VOLTAGES = [6.3, 10, 16, 25, 35, 50, 63, 100]
 
@@ -50,8 +51,12 @@ def next_std_voltage(v: float) -> float:
 
 
 def retention(dielectric: str, ratio: float) -> float:
-    """The same conservative retention curve the rule uses."""
-    table = RETENTION.get(dielectric.lower(), {})
+    """The same conservative retention curve the rule uses.
+
+    Read from the active rule set, so a company file that changes the
+    derating table changes the suggested fix to exactly the same curve.
+    """
+    table = rules.retention_table(dielectric)
     if not table:
         return 1.0
     for k in sorted(table):
@@ -81,8 +86,7 @@ def best_cap_fix(cn: float | None, req: float | None, vdc: float | None,
     else:
         order = [die]
     for d in order:
-        table = RETENTION.get(d.lower())
-        if not table:
+        if not rules.retention_table(d):
             continue
         for v in STD_VOLTAGES:
             if v <= vdc:
@@ -410,7 +414,17 @@ def main() -> int:
     ap.add_argument("--md", default=None, help="also write a markdown change list")
     ap.add_argument("--apply", action="store_true",
                     help="apply the parameter-level fixes and re-audit")
+    ap.add_argument("--rules", help="Optional company rule set (JSON); must be the "
+                                    "same file the audit used")
     args = ap.parse_args()
+
+    if args.rules:
+        try:
+            rules.apply_rules(args.rules)
+        except (OSError, ValueError) as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False),
+                  file=sys.stderr)
+            return 2
 
     report = json.loads(Path(args.report).read_text(encoding="utf-8"))
     facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))

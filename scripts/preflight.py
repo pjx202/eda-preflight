@@ -34,12 +34,14 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import toolmeta
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 
 # The one environment fact this tool cannot take for granted. A Skill is only a
 # manual: the scripts are run by whatever interpreter the host happens to have.
-MIN_PYTHON = (3, 10)
+MIN_PYTHON = toolmeta.MIN_PYTHON
 
 
 def self_check() -> int:
@@ -112,6 +114,9 @@ def main() -> int:
                          "never inside the project)")
     ap.add_argument("--declared", help="optional declaration JSON (optional!)")
     ap.add_argument("--library", help="optional library.json from library_lookup.py")
+    ap.add_argument("--rules", help="optional company rule set (JSON) overriding the "
+                                    "built-in thresholds in rules.json; the report "
+                                    "records the version and whether it was overridden")
     ap.add_argument("--html", action="store_true", help="also render the HTML report")
     ap.add_argument("--html-out", default=None)
     ap.add_argument("--title", default=None)
@@ -120,10 +125,18 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true",
                     help="apply the parameter-level fixes and re-audit (needs --fix)")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--version", action="store_true",
+                    help="print tool version, rule-set version and build commit, then exit")
     args = ap.parse_args()
 
     if args.self_check:
         return self_check()
+    if args.version:
+        print(json.dumps({"tool": toolmeta.tool_block(ROOT),
+                          "python": sys.version.split()[0],
+                          "requires": f"{toolmeta.MIN_PYTHON[0]}.{toolmeta.MIN_PYTHON[1]}+"},
+                         ensure_ascii=False, indent=2))
+        return 0
     if not args.project:
         ap.error("a project path is required (or pass --self-check to test the environment)")
 
@@ -133,6 +146,17 @@ def main() -> int:
                          ensure_ascii=False), file=sys.stderr)
         return 2
 
+    # Hash the input the user handed over BEFORE anything is unpacked or
+    # rewritten. This is the number an auditor can check their own copy against.
+    input_digest = toolmeta.digest_input(given)
+
+    # A missing threshold file must not be silently ignored: the report would
+    # then claim a company standard it never applied.
+    if args.rules and not Path(args.rules).exists():
+        print(json.dumps({"ok": False,
+                          "error": f"找不到阈值文件：{args.rules}"},
+                         ensure_ascii=False), file=sys.stderr)
+        return 2
     temp_ctx: tempfile.TemporaryDirectory[str] | None = None
     source_archive: Path | None = None
     if given.is_file() and given.suffix.lower() == ".epro2":
@@ -173,6 +197,18 @@ def main() -> int:
     log.append({"stage": "extract", "ok": ok, "detail": detail, "error": err})
     if not ok:
         print(json.dumps({"ok": False, "stage": "extract", "error": err},
+                         ensure_ascii=False), file=sys.stderr)
+        return 2
+
+    # Stamp the input fingerprint into facts.json so that audit.py and the HTML
+    # report both carry it: "which bytes were judged" belongs in the report.
+    try:
+        _fx = json.loads(facts.read_text(encoding="utf-8"))
+        _fx["input"] = input_digest
+        facts.write_text(json.dumps(_fx, ensure_ascii=False), encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        print(json.dumps({"ok": False, "stage": "extract",
+                          "error": f"无法把输入指纹写入 facts.json：{exc}"},
                          ensure_ascii=False), file=sys.stderr)
         return 2
 
@@ -225,6 +261,8 @@ def main() -> int:
                  "--inferred", str(inferred), "--topology", str(topo)]
     if args.declared and Path(args.declared).exists():
         audit_cmd += ["--declared", str(args.declared)]
+    if args.rules:
+        audit_cmd += ["--rules", str(args.rules)]
     audit_cmd += ["--out", str(report)]
     ok, detail, err = stage("audit", audit_cmd)
     log.append({"stage": "audit", "ok": ok, "detail": detail, "error": err})
@@ -260,6 +298,8 @@ def main() -> int:
                    "--out", str(fixes_path), "--md", str(fixes_md)]
         if args.declared and Path(args.declared).exists():
             fix_cmd += ["--declared", str(args.declared)]
+        if args.rules:
+            fix_cmd += ["--rules", str(args.rules)]
         if args.apply:
             fix_cmd += ["--apply"]
         ok, detail, err = stage("fix", fix_cmd)
@@ -286,9 +326,11 @@ def main() -> int:
 
     payload = {
         "ok": True,
+        "tool": toolmeta.tool_block(ROOT),
         "project": str(project),
         "source_archive": str(source_archive) if source_archive else None,
         "out_dir": str(out_dir),
+        "input": input_digest,
         "findings": rep.get("summary", {}),
         "rules_hit": (rep.get("coverage") or {}).get("rules_hit", []),
         "rules_automatically_evaluable": (rep.get("coverage") or {}).get(
@@ -307,7 +349,48 @@ def main() -> int:
         "log": log,
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
+    _print_human_summary(payload, rep, out_dir, html_path, fixes_path, input_digest)
     return 1 if (rep.get("summary") or {}).get("total") else 0
+
+
+def _print_human_summary(payload: dict[str, Any], rep: dict[str, Any],
+                          out_dir: Path, html_path: Path | None,
+                          fixes_path: Path | None, inp: dict[str, Any]) -> None:
+    """The part a human actually reads.
+
+    stdout stays machine-readable JSON; this goes to stderr so that whoever ran
+    the command sees, without scrolling, what was judged, where the report is,
+    and that the fingerprint of the input is on the record.
+    """
+    verdict = rep.get("verdict") or {}
+    state = verdict.get("state")
+    total = (rep.get("summary") or {}).get("total") or 0
+    if state == "findings":
+        head = f"发现 {total} 条风险"
+    elif state == "clear":
+        head = "九条规则全部评估过且未命中（clear）"
+    else:
+        head = f"证据不足，未判定（indeterminate，{total} 条 finding）——不是「没问题」"
+    auto = (rep.get("coverage") or {}).get("rules_automatically_evaluable") or []
+    questions = len(rep.get("questions") or [])
+    sha = (inp or {}).get("sha256")
+    lines = [
+        "",
+        "─" * 68,
+        f"审查完成：{head}",
+        f"  可评估规则  {len(auto)}/9"
+        + (f"（{' '.join(auto)}）" if auto else ""),
+        f"  待确认问题  {questions}",
+        f"  报告(HTML)  {html_path}" if html_path else "  报告(HTML)  未生成（加 --html）",
+        f"  改版清单    {fixes_path}" if fixes_path else "  改版清单    未生成（加 --fix）",
+        f"  输入指纹    sha256:{sha[:16]}…（{(inp or {}).get('bytes', 0)} 字节）"
+        if sha else "  输入指纹    未计算",
+        f"  工具版本    {payload.get('tool', {}).get('version')} · "
+        f"规则集 {payload.get('tool', {}).get('rules_version')}",
+        "─" * 68,
+        "",
+    ]
+    print("\n".join(lines), file=sys.stderr)
 
 
 if __name__ == "__main__":

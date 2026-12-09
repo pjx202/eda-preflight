@@ -345,8 +345,14 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     parts.append(f"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
     parts.append(f"<title>{esc(title)}</title><style>{CSS}</style></head><body>")
     ts = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+    _tool = report.get("tool") or {}
+    if isinstance(_tool, str):
+        _tool = {"name": _tool}
     parts.append(f'<header><h1>{esc(title)}</h1>'
-                 f'<div class="sub">eda-preflight · 参数级安全裕量审查 · 生成于 {esc(ts)}</div></header>')
+                 f'<div class="sub">eda-preflight · 参数级安全裕量审查 · 生成于 {esc(ts)}'
+                 f' · 工具 {esc(str(_tool.get("version") or "未知"))}'
+                 f' · 规则集 {esc(str(_tool.get("rules_version") or "未知"))}'
+                 f'</div></header>')
     parts.append('<div class="wrap">')
 
     # ---------- coverage ----------
@@ -458,6 +464,9 @@ def render(facts: dict[str, Any], report: dict[str, Any],
         body = ('<p class="empty">本次审查没有发现风险项。'
                 '注意：这只覆盖上面「已评估」的规则，未评估的规则不等于通过。</p>')
         verdict_tag = f"{len(findings)} 条"
+    body += ('<p class="note"><b>适用范围声明</b>：'
+             + esc((report.get("disclaimer") or {}).get("zh") or "")
+             + '</p>')
     parts.append(f'<section class="card"><h2>审查结论'
                  f'<span class="tag">{verdict_tag}</span></h2>'
                  f'<div class="body">{body}</div></section>')
@@ -516,9 +525,24 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     nets = topology.get("nets") or {}
     gate_word = {"trusted": "通过", "unmeasured": "未通过（结论已保留为未判定）",
                  "no_geometry": "无几何"}.get(ggate.get("status"), "未知")
+    tool = report.get("tool") or {}
+    if isinstance(tool, str):          # older reports carried only a name
+        tool = {"name": tool}
+    inp = report.get("input") or {}
+    ruleset = report.get("ruleset") or {}
     prov = [
         ("审查输入（网表/几何）", display_path(facts_path)),
         ("结论文件", display_path(report_path)),
+        ("工具版本", f"{tool.get('name', 'eda-preflight')} {tool.get('version', '未知')}"),
+        ("规则集版本", str(ruleset.get("version") or tool.get("rules_version") or "未知")),
+        ("规则集是否被覆盖", "否（使用内置阈值）" if not ruleset.get("overridden")
+         else "是（企业自定义阈值，详见 ruleset.overrides）"),
+        ("构建提交号", str(tool.get("commit") or tool.get("commit_note") or "未知")),
+        ("输入指纹 SHA-256", (str(inp.get("sha256")) if inp.get("sha256")
+                              else "未计算（输入不可读）")),
+        ("输入大小 / 文件数", f"{inp.get('bytes', 0)} 字节 / {inp.get('files', 0)} 个文件"
+         if inp else "未知"),
+        ("报告生成时间", str(report.get("generated_at") or "未知")),
         ("引脚级连通网络数", f"{len(nets)}"),
         ("引脚-网络接触点", f"{len(topology.get('pin_contacts') or [])}"),
         ("PCB 铜网络数（来自 .epcb2）", f"{ggate.get('pcb_copper_nets', 0)}"),
@@ -526,15 +550,19 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     ]
     rows = "".join(f"<tr><td>{esc(k)}</td><td class=\"mono\">{esc(v)}</td></tr>"
                    for k, v in prov)
-    parts.append('<section class="card"><h2>数据来源</h2><div class="body">'
+    disclaimer = (report.get("disclaimer") or {}).get("zh") or ""
+    parts.append('<section class="card"><h2>数据来源与本次审查的版本</h2><div class="body">'
                  f'<table><tbody>{rows}</tbody></table>'
                  '<p class="note">所有数字都来自上面的工程文件与真实编辑器；'
                  '本报告不含任何手工填写的结论。引脚级网络与 PCB 铜网络是两类'
                  '独立证据：纯 PCB 工程中前者为 0 是正常的，跨网络结论只在'
-                 '铜网络存在且间距无负值时输出。</p></div></section>')
+                 '铜网络存在且间距无负值时输出。</p>'
+                 f'<p class="note"><b>适用范围声明</b>：{esc(disclaimer)}</p>'
+                 '</div></section>')
 
     parts.append('<footer>eda-preflight · 规则库与实现见仓库 references/rules.md '
-                 '· 本文件自包含，无外部依赖</footer>')
+                 '· 本文件自包含，无外部依赖 · '
+                 + esc(disclaimer) + '</footer>')
     parts.append("</div></body></html>")
     return "\n".join(parts)
 
