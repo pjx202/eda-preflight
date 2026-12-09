@@ -747,9 +747,71 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         return best - extra, pa, pb
 
     # ---- Cross-network clearance, measured BETWEEN two named nets ----------
+    #
+    # PERFORMANCE (2026-12-09): real boards carry thousands of PAD/VIA/LINE
+    # objects (one MoH618 board has 1920+1180+8304). The old all-pairs loop
+    # did n*(n-1)/2 ~ 60M exact segment-segment calculations and timed out
+    # even at 300 s. Copper clearance is a LOCAL property: two objects can
+    # only be each other's nearest cross-net neighbour if their bounding
+    # boxes are close. We bucket objects into a uniform grid and compare
+    # only objects in the same or immediately neighbouring cells.
+    #
+    # This is a *candidate filter*, not an approximation of the measurement:
+    # every surviving pair still goes through the unchanged exact _gap().
+    # The filter is conservative — a cell is CELL_MIL wide and we scan a
+    # 3x3 neighbourhood, so any pair whose geometry could be closer than
+    # CELL_MIL is retained. Objects with no usable geometry fall back to
+    # the old all-pairs path so nothing is silently dropped.
+    CELL_MIL = 50.0
+
+    def _obj_bbox(c: dict[str, Any]) -> tuple[float, float, float, float] | None:
+        xs: list[float] = []
+        ys: list[float] = []
+        for s in c["segs"]:
+            xs.extend((s[0], s[2]))
+            ys.extend((s[1], s[3]))
+        if not xs:
+            return None
+        pad = 0.0 if c.get("edge_segs") else c.get("half_width", 0.0) or 0.0
+        return (min(xs) - pad, min(ys) - pad,
+                max(xs) + pad, max(ys) + pad)
+
+    boxes = [_obj_bbox(c) for c in copper]
+    grid: dict[tuple[int, int], list[int]] = {}
+    for idx, box in enumerate(boxes):
+        if box is None:
+            continue
+        x0, y0, x1, y1 = box
+        gx0, gy0 = math.floor(x0 / CELL_MIL), math.floor(y0 / CELL_MIL)
+        gx1, gy1 = math.floor(x1 / CELL_MIL), math.floor(y1 / CELL_MIL)
+        for gx in range(gx0, gx1 + 1):
+            for gy in range(gy0, gy1 + 1):
+                grid.setdefault((gx, gy), []).append(idx)
+
+    def _candidate_indices():
+        seen: set[tuple[int, int]] = set()
+        for (gx, gy), members in grid.items():
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for i in members:
+                        for j in grid.get((gx + dx, gy + dy), ()):
+                            if j <= i:
+                                continue
+                            pair = (i, j)
+                            if pair not in seen:
+                                seen.add(pair)
+                                yield i, j
+        # Objects whose geometry could not be boxed still get the exact test.
+        orphan = [i for i, b in enumerate(boxes) if b is None]
+        for pos, i in enumerate(orphan):
+            for j in orphan[pos + 1:]:
+                yield i, j
+            for j in range(len(copper)):
+                if boxes[j] is not None:
+                    yield min(i, j), max(i, j)
+
     pairs: list[dict[str, Any]] = []
-    for i in range(len(copper)):
-        for j in range(i + 1, len(copper)):
+    for i, j in _candidate_indices():
             a, b = copper[i], copper[j]
             if not a["net"] or not b["net"] or a["net"] == b["net"]:
                 continue
@@ -757,6 +819,15 @@ def extract_pcb(path: Path) -> dict[str, Any]:
             if (la is not None and lb is not None and la != lb
                     and a["kind"] != "via" and b["kind"] != "via"):
                 continue
+            # A second, exact bbox pre-filter: grid cells are coarse; reject
+            # pairs whose boxes are farther apart than CELL_MIL before doing
+            # the expensive segment math. Distance between axis-aligned boxes.
+            ba, bb = boxes[i], boxes[j]
+            if ba is not None and bb is not None:
+                dx = max(ba[0] - bb[2], bb[0] - ba[2], 0.0)
+                dy = max(ba[1] - bb[3], bb[1] - ba[3], 0.0)
+                if dx > CELL_MIL or dy > CELL_MIL:
+                    continue
             edge_mil, pa, pb = _gap(a, b)
             if edge_mil is None:
                 continue

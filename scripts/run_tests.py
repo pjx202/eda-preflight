@@ -1026,6 +1026,30 @@ def test_plus_prefixed_rails_are_power_rails() -> None:
           not bad and not good, {"missed": bad, "false_positive": good})
 
 
+def test_i2c_fallback_does_not_read_sclk_as_scl() -> None:
+    """SCLK is an I2S/audio bit clock, not I2C SCL; SCL1 still is I2C."""
+    from audit import fallback_signal_kind
+    i2c = [n for n in ("SCL", "SDA", "SCL1", "SDA2", "I2C_SCL",
+                       "TP_SCL_3V3", "OLED_SDA")
+           if fallback_signal_kind(n) != "i2c"]
+    fake = [n for n in ("SCLK", "SCLKO", "DSCL")
+            if fallback_signal_kind(n) is not None]
+    check("SCLK 不再被当成 I2C SCL（SCL1 仍是），不凭空报缺上拉",
+          not i2c and not fake, {"missed_i2c": i2c, "false_signal": fake})
+
+
+def test_decoupling_rail_is_never_ground() -> None:
+    """R04 must test caps on a supply rail, never on GND itself."""
+    from infer import choose_decoupling_rail
+    bad = [choose_decoupling_rail(["GND", "GND", "3.3V"]),
+           choose_decoupling_rail(["DGND", "AGND"])]
+    good = [choose_decoupling_rail(["3.3V", "GND"]),
+            choose_decoupling_rail(["GND", "+5V"])]
+    check("去耦电源轨不会选中 GND（选不到就留空，不编 no_decoupling）",
+          bad == ["3.3V", None] and good == ["3.3V", "+5V"],
+          {"picked": bad, "expected_supply": good})
+
+
 def test_runtime_prerequisite_is_declared_and_enforced() -> None:
     """A Skill is a manual, not a runtime: it must name the interpreter it needs.
 
@@ -1109,6 +1133,8 @@ def main() -> int:
                test_record_ids_are_scoped_per_document,
                test_symbol_pins_are_placed_with_rotation,
                test_plus_prefixed_rails_are_power_rails,
+               test_i2c_fallback_does_not_read_sclk_as_scl,
+               test_decoupling_rail_is_never_ground,
                test_runtime_prerequisite_is_declared_and_enforced):
         try:
             fn()

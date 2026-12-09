@@ -414,6 +414,20 @@ def is_ground(net: str) -> bool:
     return bool(re.match(r"^(?:GND|AGND|DGND|PGND|SGND|VSS|0V)$", net or "", re.I))
 
 
+def choose_decoupling_rail(power_nets: list[str]) -> str | None:
+    """Pick the SUPPLY rail to check decoupling against.
+
+    Never return a ground net: a decoupling cap connects a rail to ground,
+    so "no caps on GND" is a meaningless statement. When only grounds were
+    found, return None so R04 stays unevaluated instead of emitting a
+    finding built from missing evidence.
+    """
+    for net in power_nets or []:
+        if net and not is_ground(net):
+            return net
+    return None
+
+
 def is_power_rail(net: str) -> bool:
     # The leading '+' is NOT optional in practice: "+3V3", "+5V" and "+1V2" are
     # the most common rail names in EasyEDA/KiCad schematics, and the previous
@@ -889,10 +903,18 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                     power_nets.append(pc["net"])
         item = {"ref": ref, "power_pins": power_pins, "power_nets": power_nets,
                 "source": "<netlist+schematic-geometry>"}
-        if power_nets:
-            item["power_net"] = power_nets[0]
-            same_net_caps = [c["ref"] for c in capacitors if c.get("net") == power_nets[0]]
-            item["decoupling_candidates"] = same_net_caps
+        # A decoupling capacitor sits between a SUPPLY rail and ground. Picking
+        # the first power pin (pin 19 = GND on many MCUs) made R04 compare caps
+        # against GND itself and invent "no_decoupling" on a healthy board.
+        # Prefer a non-ground rail; if the only rails found are grounds, leave
+        # power_net empty so R04 stays unevaluated instead of emitting a lie.
+        chosen = choose_decoupling_rail(power_nets)
+        if chosen is not None:
+            item["power_net"] = chosen
+            item["decoupling_candidates"] = [
+                c["ref"] for c in capacitors if c.get("net") == chosen]
+        elif power_nets:
+            item["ground_only_rails"] = sorted(set(power_nets))
         ics.append(item)
 
     # ---- Feedback divider topology + L4 operating point -------------------

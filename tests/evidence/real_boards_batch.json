@@ -1,0 +1,839 @@
+{
+  "generated_at": "2026-12-09T11:40:42.717575+00:00",
+  "source": "嘉立创开源平台星火计划公开工程，用户本地下载",
+  "tool_version": "0.5.1",
+  "rules_version": "2026-12-09",
+  "interpreter": {
+    "name": "eda-preflight",
+    "version": "0.5.1",
+    "rules_version": "2026-12-09",
+    "commit": "969c14c4f0e3",
+    "commit_note": "构建该报告的提交号"
+  },
+  "summary": {
+    "total_boards": 20,
+    "indeterminate": 7,
+    "with_findings": 13,
+    "total_findings": 31,
+    "timeouts": 0,
+    "note": "0 finding 不等于通过：全部报告均为 clear/indeterminate/findings 三态之一；本批次没有任何一块判为 clear（即九条全评估且未命中）。"
+  },
+  "boards": [
+    {
+      "id": "B01",
+      "archive": "P 低成本桌面级多模态具身智能开发平台_2026-12-08.epro2",
+      "sha256": "f715109afd46490c5a8a00b7e6c494a1c5bdc4cf67653e89ff446db2c8ed7f80",
+      "bytes": 2424933,
+      "tool_version": "0.5.0",
+      "rules_version": "2026-12-09",
+      "components": 30,
+      "nets": 23,
+      "pin_contacts": 127,
+      "verdict": "indeterminate",
+      "evaluable_rules": 4,
+      "findings_total": 0,
+      "findings": [],
+      "questions": 4,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B02",
+      "archive": "ProPrj_200W超低纹波可调数字电源-LRP3212_2026-12-09.epro2",
+      "sha256": "82f9266ffce3fbfc7a4db4cd18c2f1bcc612b2fdc38bf845932eb9135a7afd43",
+      "bytes": 6283717,
+      "tool_version": "0.5.0",
+      "rules_version": "2026-12-09",
+      "components": 140,
+      "nets": 17,
+      "pin_contacts": 1266,
+      "verdict": "findings",
+      "evaluable_rules": 5,
+      "findings_total": 1,
+      "findings": [
+        {
+          "rule": "R04",
+          "severity": "high",
+          "title": "U3 去耦有效性不足",
+          "evidence": {
+            "ic": "U3",
+            "power_net": "A3.3V",
+            "caps": [],
+            "issues": [
+              "no_decoupling"
+            ]
+          }
+        }
+      ],
+      "questions": 134,
+      "geometry_gate": "unmeasured"
+    },
+    {
+      "id": "B03",
+      "archive": "ProPrj_BLE+UART迷你串口调试器_2026-12-09.epro2",
+      "sha256": "44d4872c094be47537526db4076dae8631dd79513db0193c6b0c377ae14e44b6",
+      "bytes": 1143826,
+      "tool_version": "0.5.0",
+      "rules_version": "2026-12-09",
+      "components": 101,
+      "nets": 30,
+      "pin_contacts": 322,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 2,
+      "findings": [
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 SCL 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "SCL",
+            "signal_type": "i2c",
+            "members": [
+              "FPC1",
+              "U1"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 SDA 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "SDA",
+            "signal_type": "i2c",
+            "members": [
+              "FPC1",
+              "U1"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        }
+      ],
+      "questions": 35,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B04",
+      "archive": "ProPrj_ESP32S3多功能SWDJTAG调试器_2026-12-09.epro2",
+      "sha256": "27c8770e07107d26d4a85febad00736a3f85253de64ca7a9c894e7d38dc452f6",
+      "bytes": 1947138,
+      "tool_version": "0.5.0",
+      "rules_version": "2026-12-09",
+      "components": 30,
+      "nets": 31,
+      "pin_contacts": 129,
+      "verdict": "indeterminate",
+      "evaluable_rules": 5,
+      "findings_total": 0,
+      "findings": [],
+      "questions": 15,
+      "geometry_gate": "unmeasured"
+    },
+    {
+      "id": "B05",
+      "archive": "ProPrj_FOC力反馈方向盘手柄，带挡杆_2026-12-09.epro2",
+      "sha256": "1edb8811b4b5bf7e73b0ba8d27eed09a82091f399fb45549ae0ab22af4719b91",
+      "bytes": 3959652,
+      "tool_version": "0.5.0",
+      "rules_version": "2026-12-09",
+      "components": 106,
+      "nets": 86,
+      "pin_contacts": 1030,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 2,
+      "findings": [
+        {
+          "rule": "R07",
+          "severity": "high",
+          "title": "铜箔到板边间距过小（PCB 几何实测）",
+          "evidence": {
+            "actual_mm": -0.192,
+            "min_mm": 0.25,
+            "measurement_basis": "measured_copper_to_board_outline_from_epcb2",
+            "owner_net": "GND",
+            "owner_kind": "via",
+            "outline_points": 13,
+            "pcb_bytes": 4075976
+          }
+        },
+        {
+          "rule": "R06",
+          "severity": "medium",
+          "title": "电源域 AGND/GND 经 C16 连接未在 BOM 标注",
+          "evidence": {
+            "domain_a": "AGND",
+            "domain_b": "GND",
+            "via": "C16",
+            "connection": "series_element",
+            "members": [
+              "C16",
+              "L2",
+              "U1",
+              "U3",
+              "U4",
+              "U6",
+              "U9"
+            ]
+          }
+        }
+      ],
+      "questions": 56,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B06",
+      "archive": "ProPrj_MoH618 我把 AI Agent 装进了一个 3 英寸盒子_2026-12-09.epro2",
+      "sha256": "b5a7067a7a795279bde43b71d63ee7756b96da22254df40498b279f79019d373",
+      "bytes": 2171566,
+      "tool_version": "0.5.0",
+      "rules_version": "2026-12-09",
+      "components": 241,
+      "nets": 160,
+      "pin_contacts": 1218,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 2,
+      "findings": [
+        {
+          "rule": "R04",
+          "severity": "high",
+          "title": "U11 去耦有效性不足",
+          "evidence": {
+            "ic": "U11",
+            "power_net": "VSW_5V",
+            "caps": [],
+            "issues": [
+              "no_decoupling"
+            ]
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 RESET_ 缺少确定电平（reset）",
+          "evidence": {
+            "net": "RESET_",
+            "signal_type": "reset",
+            "members": [
+              "CN2",
+              "SW3",
+              "U19"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        }
+      ],
+      "questions": 64,
+      "geometry_gate": "unmeasured"
+    },
+    {
+      "id": "B07",
+      "archive": "ProPrj_Moji 2.0 小智AI桌面机器人 5G Wi-Fi 长续航_2026-12-09.epro2",
+      "sha256": "6670edf330edb2cf101bd098fdfe94d08257d38aaf0fb40baf838859b17a2d62",
+      "bytes": 1987064,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 89,
+      "nets": 57,
+      "pin_contacts": 292,
+      "verdict": "indeterminate",
+      "evaluable_rules": 5,
+      "findings_total": 0,
+      "findings": [],
+      "questions": 53,
+      "geometry_gate": "unmeasured"
+    },
+    {
+      "id": "B08",
+      "archive": "ProPrj_Pocket-KVM  泰山派6寸掌上运维终端_2026-12-09.epro2",
+      "sha256": "f5b2db5d60de41b4ef07ff5ed56adbecb2d5ea72b07015493ce4abb9cafdeb8b",
+      "bytes": 1249203,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 76,
+      "nets": 98,
+      "pin_contacts": 487,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 4,
+      "findings": [
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 I2C_SCL 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "I2C_SCL",
+            "signal_type": "i2c",
+            "members": [
+              "FPC4",
+              "U4"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 I2C_SDA 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "I2C_SDA",
+            "signal_type": "i2c",
+            "members": [
+              "FPC4",
+              "U4"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 TP_SCL_3V3 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "TP_SCL_3V3",
+            "signal_type": "i2c",
+            "members": [
+              "Q1",
+              "U4"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 TP_SDA_3V3 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "TP_SDA_3V3",
+            "signal_type": "i2c",
+            "members": [
+              "Q2",
+              "U4"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        }
+      ],
+      "questions": 10,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B09",
+      "archive": "ProPrj_Power Ultra 高精度迷你数控电源_2026-12-09.epro2",
+      "sha256": "69f6d3ed4ab10eab015b8ab6689478778bb0ee83da1a0231ab8af67aa310dab0",
+      "bytes": 1506431,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 124,
+      "nets": 72,
+      "pin_contacts": 541,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 2,
+      "findings": [
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 LCD_SCL 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "LCD_SCL",
+            "signal_type": "i2c",
+            "members": [
+              "U62"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 LCD_SDA 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "LCD_SDA",
+            "signal_type": "i2c",
+            "members": [
+              "U62"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        }
+      ],
+      "questions": 106,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B10",
+      "archive": "ProPrj_PowerPico：便携uA级电流功耗计，可调PD诱骗电源！_2026-12-09.epro2",
+      "sha256": "02e177d4e6aecb5d7553eb3ba8af02ee3e32942f610c04ce7ccd5b33b0bb0cc3",
+      "bytes": 1838938,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 132,
+      "nets": 63,
+      "pin_contacts": 464,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 1,
+      "findings": [
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 CC_EN 缺少确定电平（reset）",
+          "evidence": {
+            "net": "CC_EN",
+            "signal_type": "reset",
+            "members": [
+              "U19",
+              "U7"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        }
+      ],
+      "questions": 61,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B11",
+      "archive": "ProPrj_STM32智能桌面宠物_2026-01-02.epro2",
+      "sha256": "5cbeeaaa8abe25dca5650f97e8fdcc8fdf1d00a8b700353c173cd573fdac6cab",
+      "bytes": 1784429,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 55,
+      "nets": 56,
+      "pin_contacts": 784,
+      "verdict": "findings",
+      "evaluable_rules": 5,
+      "findings_total": 2,
+      "findings": [
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 NRST 缺少确定电平（reset）",
+          "evidence": {
+            "net": "NRST",
+            "signal_type": "reset",
+            "members": [
+              "H14",
+              "H15",
+              "U1"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R07",
+          "severity": "high",
+          "title": "铜箔到板边间距过小（PCB 几何实测）",
+          "evidence": {
+            "actual_mm": 0.155,
+            "min_mm": 0.25,
+            "measurement_basis": "measured_copper_to_board_outline_from_epcb2",
+            "owner_net": "GND",
+            "owner_kind": "pad",
+            "outline_points": 4,
+            "pcb_bytes": 4725856
+          }
+        }
+      ],
+      "questions": 21,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B12",
+      "archive": "ProPrj_STM32空心杯四轴飞行器无人机_2026-12-09.epro2",
+      "sha256": "24caf73b7dd93827089fdb5c5b8b2d9be488c669c4095322400e97a84b6e5ce2",
+      "bytes": 2438072,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 123,
+      "nets": 53,
+      "pin_contacts": 660,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 3,
+      "findings": [
+        {
+          "rule": "R04",
+          "severity": "high",
+          "title": "U4 去耦有效性不足",
+          "evidence": {
+            "ic": "U4",
+            "power_net": "ADCRY",
+            "caps": [],
+            "issues": [
+              "no_decoupling"
+            ]
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 OLED_SCL 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "OLED_SCL",
+            "signal_type": "i2c",
+            "members": [
+              "P3",
+              "U1",
+              "U19"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 OLED_SDA 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "OLED_SDA",
+            "signal_type": "i2c",
+            "members": [
+              "P3",
+              "U1",
+              "U19"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        }
+      ],
+      "questions": 56,
+      "geometry_gate": "unmeasured"
+    },
+    {
+      "id": "B13",
+      "archive": "ProPrj_XM_POWER_KIT 数控电源+示波器+万用表+信号源四合一_2026-12-09.epro2",
+      "sha256": "5239024592abe1ce422e793f3e786a307a90679c02549ddadc9b2579ab2f39a6",
+      "bytes": 8328220,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 385,
+      "nets": 131,
+      "pin_contacts": 1481,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 1,
+      "findings": [
+        {
+          "rule": "R06",
+          "severity": "medium",
+          "title": "电源域 DGND/GND 经 FPC1 连接未在 BOM 标注",
+          "evidence": {
+            "domain_a": "DGND",
+            "domain_b": "GND",
+            "via": "FPC1",
+            "connection": "series_element",
+            "members": [
+              "FPC1",
+              "R138",
+              "U32",
+              "U38",
+              "USB1"
+            ]
+          }
+        }
+      ],
+      "questions": 140,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B14",
+      "archive": "ProPrj_【星火计划】ProtoBlade调试终端_2026-12-08.epro2",
+      "sha256": "df8abb86210de90595795747fb70bb7c9b657df8a5f2e5c639ec50e50a3942c9",
+      "bytes": 3332115,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 253,
+      "nets": 120,
+      "pin_contacts": 1293,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 1,
+      "findings": [
+        {
+          "rule": "R04",
+          "severity": "high",
+          "title": "U1 去耦有效性不足",
+          "evidence": {
+            "ic": "U1",
+            "power_net": "VCC",
+            "caps": [],
+            "issues": [
+              "no_decoupling"
+            ]
+          }
+        }
+      ],
+      "questions": 46,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B15",
+      "archive": "ProPrj_【立创开发板】追问•具身AI六轴机械臂_2026-12-09.epro2",
+      "sha256": "e0bffe4988f6c01c3de67be35fe03a15bcc3a0e4c5605e4de2af93d790f40e82",
+      "bytes": 11984627,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 338,
+      "nets": 374,
+      "pin_contacts": 4937,
+      "verdict": "findings",
+      "evaluable_rules": 5,
+      "findings_total": 5,
+      "findings": [
+        {
+          "rule": "R04",
+          "severity": "high",
+          "title": "U4 去耦有效性不足",
+          "evidence": {
+            "ic": "U4",
+            "power_net": "OUTA+",
+            "caps": [],
+            "issues": [
+              "no_decoupling"
+            ]
+          }
+        },
+        {
+          "rule": "R04",
+          "severity": "high",
+          "title": "U5 去耦有效性不足",
+          "evidence": {
+            "ic": "U5",
+            "power_net": "IN_BM",
+            "caps": [],
+            "issues": [
+              "no_decoupling"
+            ]
+          }
+        },
+        {
+          "rule": "R04",
+          "severity": "high",
+          "title": "U12 去耦有效性不足",
+          "evidence": {
+            "ic": "U12",
+            "power_net": "VCC_5V",
+            "caps": [],
+            "issues": [
+              "no_decoupling"
+            ]
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 SDA 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "SDA",
+            "signal_type": "i2c",
+            "members": [
+              "H3",
+              "OLED1",
+              "U2",
+              "U3"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 SCL 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "SCL",
+            "signal_type": "i2c",
+            "members": [
+              "H3",
+              "OLED1",
+              "U2",
+              "U3"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        }
+      ],
+      "questions": 209,
+      "geometry_gate": "unmeasured"
+    },
+    {
+      "id": "B16",
+      "archive": "ProPrj_提醒喝水杯垫V2.0_2026-12-09.epro2",
+      "sha256": "2cfe8b48bef45aed1cb70da1af3b8bbca712d5392de98040a442019f1d6ebac3",
+      "bytes": 956199,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 89,
+      "nets": 43,
+      "pin_contacts": 297,
+      "verdict": "findings",
+      "evaluable_rules": 6,
+      "findings_total": 5,
+      "findings": [
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 OLED_SCL_PB3_SUB 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "OLED_SCL_PB3_SUB",
+            "signal_type": "i2c",
+            "members": [
+              "FPC2",
+              "U9"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 OLED_SDA_PB5_SUB 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "OLED_SDA_PB5_SUB",
+            "signal_type": "i2c",
+            "members": [
+              "FPC2",
+              "U9"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 OLED_SCL_PB3 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "OLED_SCL_PB3",
+            "signal_type": "i2c",
+            "members": [
+              "FPC1",
+              "U16"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 OLED_SDA_PB5 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "OLED_SDA_PB5",
+            "signal_type": "i2c",
+            "members": [
+              "FPC1",
+              "U16"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        },
+        {
+          "rule": "R05",
+          "severity": "high",
+          "title": "网络 SWD_SDA_PA13 缺少确定电平（i2c）",
+          "evidence": {
+            "net": "SWD_SDA_PA13",
+            "signal_type": "i2c",
+            "members": [
+              "P1",
+              "U16"
+            ],
+            "pull": null,
+            "has_ic_pin": true
+          }
+        }
+      ],
+      "questions": 16,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B17",
+      "archive": "ProPrj_智能手表多功能终端_2026-12-09.epro2",
+      "sha256": "4f3312244e0a298dc75efc18b7894594bd8830a8f17c44ae39a08f0e81ca8ba8",
+      "bytes": 2015315,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 69,
+      "nets": 60,
+      "pin_contacts": 274,
+      "verdict": "indeterminate",
+      "evaluable_rules": 6,
+      "findings_total": 0,
+      "findings": [],
+      "questions": 23,
+      "geometry_gate": "unmeasured"
+    },
+    {
+      "id": "B18",
+      "archive": "ProPrj_泰拉瑞亚瓶装水-电子音乐磁流体-模拟火焰_2026-12-09.epro2",
+      "sha256": "3b718ad8e97af2702ae04b208511646186a40722b683510deea088c00880e5a4",
+      "bytes": 2924274,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 311,
+      "nets": 37,
+      "pin_contacts": 2413,
+      "verdict": "indeterminate",
+      "evaluable_rules": 6,
+      "findings_total": 0,
+      "findings": [],
+      "questions": 20,
+      "geometry_gate": "unmeasured"
+    },
+    {
+      "id": "B19",
+      "archive": "ProPrj_深职大NFC_2026-11-25.epro2",
+      "sha256": "e3b00733828e4418b9f44f2615069a7025b5d18e1f8e763330036be78da79e2f",
+      "bytes": 80158,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 0,
+      "nets": 0,
+      "pin_contacts": 0,
+      "verdict": "indeterminate",
+      "evaluable_rules": 1,
+      "findings_total": 0,
+      "findings": [],
+      "questions": 0,
+      "geometry_gate": "trusted"
+    },
+    {
+      "id": "B20",
+      "archive": "ProPrj_迷你蓝牙音箱_2026-12-09.epro2",
+      "sha256": "9f1526f3e3338a7a8f5c40898afaa1fd1f15ac49026cbc8372bd56ab3f5bd0cb",
+      "bytes": 3063534,
+      "tool_version": "0.5.1",
+      "rules_version": "2026-12-09",
+      "components": 80,
+      "nets": 23,
+      "pin_contacts": 231,
+      "verdict": "indeterminate",
+      "evaluable_rules": 6,
+      "findings_total": 0,
+      "findings": [],
+      "questions": 29,
+      "geometry_gate": "trusted"
+    }
+  ]
+}

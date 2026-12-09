@@ -35,6 +35,23 @@ rules.apply_rules()
 
 SEV = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
+
+# Word-boundary patterns for R05's fallback classification. Kept at module
+# level so tests exercise the SAME regex the auditor uses.
+# "SCLK" (I2S bit clock) must NOT be read as I2C SCL; "SCL1" must be.
+I2C_FALLBACK_RE = re.compile(r"(?:^|_)(?:I2C_?)?S(?:DA|CL)\d*(?:$|_)", re.I)
+RESET_FALLBACK_RE = re.compile(
+    r"(?:^|_)(?:NRST|RESET|RST_N|RESET_N|BOOT\d?)(?:$|_)", re.I)
+
+
+def fallback_signal_kind(net: str) -> str | None:
+    """Classify a net name by token boundaries, or None when no token matches."""
+    if I2C_FALLBACK_RE.search(net or ""):
+        return "i2c"
+    if RESET_FALLBACK_RE.search(net or ""):
+        return "reset"
+    return None
+
 # Backwards-compatible alias. The tables themselves live in rules.json now;
 # this name stays because fix.py and the tests import it.
 RETENTION = rules.TH.get("r01_retention", {})
@@ -407,10 +424,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             continue
         st = str(spec.get("signal", "")).lower()
         if not st:
-            if "sda" in net.lower() or "scl" in net.lower():
-                st = "i2c"
-            elif "reset" in net.lower() or "boot" in net.lower():
-                st = "reset"
+            # A naive substring test used to classify "SCLK" (the I2S bit
+            # clock on audio codecs like ES8311) as I2C SCL, inventing a
+            # missing pull-up on a net that has no I2C role at all.
+            st = fallback_signal_kind(net) or ""
         if st not in ("i2c", "reset", "enable"):
             continue
         # PRECONDITION (fixed after a false-positive review): a pull-up

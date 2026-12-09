@@ -136,6 +136,7 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 | 4.1.126 单文件归档实测 | 253 个器件 / 4 页原理图重建出 120 条网络、1293 个引脚触点 / 1065 个展开焊盘 / **0 个负间距**、板框覆盖 100% → 几何门禁 trusted、9 条规则可自动评估 6 条 | `tests/evidence/open_platform_126/summary.json` |
 | 开源板审查报告 | 19 器件 / 25 铜网络 / 0 条 finding / 14 个负值归零 / 板边 unmeasured | `tests/evidence/open_platform/report.json` |
 | 多网络铜板 | 真实编辑器内用 `eda.pcb_Primitive*` 建（34KB，3 网络各有铜） | `tests/fixtures/hv_clearance_pcb/` |
+| **星火计划开源板批量实测（20 块）** | 用户从嘉立创开源平台下载的 20 个 `.epro2`：7 块 indeterminate（0 finding，但**不是通过**）、13 块有 finding（共 31 条）、0 超时、0 块 clear。每块记 SHA-256 / 版本 / 器件数 / 判定 / finding 证据 | `tests/evidence/real_boards_batch.json` |
 
 **结论可重跑**：
 
