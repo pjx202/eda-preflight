@@ -50,7 +50,7 @@
 | **单文件 HTML 报告** | 报告要能直接发出去 | 0 外部引用 | **0 外部引用，含 1.270mm 实测标注线** ✅ | `evidence/sample_report.html` |
 | CLI 真实接入 | 编辑器内建工程+导出网表 | ok=true, 6 器件 | **通过** ✅ | `evidence/live_build_raw.txt` |
 | CLI selftest | 连通性与 API 可调用 | ok=true, 版本非空 | **4.1.93** ✅ | `evidence/selftest_evidence.json` |
-| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **51/51** ✅ | `python scripts/run_tests.py` |
+| 机械断言总表 | 上面每条都要有断言 | 全部通过 | 全部通过（条数以脚本实时输出为准，不在文档里钉死） ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）
 

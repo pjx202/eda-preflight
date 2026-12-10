@@ -24,7 +24,7 @@
 | **单文件 HTML 报告** | 报告要能直接发出去 | 0 外部引用 | **0 外部引用，含 1.270mm 实测标注线** ✅ | `evidence/sample_report.html` |
 | CLI 真实接入 | 编辑器内建工程+导出网表 | ok=true, 6 器件 | **通过** ✅ | `evidence/live_build_raw.txt` |
 | CLI selftest | 连通性与 API 可调用 | ok=true, 版本非空 | **4.1.93** ✅ | `evidence/selftest_evidence.json` |
-| 机械断言总表 | 上面每条都要有断言 | 全部通过 | **51/51** ✅ | `python scripts/run_tests.py` |
+| 机械断言总表 | 上面每条都要有断言 | 全部通过 | 全部通过（条数以脚本实时输出为准，不在文档里钉死） ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）
 
@@ -199,7 +199,8 @@ python scripts/model_check.py --vendor doubao --offline-selftest
 | 推断类规则不进 findings（B08） | R05 仅作人工核对提问 | findings 0 / questions 4 | **4 → 0 findings / 4 questions** ✅ | `tests/evidence/inferred_to_questions.json` |
 | 首屏交付价值 | 状态之外先给风险/待确认/覆盖 | 三项均可见 | **实测风险 / 待你确认 / 规则覆盖 全在 HTML** ✅ | `tests/evidence/inferred_to_questions.json` |
 | R05 误报治理标注 | 先标注后调规则 | 每条有 basis + confidence | **11 条，TP=0 FP=9 N/A=2** | `tests/evidence/labeling.json` |
-| 20 块批量同口径重跑 | SHA-256 逐块一致 | 全部匹配 | **20 块，sha256_all_match=True** ✅ | `tests/evidence/comparison_20boards.json` |
+| 20 块批量同口径重跑（v0.6.4） | SHA-256 逐块一致 | 全部匹配 | **20 块，sha256_all_match=True；clear_core=4，严格 clear=0** ✅ | `tests/evidence/comparison_20boards.json` |
+| 网名恢复（20 块实板） | 无标导线引脚从板级真实网名补回，不编造 | 空网名大幅下降；0 个 NET_001 | **5364 → 22（恢复 5342，99.6%）** ✅ | `tests/evidence/network_recovery.json` |
 
 ## 复现命令
 
@@ -211,6 +212,8 @@ python scripts/preflight.py <project> --html --fail-on critical
 python scripts/preflight.py --batch D:/Desktop/嘉立创 --csv batch.csv --fail-on critical
 python scripts/record_question_consolidation.py     # 重算追问收敛证据
 python scripts/record_inferred_to_questions.py      # 重算推断类迁移证据
+python scripts/emit_net_recovery.py                  # 重算 20 块板网名恢复证据
+python scripts/compare_20boards.py                   # 重算 20 块同口径对比
 ```
 
 > 本表由 `scripts/build_acceptance.py` 生成；基础表来自 `tests/README.md`，

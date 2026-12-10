@@ -9,6 +9,33 @@
 
 ---
 
+## v0.6.4 — 2026-12-10
+
+证据层与提问文案，代码逻辑未动规则阈值。
+
+- **网名恢复证据落盘**：新增 `scripts/emit_net_recovery.py`，从已提交的
+  `real_boards_batch.json` 读 20 块归档，逐块 SHA-256 校验后重跑
+  unpack + extract_topology，写 `tests/evidence/network_recovery.json`。
+  实测 18246 触点、空网名 5364 → 22（恢复 5342，99.6%）；
+  12882 个名字来自原理图标签、5342 个来自板级网表、22 个两处都无则留空，
+  `conflicts=0`、0 个 `NET_001`。逐板可查，失败即报错不写 plausible JSON。
+- **20 块对比表重跑到 v0.6.4**（同批 SHA 逐块复核）：
+  2 findings / 14 indeterminate / **4 clear_core** / 严格 clear 仍为 0；
+  22 条物理观察覆盖 12 块板、187 条待确认提问。
+  `clear_core` 是 6 条实测规则中至少 3 条可评估且无命中，未评估项仍列在报告里，
+  不是「网名恢复后假通过」。
+- **MOS 提问不再问已知电压**：按 `missing_profile` 生成问句——只缺 I_rms
+  时只问工作电流，两项都缺才问「开关电压、工作电流分别是多少」。
+- **断言数不再手写漂移**：README / `tests/README.md` / ACCEPTANCE.md
+  改为指向 `python scripts/run_tests.py` 的实时输出（此前 104→122→127 三次漂移）。
+  验收表由 `build_acceptance.py` 从证据 JSON 生成，新增两行分别读
+  `comparison_20boards.json` 与 `network_recovery.json`。
+- **129/129 断言通过**（新增 2 条：只缺电流不问电压、两项都缺仍问两项）。
+
+`RULES_VERSION` 不变（2026-12-09，阈值未改动）。
+
+---
+
 ## v0.6.3 — 2026-12-10
 
 **攻解析层：把原理图没写名字的网络，从板子自己的网表里认回来。**

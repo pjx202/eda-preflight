@@ -233,11 +233,29 @@ def _askable_text(kind: str, refs: list[str], nets: list[str] | None = None,
         # the same power paths, so they usually share a working point --
         # and asking about sixteen of them separately is how a tool ends
         # up looking like it needs a full-time operator.
+        #
+        # Ask only for what is actually missing. Once net-name recovery has
+        # resolved a drain net, Vds has an upper bound and some parts need
+        # only I_rms; asking "what voltage AND what current" there makes the
+        # reader wonder which voltage we failed to read from the board.
         shown = ", ".join(refs[:10]) + (f" 等 {n} 个" if n > 10 else "")
         missing = (missing_profile or "").strip()
         what = (f"（缺：{missing}）" if missing else "")
+        need_voltage = not missing or any(k in missing for k in ("Vds", "电压"))
+        need_current = not missing or any(k in missing for k in ("I_rms", "电流"))
+        asked: list[str] = []
+        if need_voltage and need_current:
+            asked.append("开关电压、工作电流分别是多少")
+        elif need_voltage:
+            asked.append("开关电压是多少")
+        elif need_current:
+            asked.append("工作电流是多少")
+        if any(k in missing for k in ("Rds(on)", "额定值")):
+            asked.append("Vds 额定值和 Rds(on) 是多少")
+        if not asked:
+            asked.append("这些工作点参数是多少")
         return (f"这 {n} 个 MOSFET 缺工作点参数{what}：{shown}。"
-                f"它们开关的是多大电压、流过多大电流？"
+                f"{'；'.join(asked)}？"
                 f"（若这几颗用在同一路电源上，答一组数就行）")
     if kind == "feedback_divider":
         return (f"共 {n} 处反馈分压网络缺设计意图：{shown}。"

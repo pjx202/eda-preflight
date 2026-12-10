@@ -27,6 +27,7 @@ def main() -> int:
     q = load("question_consolidation.json")
     i = load("inferred_to_questions.json")
     c = load("comparison_20boards.json")
+    net = load("network_recovery.json")
     lab = load("labeling.json")
     obs = load("observations.json")
     br = load("batch_recursion_and_first_screen.json")
@@ -63,7 +64,8 @@ def main() -> int:
 | 推断类规则不进 findings（B08） | R05 仅作人工核对提问 | findings 0 / questions 4 | **{i['r05_findings_before']} → {i['r05_findings_after']} findings / {i['r05_questions_after']} questions** ✅ | `tests/evidence/inferred_to_questions.json` |
 | 首屏交付价值 | 状态之外先给风险/待确认/覆盖 | 三项均可见 | **实测风险 / 待你确认 / 规则覆盖 全在 HTML** ✅ | `tests/evidence/inferred_to_questions.json` |
 | R05 误报治理标注 | 先标注后调规则 | 每条有 basis + confidence | **{len(lab['items'])} 条，TP={lab['statistics']['TP']} FP={lab['statistics']['FP']} N/A={lab['statistics']['N_A']}** | `tests/evidence/labeling.json` |
-| 20 块批量同口径重跑 | SHA-256 逐块一致 | 全部匹配 | **{c['summary']['boards']} 块，sha256_all_match={c['summary']['sha256_all_match']}** ✅ | `tests/evidence/comparison_20boards.json` |
+| 20 块批量同口径重跑（v{c['after_tool_version']}） | SHA-256 逐块一致 | 全部匹配 | **{c['summary']['boards']} 块，sha256_all_match={c['summary']['sha256_all_match']}；clear_core={c['summary']['after_verdicts'].get('clear_core', 0)}，严格 clear=0** ✅ | `tests/evidence/comparison_20boards.json` |
+| 网名恢复（20 块实板） | 无标导线引脚从板级真实网名补回，不编造 | 空网名大幅下降；0 个 NET_001 | **{net['summary']['empty_before']} → {net['summary']['empty_after']}（恢复 {net['summary']['recovered']}，{net['summary']['recovery_rate'] * 100:.1f}%）** ✅ | `tests/evidence/network_recovery.json` |
 
 ## 复现命令
 
@@ -75,6 +77,8 @@ python scripts/preflight.py <project> --html --fail-on critical
 python scripts/preflight.py --batch D:/Desktop/嘉立创 --csv batch.csv --fail-on critical
 python scripts/record_question_consolidation.py     # 重算追问收敛证据
 python scripts/record_inferred_to_questions.py      # 重算推断类迁移证据
+python scripts/emit_net_recovery.py                  # 重算 20 块板网名恢复证据
+python scripts/compare_20boards.py                   # 重算 20 块同口径对比
 ```
 
 > 本表由 `scripts/build_acceptance.py` 生成；基础表来自 `tests/README.md`，

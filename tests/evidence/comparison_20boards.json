@@ -3,7 +3,7 @@
   "method": "same pipeline, identical input bytes (SHA-256 verified); before from committed batch, after from live re-run",
   "before_tool_version": "0.5.1",
   "before_rules_version": "2026-12-09",
-  "after_tool_version": "0.5.4",
+  "after_tool_version": "0.6.4",
   "after_rules_version": "2026-12-09",
   "summary": {
     "boards": 20,
@@ -14,16 +14,17 @@
       "findings": 13
     },
     "after_verdicts": {
-      "indeterminate": 18,
+      "indeterminate": 14,
+      "clear_core": 4,
       "findings": 2
     },
     "before_findings_total": 31,
     "after_findings_total": 2,
     "before_r05": 9,
     "after_r05": 0,
-    "after_observations_total": 21,
+    "after_observations_total": 22,
     "after_boards_with_observations": 12,
-    "after_questions_total": 151
+    "after_questions_total": 187
   },
   "rows": [
     {
@@ -56,8 +57,8 @@
           "R09"
         ],
         "observations": 1,
-        "questions": 1,
-        "tool_version": "0.5.4",
+        "questions": 2,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -81,20 +82,20 @@
         "blocking": 0,
         "informational": 0,
         "rules_hit": [],
-        "evaluable": 5,
+        "evaluable": 6,
         "core_evaluated": [
           "R01",
+          "R02",
           "R08"
         ],
         "core_blocked": [
-          "R02",
           "R03",
           "R07",
           "R09"
         ],
         "observations": 0,
-        "questions": 4,
-        "tool_version": "0.5.4",
+        "questions": 11,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -113,7 +114,7 @@
       "sha256_actual": "44d4872c094be47537526db4076dae8631dd79513db0193c6b0c377ae14e44b6",
       "sha256_match": true,
       "after": {
-        "verdict": "indeterminate",
+        "verdict": "clear_core",
         "findings_total": 0,
         "blocking": 0,
         "informational": 0,
@@ -130,8 +131,8 @@
           "R09"
         ],
         "observations": 1,
-        "questions": 12,
-        "tool_version": "0.5.4",
+        "questions": 10,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -165,8 +166,8 @@
           "R09"
         ],
         "observations": 0,
-        "questions": 3,
-        "tool_version": "0.5.4",
+        "questions": 4,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -205,8 +206,8 @@
           "R09"
         ],
         "observations": 1,
-        "questions": 5,
-        "tool_version": "0.5.4",
+        "questions": 6,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -243,8 +244,8 @@
           "R09"
         ],
         "observations": 2,
-        "questions": 5,
-        "tool_version": "0.5.4",
+        "questions": 8,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -278,8 +279,8 @@
           "R09"
         ],
         "observations": 1,
-        "questions": 4,
-        "tool_version": "0.5.4",
+        "questions": 6,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -303,20 +304,20 @@
         "blocking": 0,
         "informational": 0,
         "rules_hit": [],
-        "evaluable": 6,
+        "evaluable": 5,
         "core_evaluated": [
           "R01",
-          "R02",
           "R08"
         ],
         "core_blocked": [
+          "R02",
           "R03",
           "R07",
           "R09"
         ],
         "observations": 0,
-        "questions": 9,
-        "tool_version": "0.5.4",
+        "questions": 11,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -335,7 +336,7 @@
       "sha256_actual": "69f6d3ed4ab10eab015b8ab6689478778bb0ee83da1a0231ab8af67aa310dab0",
       "sha256_match": true,
       "after": {
-        "verdict": "indeterminate",
+        "verdict": "clear_core",
         "findings_total": 0,
         "blocking": 0,
         "informational": 0,
@@ -352,8 +353,8 @@
           "R09"
         ],
         "observations": 0,
-        "questions": 10,
-        "tool_version": "0.5.4",
+        "questions": 12,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -372,7 +373,7 @@
       "sha256_actual": "02e177d4e6aecb5d7553eb3ba8af02ee3e32942f610c04ce7ccd5b33b0bb0cc3",
       "sha256_match": true,
       "after": {
-        "verdict": "indeterminate",
+        "verdict": "clear_core",
         "findings_total": 0,
         "blocking": 0,
         "informational": 0,
@@ -389,8 +390,8 @@
           "R09"
         ],
         "observations": 3,
-        "questions": 8,
-        "tool_version": "0.5.4",
+        "questions": 9,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -429,8 +430,8 @@
           "R09"
         ],
         "observations": 0,
-        "questions": 4,
-        "tool_version": "0.5.4",
+        "questions": 5,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -455,20 +456,20 @@
         "blocking": 0,
         "informational": 0,
         "rules_hit": [],
-        "evaluable": 6,
+        "evaluable": 5,
         "core_evaluated": [
           "R01",
-          "R02",
           "R08"
         ],
         "core_blocked": [
+          "R02",
           "R03",
           "R07",
           "R09"
         ],
         "observations": 0,
-        "questions": 16,
-        "tool_version": "0.5.4",
+        "questions": 17,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -503,9 +504,9 @@
           "R07",
           "R09"
         ],
-        "observations": 2,
-        "questions": 20,
-        "tool_version": "0.5.4",
+        "observations": 3,
+        "questions": 23,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -524,7 +525,7 @@
       "sha256_actual": "df8abb86210de90595795747fb70bb7c9b657df8a5f2e5c639ec50e50a3942c9",
       "sha256_match": true,
       "after": {
-        "verdict": "indeterminate",
+        "verdict": "clear_core",
         "findings_total": 0,
         "blocking": 0,
         "informational": 0,
@@ -541,8 +542,8 @@
           "R09"
         ],
         "observations": 4,
-        "questions": 4,
-        "tool_version": "0.5.4",
+        "questions": 5,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -579,8 +580,8 @@
           "R09"
         ],
         "observations": 0,
-        "questions": 26,
-        "tool_version": "0.5.4",
+        "questions": 37,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -617,7 +618,7 @@
         ],
         "observations": 1,
         "questions": 8,
-        "tool_version": "0.5.4",
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -651,8 +652,8 @@
           "R09"
         ],
         "observations": 2,
-        "questions": 5,
-        "tool_version": "0.5.4",
+        "questions": 7,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -686,8 +687,8 @@
           "R09"
         ],
         "observations": 2,
-        "questions": 3,
-        "tool_version": "0.5.4",
+        "questions": 2,
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -722,7 +723,7 @@
         ],
         "observations": 0,
         "questions": 0,
-        "tool_version": "0.5.4",
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     },
@@ -757,7 +758,7 @@
         ],
         "observations": 1,
         "questions": 4,
-        "tool_version": "0.5.4",
+        "tool_version": "0.6.4",
         "rules_version": "2026-12-09"
       }
     }

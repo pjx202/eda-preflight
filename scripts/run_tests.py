@@ -1417,6 +1417,21 @@ def test_user_facing_wording_states_the_real_numbers() -> None:
           and "I_rms" in mq[0]["question"],
           {"question": mq[0]["question"] if mq else None})
 
+    # (1c) Do not ask for a voltage that is already known. Net-name recovery
+    # resolves some drains to a real rail, leaving only I_rms missing; the
+    # old wording asked "what voltage and what current" either way.
+    check("a one-parameter MOS question does not ask for the known voltage",
+          len(mq) == 1 and "电压" not in mq[0]["question"]
+          and "工作电流是多少" in mq[0]["question"],
+          {"question": mq[0]["question"] if mq else None})
+    both = batch_questions([{
+        "rule": "R09", "ref": "Q1",
+        "question": "Q1 还缺：工作 Vds 峰值、工作电流 I_rms。请补这些数。",
+        "why": "工作点不猜"}])["batched"]
+    check("a two-parameter MOS question still asks for both",
+          len(both) == 1 and "开关电压、工作电流分别是多少" in both[0]["question"],
+          {"question": both[0]["question"] if both else None})
+
     # (2) the change list must not print JSON into a table cell.
     from fix import to_markdown
     md = to_markdown([{
