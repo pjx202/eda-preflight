@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from extract import evaluate_geometry_gate
-from infer import consolidate_questions, infer_role
+from infer import consolidate_questions, infer_role, role_strength
 
 import rules
 import toolmeta
@@ -215,6 +215,94 @@ def _pub_path(p: Any) -> str:
     return s
 
 
+def _recompute_coverage(auto_rules: list[str],
+                        blocked: dict[str, Any],
+                        declared: dict[str, Any],
+                        facts: dict[str, Any] | None = None) -> tuple[list[str], dict[str, Any]]:
+    """Upgrade coverage for rules the human has just unblocked.
+
+    The inferred coverage says "R01 needs a capacitor dielectric and a
+    rated voltage". If the human then supplied both, R01 IS now judgeable
+    -- but the inferred block, computed before the answer existed, still
+    says it is blocked. This pass promotes those rules.
+
+    It ONLY PROMOTES. A rule that inference could already judge stays
+    judged, even when this function cannot see why (R07 needs PCB copper
+    geometry, R06 needs a domain mapping -- neither is derivable from the
+    merged declaration alone). Downgrading here would silently weaken the
+    verdict, which is the opposite of what this tool exists to prevent.
+    """
+    caps = [c for c in (declared.get("capacitors") or [])
+            if isinstance(c, dict)]
+    nets = declared.get("nets") or {}
+    net_items: list[dict[str, Any]] = []
+    if isinstance(nets, dict):
+        net_items = [dict(v, net=k) for k, v in nets.items()
+                     if isinstance(v, dict)]
+    elif isinstance(nets, list):
+        net_items = [n for n in nets if isinstance(n, dict)]
+
+    with_params = [c for c in caps
+                   if c.get("dielectric") and c.get("vrated") is not None]
+    with_rail = [c for c in caps
+                 if c.get("vrated") is not None and c.get("vdc") is not None]
+    # R01 only CONCLUDES when there is something to fall short of: the
+    # target capacitance. Without it the rule can still compute the
+    # derated value, but "3.3uF effective" is a number, not a verdict --
+    # so the rule is judgeable only when at least one capacitor has a
+    # stated requirement. Saying "R01 blocked by dielectric" while the
+    # real blocker is "nobody said what capacitance was needed" would
+    # point the user at the wrong question.
+    with_requirement = [c for c in with_params
+                         if c.get("required") not in (None, "", [])]
+    ics = [i for i in (declared.get("ics") or []) if isinstance(i, dict)]
+    ics_with_power = [i for i in ics if i.get("power_net")]
+    nets_have_ic_pin = any(n.get("has_ic_pin") for n in net_items)
+    hv_nets = [n for n in net_items if (n.get("voltage") or 0) >= 60]
+    pcb_geometry = bool(((facts or {}).get("pcb_geometry") or {}).get("pads")) \
+        or bool(((facts or {}).get("pcb_geometry") or {}).get("cross_net_by_pair"))
+    fb = [f for f in (declared.get("feedback_dividers") or [])
+          if isinstance(f, dict)]
+    fb_ready = bool(fb) and all(
+        f.get("rtop") and f.get("rbottom") and f.get("vref") is not None
+        and f.get("vout_target") is not None for f in fb)
+    mos = [m for m in (declared.get("mosfets") or []) if isinstance(m, dict)]
+    mos_ready = bool(mos) and all(
+        m.get("i_rms") is not None and m.get("vds_peak") is not None
+        and m.get("rds_on") is not None and m.get("vds_rated") is not None
+        for m in mos)
+
+    now: dict[str, bool] = {
+        "R01": bool(with_requirement),
+        "R02": bool(with_rail),
+        "R03": fb_ready,
+        "R04": bool(ics_with_power),
+        "R05": nets_have_ic_pin,
+        "R06": bool(declared.get("domains")),
+        "R07": bool(hv_nets) and pcb_geometry,
+        "R08": True,
+        "R09": mos_ready,
+    }
+    reasons = {
+        "R01": ["capacitor dielectric / rated voltage"],
+        "R02": ["capacitor rated voltage / steady rail voltage"],
+        "R03": ["Vref / target Vout / divider resistances"],
+        "R04": ["IC power net (a pin named VDD/VCC/... must be wired)"],
+        "R05": ["a net that actually reaches a device pin"],
+        "R06": ["two named domains to compare"],
+        "R07": ["a high-voltage rail (>60V) and real PCB copper geometry"],
+        "R08": [],
+        "R09": ["working I_rms and Vds peak (ratings from datasheet)"],
+    }
+    auto = set(auto_rules)
+    for rule, ok in now.items():
+        if ok:
+            auto.add(rule)
+    auto_rules = sorted(auto)
+    blocked = {k: reasons.get(k, []) for k in reasons if k not in auto}
+    return auto_rules, blocked
+
+
 def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
           inferred: dict[str, Any] | None = None,
           topology: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -293,7 +381,35 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             have = {str(item.get("ref")) for item in merged_list if item.get("ref")}
             for item in (inferred.get(key) or []):
                 ident = str(item.get("ref") or item.get("ic") or "")
-                if ident and ident in have:
+                if not ident:
+                    continue
+                if ident in have:
+                    # The ref exists on BOTH sides. Merge FIELD BY FIELD
+                    # instead of dropping the inferred item: the pre-filled
+                    # draft lists every capacitor with the fields it could
+                    # not derive left as null, so skipping the whole
+                    # inferred record would discard the very parameters the
+                    # human was asked about. A human value always wins; the
+                    # inferred value fills a gap; a genuine disagreement is
+                    # recorded as a conflict rather than silently resolved.
+                    cur = next((m for m in merged_list
+                                if str(m.get("ref") or m.get("ic") or "") == ident),
+                               None)
+                    if cur is None:
+                        continue
+                    for k, v in item.items():
+                        if v in (None, {}, [], ""):
+                            continue
+                        if cur.get(k) in (None, {}, [], ""):
+                            cur[k] = v
+                            merged_sources[f"{key}:{ident}.{k}"] = "<inferred>"
+                        elif cur.get(k) != v and k not in ("source",):
+                            # Human value vs derived value disagree. Keep
+                            # both: the project's own file wins downstream,
+                            # and the conflict stays on the record.
+                            cur.setdefault("_conflicts", []).append(
+                                {"field": k, "declared": cur.get(k),
+                                 "inferred": v})
                     continue
                 merged_list.append(item)
                 merged_sources[f"{key}:{ident}"] = "<inferred>"
@@ -352,6 +468,19 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             return True, basis + " (potentiometer accepted as resistor)"
         return False, f"{basis} => inferred '{role}', declared '{expected}'"
 
+    def role_evidence(ref: str) -> dict[str, Any]:
+        """How the part's type was established, and how strong that claim is.
+
+        A part typed by its manufacturer part number or its library field is
+        a fact about the part. A part typed only by its designator prefix
+        ("C12" -> capacitor) is a convention -- on 20 real boards 781 parts
+        rested on nothing stronger. That difference belongs in the record:
+        a reader can then judge how much a finding deserves.
+        """
+        role, why = infer_role(real.get(ref, {}))
+        strength = role_strength(why)
+        return {"role": role, "basis": why, "strength": strength}
+
     def emit(rule: str, severity: str, confidence: str, title: str,
              refs: list[str], evidence: dict[str, Any], suggestion: str,
              source: str = "<netlist+datasheet>") -> None:
@@ -365,7 +494,8 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             c = real[r]
             attached.append({"ref": r, "part": c.get("part"), "footprint": c.get("footprint"),
                              "datasheet": c.get("datasheet"), "supplier_part": c.get("supplier_part"),
-                             "net_id": c.get("net_id")})
+                             "net_id": c.get("net_id"),
+                             "role_evidence": role_evidence(r)})
         # Rule class comes from the EVIDENCE TYPE of the rule, not from how
         # often it fired. Inferred rules (R04/R05/R06) decide from net names
         # and connectivity semantics, not from a physical measurement. They
@@ -904,6 +1034,15 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     if auto:
         auto_rules = sorted(k for k, v in auto.items() if v.get("auto"))
         blocked = {k: v.get("blocked_by") for k, v in auto.items() if not v.get("auto")}
+        # The inferred coverage was computed from the DERIVED parameters.
+        # Once a human has answered a question, the merged declaration
+        # carries values that inference never had, so coverage must be
+        # recomputed from what is now actually known -- otherwise a board
+        # that has just been unblocked still reports "R01 blocked by
+        # capacitor dielectric / rated voltage", and the user is asked
+        # for an answer they already gave.
+        auto_rules, blocked = _recompute_coverage(auto_rules, blocked, declared,
+                                                   facts)
     else:
         auto_rules = hit
         blocked = {}
@@ -1070,9 +1209,71 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                     "could be judged on with zero manual declaration.",
         },
         "questions": consolidate_questions(
-            (list(inferred.get("questions") or []) if inferred else [])
-            + soft_questions),
+            _drop_answered(
+                (list(inferred.get("questions") or []) if inferred else [])
+                + soft_questions,
+                declared)),
     }
+
+
+# Which parameter each kind of question asks for. A question is dropped
+# once the merged declaration already carries that value for its refs --
+# the human answered it, so asking again is noise, and the whole point of
+# the question plan is that the count reflects ANSWERS still needed.
+_QUESTION_FIELD = {
+    "capacitor_dielectric": "dielectric",
+    "capacitor_vrated": "vrated",
+    "net_vdc": "voltage",
+    "mos_working_point": "i_rms",
+}
+
+
+def _drop_answered(questions: list[dict[str, Any]],
+                    declared: dict[str, Any]) -> list[dict[str, Any]]:
+    """Remove questions whose answer is already present in the declaration."""
+    from askplan import _kind_of, _refs_of
+
+    caps = {c.get("ref"): c for c in (declared.get("capacitors") or [])
+            if isinstance(c, dict) and c.get("ref")}
+    nets = declared.get("nets") or {}
+    mos = {m.get("ref"): m for m in (declared.get("mosfets") or [])
+           if isinstance(m, dict) and m.get("ref")}
+
+    out: list[dict[str, Any]] = []
+    for q in questions or []:
+        kind = _kind_of(q)
+        field = _QUESTION_FIELD.get(kind)
+        if not field:
+            out.append(q)
+            continue
+        refs = _refs_of(q)
+        if not refs:
+            out.append(q)
+            continue
+        answered = 0
+        for r in refs:
+            if kind == "capacitor_dielectric":
+                c = caps.get(r)
+                if c and c.get("dielectric") not in (None, "", []):
+                    answered += 1
+            elif kind == "capacitor_vrated":
+                c = caps.get(r)
+                if c and c.get("vrated") not in (None, "", []):
+                    answered += 1
+            elif kind == "net_vdc":
+                spec = nets.get(r)
+                if isinstance(spec, dict) and spec.get("voltage") not in (None, "", []):
+                    answered += 1
+            elif kind == "mos_working_point":
+                m = mos.get(r)
+                if m and m.get("i_rms") not in (None, "", []):
+                    answered += 1
+        # Only drop it when EVERY ref it covers is answered. A group that is
+        # half answered must stay, otherwise the unanswered half disappears.
+        if refs and answered == len(refs):
+            continue
+        out.append(q)
+    return out
 
 
 def main() -> int:

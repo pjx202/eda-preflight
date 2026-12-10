@@ -73,6 +73,17 @@ except Exception:  # noqa: BLE001 - fall back to "no description source"
 # the part physically is than a free-text description.
 ROLE_BY_FOOTPRINT: list[tuple[str, str]] = [
     ("led", r"^led"),
+    # A crystal's footprint is SMD3225-4P / 3225-4P / SMD5032-4P -- a 4-pad
+    # package that shares no marker with a capacitor. Matched before the
+    # capacitor rule for the same reason as in ROLE_BY_DESCRIPTION: a
+    # crystal must never be filed as a capacitor.
+    ("oscillator", r"(?:^|[-_])?(?:xtal|crystal|osc)(?:[-_]|$)"),
+    # In a V3 .epro2 archive the footprint is a UUID, not a package name:
+    # "c016f9dc46cfa19e" starts with "c" followed by digits and used to
+    # match the capacitor pattern -- so a buck converter (U1) was filed
+    # as a capacitor and the tool asked for its "dielectric". A UUID
+    # footprint carries no type information at all, so it is excluded
+    # before any pattern is tried.
     ("capacitor", r"^c\d{3,4}|capacitor|_\bcap\b"),
     ("resistor", r"^r\d{3,4}|resistor"),
     ("potentiometer", r"^res-adj|potentiometer|trimmer"),
@@ -86,7 +97,8 @@ ROLE_BY_FOOTPRINT: list[tuple[str, str]] = [
 ROLE_BY_PART: list[tuple[str, str]] = [
     ("connector", r"wafer|header|connector|socket|排针|排母|接插件|端子|插座"),
     ("led", r"led|tled|发光|共阴|共阳|\brgb\b"),
-    ("capacitor", r"\bmlcc\b|电容|capacitor|\bcap\b|np0|c0g|x5r|x7r|y5v"),
+    ("oscillator", r"晶振|晶体谐振|谐振器|振荡器|\bcrystal\b|\bxtal\b|\bosc\b"),
+    ("capacitor", r"\bmlcc\b|(?<!负载)电容|capacitor|\bcap\b|np0|c0g|x5r|x7r|y5v"),
     ("varistor", r"压敏|varistor|\bmov\b"),
     ("potentiometer", r"电位器|potentiometer|\bvr\d|可调电阻"),
     ("resistor", r"电阻|resistor|\bres\b|精密电阻|厚膜"),
@@ -103,7 +115,17 @@ ROLE_BY_DESCRIPTION: list[tuple[str, str]] = [
     ("connector", r"插孔结构|插针结构|排针|排母|接插件|连接器|端子|插座"
                   r"|header|wafer|connector|socket"),
     ("led", r"led|发光"),
-    ("capacitor", r"电容|capacitor|multilayer|容值[::]|材质\(温度系数\)"),
+    # A crystal oscillator's description carries "负载电容:20pF" -- the
+    # oscillator's LOAD capacitance, a spec of the resonator, not a
+    # discrete capacitor on the board. The word 电容 therefore used to match
+    # the capacitor rule, and the crystal was filed as a capacitor: it then
+    # entered the R01/R02 catalogue and the tool asked the user for its
+    # "dielectric" and "rated voltage" -- questions no engineer can answer,
+    # because a crystal has neither. The resonator role must be matched
+    # BEFORE the capacitor role, and the capacitor word must not fire on a
+    # load-capacitance spec.
+    ("oscillator", r"晶振|晶体谐振|谐振器|振荡器|crystal|oscillator"),
+    ("capacitor", r"(?<!负载)电容|capacitor|multilayer|容值[::]|材质\(温度系数\)"),
     ("resistor", r"电阻|resistor|阻值[::]"),
     ("inductor", r"电感|inductor|感值[::]"),
     ("mosfet", r"mos|场效应|fet"),
@@ -122,7 +144,30 @@ ROLE_BY_DESIGNATOR: list[tuple[str, str]] = [
     ("inductor", r"^(L|FB)\d"),
     ("diode", r"^D\d"),
     ("ic", r"^(U|IC)\d"),
+    # X is the near-universal convention for a crystal or oscillator in
+    # electronics, and a crystal carries no dielectric and no rated voltage
+    # -- so misfiling it as a capacitor produces questions the user cannot
+    # answer. Kept last: it only applies when nothing readable said what
+    # the part is.
+    ("oscillator", r"^X\d"),
 ]
+
+
+UUID_FOOTPRINT_RE = re.compile(
+    r"^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    r"|[0-9a-f]{16}|[0-9a-f]{8}-[0-9a-f]{8})$", re.I)
+
+
+def is_uuid_footprint(fp: str) -> bool:
+    """Is this footprint name a UUID rather than a package name?
+
+    A V3 .epro2 archive names footprints by UUID ("c016f9dc46cfa19e").
+    Such a string carries no type information, yet it can accidentally
+    match a type pattern -- "c016f9dc..." starts with "c" followed by
+    digits, which is exactly the capacitor pattern. That filed a buck
+    converter as a capacitor and the tool then asked for its dielectric.
+    """
+    return bool(UUID_FOOTPRINT_RE.match(str(fp or "").strip()))
 
 
 def infer_role(c: dict[str, Any]) -> tuple[str, str]:
@@ -131,9 +176,10 @@ def infer_role(c: dict[str, Any]) -> tuple[str, str]:
     part = str(c.get("part") or "")
     desc = str(c.get("description") or "")
     lname = str(c.get("lcsc_part_name") or "")
-    for role, pat in ROLE_BY_FOOTPRINT:
-        if fp and re.search(pat, fp, re.I):
-            return role, f"footprint '{fp}' matches {role}"
+    if fp and not is_uuid_footprint(fp):
+        for role, pat in ROLE_BY_FOOTPRINT:
+            if re.search(pat, fp, re.I):
+                return role, f"footprint '{fp}' matches {role}"
     for role, pat in ROLE_BY_PART:
         if part and re.search(pat, part, re.I):
             return role, f"manufacturer part '{part}' matches {role}"
@@ -148,6 +194,36 @@ def infer_role(c: dict[str, Any]) -> tuple[str, str]:
             return role, (f"designator prefix of '{ref}' -> {role} "
                           f"(the part carried no readable role field)")
     return "unknown", "no role pattern matched netlist fields"
+
+
+# How much a role claim is worth, by the evidence it rests on.
+#
+# The rules need to know what KIND of thing a part is. A manufacturer part
+# number or a library field states it; a reference designator prefix only
+# SUGGESTS it. On the 20 real boards, 781 of ~2800 parts could be typed only
+# by their designator prefix ("C12" -> capacitor) and another 228 could not
+# be typed at all. That is a lot of parts whose role rests on a convention
+# rather than on a fact.
+#
+# So the strength is reported alongside the role, and the audit treats a
+# weak claim differently from a strong one: a weak one may raise a
+# QUESTION, but it must not carry a FINDING on its own.
+ROLE_BASIS_STRENGTH = {
+    "footprint": "strong",      # the package name names the part
+    "manufacturer part": "strong",  # the ordering code names the part
+    "description": "strong",    # the vendor's structured description
+    "LCSC part name": "strong",
+    "designator prefix": "weak",  # a convention, not a statement about the part
+    "no role pattern": "none",
+}
+
+
+def role_strength(why: str) -> str:
+    """'strong' | 'weak' | 'none' for an infer_role() basis string."""
+    for marker, strength in ROLE_BASIS_STRENGTH.items():
+        if marker in why:
+            return strength
+    return "weak"
 
 
 # ---------------------------------------------------------------------------
@@ -436,7 +512,34 @@ def pin_names_refute_signal(net: str, pin_contacts: list[dict[str, Any]]) -> str
 
 
 def is_ground(net: str) -> bool:
-    return bool(re.match(r"^(?:GND|AGND|DGND|PGND|SGND|VSS|0V)$", net or "", re.I))
+    """Is this net a ground reference?
+
+    Real boards name grounds in many ways, and the separated forms are
+    the common ones: A_GND, M_GND, PGND_1, GND_A, +5V_GND, GND2. The old
+    exact-match list only knew GND/AGND/DGND/PGND/SGND/VSS/0V, so on the
+    20 real boards it MISSED A_GND (16 capacitors) and M_GND (2
+    capacitors) -- which then got treated as live rails and asked for a
+    DC-bias derating of a 0 V node, which is meaningless.
+
+    The rule now accepts a ground word anywhere in the name, with an
+    optional separator on either side. It is deliberately broad: a false
+    positive here means "no bias derating to compute", which loses a
+    question; a false negative means the tool asks a 0 V node about its
+    DC voltage, which is nonsense the reader cannot answer.
+    """
+    n = str(net or "").strip()
+    if not n:
+        return False
+    if re.match(r"^(?:GND|AGND|DGND|PGND|SGND|VSS|0V)$", n, re.I):
+        return True
+    # A ground word with a prefix and/or suffix: A_GND, M_GND, GND_A,
+    # PGND_1, GND2, +5V_GND.
+    if re.search(r"(?:^|[_+.\-/])(?:GND|VSS)(?:$|[_+.\-\d])", n, re.I):
+        return True
+    # Two-letter ground names keep their own prefix (AGND/DGND/PGND/SGND),
+    # so PGND_1 is a ground while PGROUND is not.
+    return bool(re.search(r"(?:^|[_+.\-/])(?:AGND|DGND|PGND|SGND)(?:$|[_+.\-\d])",
+                           n, re.I))
 
 
 def choose_decoupling_rail(power_nets: list[str]) -> str | None:
@@ -463,6 +566,30 @@ def choose_decoupling_rail(power_nets: list[str]) -> str | None:
 DC_BIAS_NA_RE = re.compile(
     r"^(?:MIC[PN+-]?|OUT[PN+-]?|SPK[+-]?|LINE[PN+-]?|AUX[PN+-]?|"
     r"HP[PN+-]?|ADC\d*|D[+-]|USB_D[+-]|DP$|DM$)", re.I)
+
+
+def _worst_case_margin(cap: dict[str, Any]) -> dict[str, Any] | None:
+    """How much room does this capacitor have under the WORST dielectric?
+
+    Returns None when the bound cannot be computed (no rated voltage yet,
+    no nominal value, no rail voltage). Otherwise returns the numbers that
+    let the tool decide the question WITHOUT asking:
+
+      safe_under_any_dielectric -- true means the board is fine under
+        every dielectric in the table, so the missing dielectric cannot
+        change the verdict and the question is dropped.
+    """
+    try:
+        from worstcase import bound_capacitor
+    except Exception:  # noqa: BLE001 - never let this break the pipeline
+        return None
+    try:
+        b = bound_capacitor(cap)
+    except Exception:  # noqa: BLE001
+        return None
+    if not b or "safe_under_any_dielectric" not in b:
+        return None
+    return b
 
 
 def dc_bias_applicability(net: str, cls: dict[str, Any] | None = None) -> str:
@@ -835,6 +962,10 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
     # `evidence.decoder_disagreements`, which the decoder cross-check test
     # asserts to be zero). A value is never silently replaced by a guess.
     capacitors: list[dict[str, Any]] = []
+    # Capacitors whose dielectric is unknown, held back until the rail's
+    # target capacitance is known: only then can the tool tell whether the
+    # dielectric can change the verdict at all.
+    _deferred_dielectric: list[str] = []
 
     for entry in catalogue:
         if entry["role"] != "capacitor":
@@ -929,12 +1060,28 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         # AC-coupled signal.
         applicability = dc_bias_applicability(net, cls)
         item["dc_bias_applicability"] = applicability
+        # A missing dielectric is only worth asking about when it could
+        # change the answer. If the board survives the WORST dielectric in
+        # the whole table at this bias ratio, no dielectric choice can hurt
+        # it -- so the question is dropped. That is a proof, not a guess:
+        # "fine under every dielectric" is stronger than "fine under the
+        # one you told me about".
+        #
+        # When the target capacitance is unknown (the usual case), the
+        # bound cannot close the question -- but the question is then
+        # board-level anyway (one number per rail), not per capacitor.
+        _worst_note = None
         if not item.get("dielectric") and applicability == "applicable":
-            questions.append({
-                "rule": "R01", "ref": ref,
-                "question": "以下电容的介质型号无法从料号或器件库解析，请补充 dielectric",
-                "why": "DC-Bias 降额必须知道介质（X7R/X5R/Y5V/C0G），厂家曲线不通用",
-            })
+            _worst_note = _worst_case_margin(item)
+        if not item.get("dielectric") and applicability == "applicable" \
+                and _worst_note is None:
+            # Deferred, not asked yet: whether the dielectric matters is
+            # decided by the TARGET capacitance (a rail-level number,
+            # asked once further down). Asking per capacitor before that
+            # is asking 82 times for something that may not matter at all.
+            _deferred_dielectric.append(ref)
+        elif _worst_note is not None:
+            item["dielectric_bound"] = _worst_note
         if not item.get("vrated") and applicability == "applicable":
             questions.append({
                 "rule": "R01/R02", "ref": ref,
@@ -953,6 +1100,79 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 "why": "偏压比例与浪涌倍数都需要该轨的实际电压",
             })
         capacitors.append(item)
+
+    # ---- The target capacitance: ONE question per rail, not per capacitor
+    #
+    # R01's verdict is "the derated capacitance falls short of what the
+    # design needs". The derated value is physics the tool computes; the
+    # NEED is a design intent that exists nowhere in the file. Without it
+    # the rule can produce a number but never a conclusion.
+    #
+    # It used to be missing entirely: the tool asked for the dielectric of
+    # every capacitor (82 of them on one board) and never once asked the
+    # one question that decides the rule. So even a user who answered
+    # everything still got no R01 verdict.
+    #
+    # The target is a property of the RAIL, not of a capacitor, so it is
+    # asked once per rail -- a board with six rails asks six numbers, not
+    # eighty-two.
+    _req_done: set[str] = set()
+    for c in capacitors:
+        if c.get("required") not in (None, "", []):
+            continue
+        net = str(c.get("net") or "")
+        if not net or net in _req_done:
+            continue
+        if dc_bias_applicability(net, net_classes.get(net)) != "applicable":
+            continue
+        _req_done.add(net)
+        questions.append({
+            "rule": "R01", "ref": net,
+            "question": "以下电源轨需要给出目标有效容值，请补充 required",
+            "detail": f"rail@{net}",
+            "why": "偏压降额后还剩多少够用，只有设计目标能回答；"
+                   "这一条决定 R01 能不能给出结论",
+        })
+
+    # ---- Now that the target capacitance is on the table, decide whether
+    # the missing dielectric is worth asking about at all.
+    #
+    # Two cases:
+    #   * the target is known -> compute the worst-case effective value
+    #     over the whole retention table. If the board passes under the
+    #     WORST dielectric, no dielectric choice can hurt it, so the
+    #     question is dropped entirely.
+    #   * the target is unknown -> the dielectric question cannot be
+    #     answered into a verdict either way, so it is asked once per
+    #     RAIL (not once per capacitor), because a rail's capacitors
+    #     normally share one part.
+    if _deferred_dielectric:
+        by_rail: dict[str, list[str]] = {}
+        for c in capacitors:
+            if c.get("ref") in _deferred_dielectric:
+                by_rail.setdefault(str(c.get("net") or ""), []).append(c["ref"])
+        for net, refs in by_rail.items():
+            if not net:
+                continue
+            _asked = False
+            for c in capacitors:
+                if c.get("ref") not in refs:
+                    continue
+                bound = _worst_case_margin({**c, "required": None})
+                if bound and bound.get("safe_under_any_dielectric"):
+                    _asked = True
+                    c["dielectric_bound"] = bound
+                    break
+            if _asked:
+                continue
+            questions.append({
+                "rule": "R01", "ref": net,
+                "question": "以下电源轨上的电容缺少介质型号，请补充 dielectric",
+                "detail": "rail@" + net + "；" + "；".join(
+                    f"{r}@{net}" for r in refs[:40]),
+                "why": "偏压保留率取决于介质；同一轨上的电容通常是同一个型号，"
+                       "答一次即可覆盖该轨全部电容",
+            })
 
     # ---- Nets: signal classification + pull-up topology --------------------
     nets_out: list[dict[str, Any]] = []
@@ -1103,6 +1323,22 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
 
     # ---- L4: MOS ratings + real working point -----------------------------
     mosfets: list[dict[str, Any]] = []
+
+    # The board's highest KNOWN rail. A MOS whose drain net carries no
+    # name cannot have its working Vds read off the schematic, but the
+    # worst case is bounded: the drain cannot sit higher than the
+    # highest rail the board actually has. Using that as the Vds peak
+    # turns "I do not know this net's voltage" into "at most this much",
+    # which is enough for the SOA comparison -- and it is the CONSERVATIVE
+    # direction, so a pass under it is a real pass.
+    _board_max_v = 0.0
+    _board_max_net = ""
+    for _n, _c in net_classes.items():
+        _v = _c.get("voltage")
+        if isinstance(_v, (int, float)) and not isinstance(_v, bool) and _v > _board_max_v:
+            _board_max_v = float(_v)
+            _board_max_net = str(_n)
+
     for entry in catalogue:
         if entry["role"] != "mosfet":
             continue
@@ -1113,9 +1349,22 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         mtext = " ".join(str(entry.get(k) or "")
                          for k in ("part", "description"))
         mpins = {str(p).upper() for p in (entry.get("pin_names") or {}).values()}
-        if not (re.search(r"mos|fet|场效应|沟道|Vdss|RDS\(on\)|Vgs\(th\)",
-                          mtext, re.I)
-                or {"G", "D", "S"}.issubset(mpins)):
+        has_gds = {"G", "D", "S"}.issubset(mpins)
+        # An INTEGRATED FET is not a discrete MOSFET. TI's LM66100 is an
+        # ideal-diode controller: its description says "具有集成式 FET", the
+        # word "fet" matched the marker below, and the tool then asked for
+        # the "Vds peak and I_rms" of a part that is an IC with no drain,
+        # gate or source pin of its own -- a question nobody can answer.
+        #
+        # So the text marker alone is not enough any more. A part that
+        # carries real G/D/S pin names is a switch; a part whose text
+        # merely mentions a FET, and whose pins do not say G/D/S, is an IC
+        # that happens to contain one.
+        _integrated_fet = bool(re.search(r"集成式?\s*FET|integrated\s+FET|"
+                                         r"ideal\s+diode|理想二极管", mtext, re.I))
+        _text_marker = bool(re.search(r"mos|fet|场效应|沟道|Vdss|RDS\(on\)|Vgs\(th\)",
+                                      mtext, re.I))
+        if not (has_gds or (_text_marker and not _integrated_fet)):
             continue
         ref = entry["ref"]
         ratings = parse_mos_ratings(entry)
@@ -1142,6 +1391,16 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 item["vds_peak"] = cls["voltage"]
                 item["vds_peak_basis"] = cls.get("voltage_basis") or \
                     f"drain net '{drain_net}' states {cls['voltage']}V"
+            elif _board_max_v > 0:
+                # The drain net exists but has no readable voltage. The
+                # highest rail on the board is an upper bound for it, and
+                # the upper bound is the safe direction to assume: if the
+                # SOA check passes at the bound, it passes at the truth.
+                item["vds_peak"] = _board_max_v
+                item["vds_peak_basis"] = (
+                    f"漏极网络 '{drain_net}' 无电压标注，取全板最高轨 "
+                    f"'{_board_max_net}' 的 {_board_max_v:g}V 作为上界（保守取值）")
+                item["vds_peak_is_upper_bound"] = True
         # Current: ONLY an explicitly named sense resistor in the source
         # path, with a voltage the project actually established.
         i_rms, i_basis = None, ""

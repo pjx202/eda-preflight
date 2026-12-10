@@ -336,10 +336,15 @@ def test_l3_regulator_propagation_on_unknown_nets() -> None:
     c2 = caps.get("C2") or {}
     regs = d.get("regulators") or []
     qs = d.get("questions") or []
+    # The board's capacitors all carry a dielectric and a rating, so the
+    # only thing left that R01 needs is the TARGET capacitance -- and
+    # that is asked once per RAIL, not once per capacitor.
+    req_qs = [q for q in qs if "required" in str(q.get("question") or "")]
     ok = (rc == 0 and len(regs) == 1 and regs[0].get("output_net") == "NET_B"
           and abs(float(c2.get("vdc") or 0) - 3.3) < 1e-9
           and c2.get("vdc_source") == "L3_regulator_output"
-          and len(qs) == 1 and qs[0].get("ref") == "C1")
+          and len(req_qs) == 1
+          and str(req_qs[0].get("detail") or "").startswith("rail@"))
     check("L3：陌生网络名仍能从稳压器推出工作电压", ok,
           {"regulators": regs, "C2_vdc": c2.get("vdc"),
            "C2_source": c2.get("vdc_source"), "questions": qs})
@@ -357,7 +362,16 @@ def test_l3_conflict_is_never_guessed() -> None:
           and c2.get("vdc") is None and bool(c2.get("vdc_conflict"))
           and net.get("voltage") is None
           and net.get("voltage_source") == "conflict_unresolved"
-          and len(qs) == 1)
+          # Two questions are legitimate here and neither is a guess: the
+          # conflicted rail's real voltage, and the target capacitance
+          # that R01 needs before it can conclude anything at all.
+          and len(qs) == 2
+          and any("conflict" in str(q.get("why") or "")
+                  or "冲突" in str(q.get("question") or "")
+                  or "VCC_5V" in str(q.get("question") or "")
+                  for q in qs)
+          and sum(1 for q in qs
+                  if "required" in str(q.get("question") or "")) == 1)
     check("L3：证据冲突时两侧都不用，只问一个问题", ok,
           {"conflicts": conflicts, "C2_vdc": c2.get("vdc"),
            "net_source": net.get("voltage_source"), "questions": qs})

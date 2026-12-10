@@ -1,6 +1,6 @@
 ---
 name: eda-preflight
-description: This skill should be used when a user asks to audit, review, or check a 嘉立创EDA专业版 / EasyEDA Pro .eprj3 project for safety risks that ordinary ERC/DRC does not catch — DC-Bias derating, surge voltage margin, FB divider drift, decoupling effectiveness, cross-domain shorts, creepage, netlist-style schematics, MOS SOA. Trigger phrases include "审查这个 PCB 工程", "出板前检查", "DRC 过了但会不会烧板", "电容降额", "安全裕量审查", "preflight an .eprj3 project". It works read-only via the real lceda-pro CLI and/or by parsing .eprj3 text, never mutating the user's project.
+description: This skill should be used when a user asks to check a 嘉立创EDA专业版 / EasyEDA Pro .eprj3 project for the physical quantities ordinary ERC/DRC cannot show — DC-Bias derating, surge voltage margin, FB divider drift, decoupling effectiveness, cross-domain shorts, creepage, netlist-style schematics, MOS SOA. It reads the real netlist and real PCB geometry (.epcb2) and reports each number with its calculation, so the user sees what to look at. Trigger phrases include "检查这块板", "出板前检查", "DRC 过了但会不会烧板", "电容降额", "安全裕量检查", "preflight an .eprj3 project". It works read-only via the real lceda-pro CLI and/or by parsing .eprj3 text, never mutating the user's project. It is NOT a pass/fail gate: it gives a parameter check, and rules whose evidence is missing stay explicitly unevaluated rather than being reported as passed.
 agent_created: true
 ---
 
@@ -42,6 +42,45 @@ agent_created: true
 
 ## Workflow
 
+### Step 0 — 一句话就能开始（推荐的默认路径）
+
+用户说「检查这块板」时，**不要**先问路径、先讲环境、先要声明文件。照下面做：
+
+```bash
+# 找到工程（当前目录及子目录里的 .eprj3 工程目录 / .epro2 归档）
+python scripts/preflight.py "<工程路径>" --html --answer
+```
+
+- `--answer` 让工具**直接写好一句给人看的中文回答**（查到什么、缺什么、报告在哪）。
+  **把它的输出原样转述给用户，不要自己读 JSON 重新总结** —— 由你来转述一定会
+  丢掉严重度、漏掉位号，或者把「证据不足」说成「没问题」。
+- 工具**不需要用户先填声明文件**。零声明路径就是默认路径。
+
+**如果你不知道工程在哪**：先在用户提到的目录里找 `.epro2` 归档和含 `.eprj3`
+描述文件的目录；找到多个就列出来让用户选，找到零个再问路径。
+
+### Step 0.5 — 一次问完，不要挤牙膏
+
+工具跑完后，如果输出里还有「要继续，需要你回答 N 个问题」，把那几个问题
+**一次问完**（它们已经按同类合并过了：一次回答覆盖几十个位号）。然后：
+
+```bash
+# 把用户的答案写回预填声明稿（不用让用户碰 JSON）
+python scripts/apply_answers.py --draft <预填稿> --out <新稿> \
+  --set dielectric=X7R --set vrated=16 --set net:+3V3=3.3 --set mos:Q7.i_rms=1.5
+python scripts/preflight.py "<工程路径>" --declared <新稿> --html --answer
+```
+
+答案字段：`dielectric=` / `vrated=`（一次覆盖全部待填电容）、
+`net:<网络名>=<电压>`、`mos:<位号>.i_rms=` / `.vds_peak=`、`fb:<位号>.vref=`。
+写错的字段名会被拒绝并说明原因，不会静默忽略。
+
+**答案回灌后，覆盖率会上升、问题会变少** —— 这是应该出现的现象。如果
+重跑后覆盖率没变，说明答案没落到正确的字段上。
+
+**如果工具说「不用你回答任何问题」，那就真的不用问** —— 20 块真实板实测
+16 块零提问。剩下的只影响报告里的观察，不影响任何结论。
+
 ### Step 1 — 确认输入
 
 需要一样必需的东西：
@@ -61,6 +100,27 @@ python scripts/preflight.py "<path>.eprj3" --html --fix --apply
 ```
 
 退出码：0 = 无问题，1 = 有 finding（可直接用于 CI 门禁）。
+
+### Step 1.6 — 提问计划（批量，且只问能改变结论的）
+
+工具内部把逐器件的提问合并成**板级批量提问**：同一个决策只问一次，
+一次覆盖几十个位号。
+
+```bash
+python scripts/askplan.py --report <report.json>
+```
+
+输出分成两堆：
+
+- `batched` / `must_ask_total` — **要问用户的**。判据是：这一问能解锁一条
+  当前评估不了的规则。给用户看的是 `question` 那句话，不是 `refs` 列表。
+- `notes` / `notes_total` — **不问的**。对应的规则本来就能评估，答了也只是
+  锦上添花；这些仍然完整留在报告里，只是不占用用户的时间。
+
+`blocked_rules_answered` 标出这一问能解锁哪条规则，**按它排序问**：
+先问能解锁 R01/R03/R07/R09 的，最划算。
+
+20 块真实板实测：159 条逐器件提问 → **12 条要问**，其中 **16 块板零提问**。
 
 ### Step 2 — 真实接入并取数
 
@@ -144,7 +204,9 @@ python scripts/fix.py ... --apply                              # 应用参数级
 - `audit.py` — 双门禁规则引擎，执行 R01–R09 + R07 跨网络铜箔实测，输出带证据来源与器件角色的 findings；测不出来的量输出 `unmeasured` 而非编造数值。
 - `fix.py` — `--suggest-fix` / `--apply`：把 finding 转成可执行改版清单，参数级修复自动回灌并复审。
 - `report_html.py` — 单文件自包含 HTML + SVG 报告（板框/铜箔/实测标注线/比例尺/findings 表）。
-- `preflight.py` — 一条命令跑完整条链路（extract → connectivity → infer → audit → HTML → fix → 复跑）。
+- `preflight.py` — 一条命令跑完整条链路（extract → connectivity → infer → audit → HTML → fix → 复跑）。`--answer` 额外输出一段可直接转述给用户的中文回答（不含 JSON）；`--emit-declared` 输出预填声明稿。
+- `askplan.py` — 把逐器件提问合并成板级批量提问（真实板实测：209 条 → 5 条，位号一个不丢），并标出每问能解锁哪条规则。
+- `apply_answers.py` — 把用户的回答按显式字段写回声明稿（`dielectric=` / `vrated=` / `net:X=` / `mos:X.i_rms=` / `fb:X.vref=`），用户全程不接触 JSON。
 - `bench_board.js` / `build_bench_board.py` — 规格驱动的**已知合规板**构建器：在真实编辑器内建板，用编辑器自身网表逐脚自检。
 - `bench.py` — 假阳性回归台：任何一条报出来就是 FP，回归时卡住。
 - `decoder_check.py` — 料号解码器与真实器件库逐项比对。

@@ -125,6 +125,12 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true",
                     help="apply the parameter-level fixes and re-audit (needs --fix)")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--answer", action="store_true",
+                    help="print a ready-to-read Chinese answer instead of JSON: "
+                         "what was found, the batched questions worth asking back, "
+                         "and where the report is. Use this when an Agent has to "
+                         "reply to a person -- the wording is written by the tool, "
+                         "so nothing gets paraphrased or dropped on the way out.")
     ap.add_argument("--version", action="store_true",
                     help="print tool version, rule-set version and build commit, then exit")
     ap.add_argument("--batch", metavar="DIR",
@@ -382,8 +388,22 @@ def main() -> int:
                    if fix_result else None} if fixes_path else None),
         "log": log,
     }
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
-    _print_human_summary(payload, rep, out_dir, html_path, fixes_path, input_digest)
+    # stdout carries the JSON for machines; the answer goes to stderr so
+    # the two never interleave in a captured stream.
+    #
+    # --answer is the HUMAN mode, and it must not mix the two. An Agent
+    # that captures stdout gets one clean block of Chinese prose, not JSON
+    # followed by prose -- interleaved formats in one stream are how a
+    # reply ends up quoting raw field names at the user. So with --answer
+    # the JSON moves to stderr and stdout carries only the answer.
+    if args.answer:
+        print(json.dumps(payload, ensure_ascii=False, indent=2),
+              file=sys.stderr)
+        _print_answer(rep, out_dir, html_path)
+    else:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        _print_human_summary(payload, rep, out_dir, html_path, fixes_path,
+                             input_digest)
     # CI gate by severity: --fail-on never/critical/high/any. Questions and
     # coverage gaps never fail a build -- they are input for a human, not a
     # broken board. Default stays 'any finding -> 1' for backwards behaviour.
@@ -438,6 +458,96 @@ def _print_human_summary(payload: dict[str, Any], rep: dict[str, Any],
         "",
     ]
     print("\n".join(lines), file=sys.stderr)
+
+
+def _print_answer(rep: dict[str, Any], out_dir: Path,
+                  html_path: Path | None) -> None:
+    """The reply an Agent can read out verbatim -- no JSON, no jargon.
+
+    This exists because the Skill's real user is a person who asked
+    "检查这块板" and expects a sentence, not a report object. An Agent that
+    has to summarise a 40-field JSON itself will paraphrase, drop severity
+    and invent emphasis. So the tool writes the sentence itself, from the
+    same numbers the JSON carries, and the Agent only has to relay it.
+
+    Three parts, in the order the reader cares about:
+      1. what was found (or, honestly, that nothing could be concluded yet)
+      2. the few questions worth asking back -- batched, so the count is
+         the number of ANSWERS needed, not the number of components
+      3. where the full report is
+    """
+    findings = rep.get("findings") or []
+    verdict = rep.get("verdict") or {}
+    state = verdict.get("state")
+    cov = rep.get("coverage") or {}
+    obs = rep.get("observations") or []
+
+    lines: list[str] = []
+    if findings:
+        crit = sum(1 for f in findings if f.get("severity") == "critical")
+        high = sum(1 for f in findings if f.get("severity") == "high")
+        head = (f"这块板查出 {len(findings)} 条需要处理的问题"
+                + (f"（其中 {crit} 条严重、{high} 条高优先级）"
+                   if (crit or high) else "") + "：")
+        lines.append(head)
+        for f in findings[:8]:
+            refs = [c.get("ref") for c in (f.get("verified_components") or [])
+                    if c.get("ref")]
+            ref_txt = ("、".join(refs[:6]) + ("…" if len(refs) > 6 else "")
+                       ) if refs else "—"
+            lines.append(f"  · [{f.get('severity') or '—'}] {f.get('title') or ''}"
+                         f"（{ref_txt}）")
+            # Say how the part's type was established when it was weak. A
+            # role known only from the designator prefix ("C12" -> cap) is a
+            # convention, and the reader is entitled to know that before
+            # acting on the line.
+            weak = [c.get("ref") for c in (f.get("verified_components") or [])
+                    if (c.get("role_evidence") or {}).get("strength") == "weak"]
+            if weak:
+                lines.append(f"    注意：{', '.join(weak[:6])} 的器件类型"
+                             f"仅按位号前缀推定，结论请人工复核")
+            if f.get("suggestion"):
+                lines.append(f"    改法：{f['suggestion']}")
+        if len(findings) > 8:
+            lines.append(f"  · 另有 {len(findings) - 8} 条，详见报告")
+    elif state == "clear":
+        lines.append("这块板的 9 条规则全部评估过，没有命中任何一条。")
+    else:
+        lines.append("这块板现在还下不了「没问题」的结论——证据不够。")
+
+    if obs:
+        lines.append(f"另外算出 {len(obs)} 条物理事实（标称 → 偏压后有效容值这类账），"
+                     "在报告里可以直接看数。")
+
+    # The batched question plan is what the user should actually be asked.
+    try:
+        from askplan import board_level_plan
+        plan = board_level_plan(rep)
+        entries = plan.get("batched") or []
+        notes = plan.get("notes") or []
+        if entries:
+            lines.append("")
+            lines.append(f"要继续，需要你回答 {len(entries)} 个问题"
+                         f"（原本是 {plan.get('original_total', 0)} 条逐个器件的"
+                         f"提问，已按同类合并；"
+                         f"另有 {len(notes)} 条不影响结论，只留在报告里不问）：")
+            for e in entries:
+                lines.append(f"  {e.get('question')}")
+        elif notes:
+            lines.append("")
+            lines.append(f"不用你回答任何问题——剩下的 {len(notes)} 条都属于"
+                         f"「不影响结论」那类，报告里能直接看。")
+    except Exception as exc:  # noqa: BLE001 - never let the summary break the run
+        lines.append(f"（提问计划生成失败：{exc}）")
+
+    if html_path:
+        lines.append("")
+        lines.append(f"完整报告：{html_path}")
+    lines.append("")
+    lines.append("说明：本审查不替代 ERC/DRC，仍需在嘉立创EDA里跑一遍 DRC。")
+    # stdout on purpose: with --answer this function owns stdout, and the
+    # JSON has already been moved to stderr by the caller.
+    print("\n".join(lines), file=sys.stdout)
 
 
 if __name__ == "__main__":
