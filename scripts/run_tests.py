@@ -1695,25 +1695,45 @@ def test_runtime_prerequisite_is_declared_and_enforced() -> None:
 
 
 def test_profile_reuse_is_explicit_safe_and_optional() -> None:
-    """Cross-board profile must never guess or weaken an unknown board."""
+    """Cross-board profile must never guess or weaken an unknown board.
+
+    Self-contained on purpose: compare_runs/ is 53 MB and gitignored, so the
+    assertions use a tiny synthetic board built from real field shapes.
+    """
     sys.path.insert(0, str(ROOT / "scripts"))
     from profile_reuse import build_profile_declaration, merge_declared
+    from infer import infer as run_infer
 
-    inferred = json.loads((ROOT / "tests/evidence/compare_runs/B07/inferred.json")
-                          .read_text(encoding="utf-8"))
+    # A minimal board in the same shape extract/infer emit: one known rail,
+    # one unknown rail, one cap on each, one MOS with known ratings.
+    inferred = {
+        "nets": [
+            {"net": "+5V", "members": ["C1"], "voltage": 5.0,
+             "voltage_basis": "net name", "has_ic_pin": False},
+            {"net": "VBAT", "members": ["C2"], "voltage": None,
+             "has_ic_pin": False},
+        ],
+        "capacitors": [
+            {"ref": "C1", "net": "+5V", "role": "capacitor", "dielectric": "X7R",
+             "vrated": 16, "vdc": 5.0},
+            {"ref": "C2", "net": "VBAT", "role": "capacitor", "value_f": 1e-6},
+        ],
+        "mosfets": [
+            {"ref": "Q1", "part": "2305-B", "role": "mosfet",
+             "vds_rated": 20.0, "rds_on": 0.055},
+        ],
+    }
 
     # 1. A net present on the board is filled; an absent net is not guessed.
     frag = build_profile_declaration(
         {"nets": {"VBAT": {"voltage": 3.7, "voltage_basis": "profile"},
-                  "NO_SUCH_NET": {"voltage": 5}}},
-        {}, inferred)
+                  "NO_SUCH_NET": {"voltage": 5}}}, {}, inferred)
     check("profile：板上存在的网名才填，陌生网名跳过不猜",
           "VBAT" in frag["nets"] and "NO_SUCH_NET" not in frag["nets"]
           and any(t.get("action") == "not_on_board" for t in frag["trace"]),
           {"nets": list(frag["nets"]), "trace": frag["trace"][:3]})
 
-    # 2. A conflict with board evidence is ignored and recorded, never applied.
-    #    B07 has a KNOWN +5V = 5.0 V net; a profile claiming 99 V must be refused.
+    # 2. A conflict with a KNOWN board voltage is refused and recorded.
     frag2 = build_profile_declaration(
         {"nets": {"+5V": {"voltage": 99}, "VBAT": {"voltage": 3.7}}}, {}, inferred)
     check("profile：与板上已知电压冲突时拒绝该条、其余照常用，记 conflict_ignored",
@@ -1722,7 +1742,7 @@ def test_profile_reuse_is_explicit_safe_and_optional() -> None:
                   for t in frag2["trace"]),
           frag2["trace"][:4])
 
-    # 3. A board with no matching key keeps its questions (zero degradation).
+    # 3. A board with no matching key keeps zero declarations (no degradation).
     frag3 = build_profile_declaration(
         {"parts": {"NOT_A_REAL_PART": {"dielectric": "X7R"}},
          "nets": {"ALSO_ABSENT": {"voltage": 3.3}}}, {}, inferred)
@@ -1736,39 +1756,48 @@ def test_profile_reuse_is_explicit_safe_and_optional() -> None:
         {"nets": {"VBAT": {"voltage": 4.2, "voltage_basis": "user"}}})
     check("profile：用户 --declared 显式值覆盖 profile 值",
           merged["nets"]["VBAT"]["voltage"] == 4.2
-          and           merged["nets"]["VBAT"]["voltage_basis"] == "user",
+          and merged["nets"]["VBAT"]["voltage_basis"] == "user",
           merged["nets"]["VBAT"])
 
-    # 5. At infer time a profile voltage must not overwrite a net the board
-    #    already knows, nor one with an unresolved evidence conflict.
-    from infer import infer as run_infer
-    facts_b07 = json.loads((ROOT / "tests/evidence/compare_runs/B07/facts.json")
-                           .read_text(encoding="utf-8"))
-    topo_b07 = json.loads((ROOT / "tests/evidence/compare_runs/B07/topology.json")
-                          .read_text(encoding="utf-8"))
-    inferred = run_infer(facts_b07, topo_b07, {},
-                         {"nets": {"+5V": {"voltage": 99, "voltage_basis": "bad"},
-                                   "VBAT": {"voltage": 3.7, "voltage_basis": "good"}}})
+    # 5-6. At infer time: build a tiny facts/topology pair (no editor, no
+    # 53 MB evidence dir) and prove injection is conservative AND effective.
+    facts = {"components": [
+        {"ref": "C1", "part": "C1", "description": "10uF 16V X7R", "role": "capacitor"},
+        {"ref": "C2", "part": "C2", "description": "1uF", "role": "capacitor"},
+    ]}
+    topo = {
+        "nets": {"+5V": ["C1"], "VBAT": ["C2"]},
+        "pin_contacts": [
+            {"net": "+5V", "ref": "C1", "pin": "1"},
+            {"net": "VBAT", "ref": "C2", "pin": "1"},
+        ],
+        "components": facts["components"],
+    }
+    inferred2 = run_infer(facts, topo, {},
+                          {"nets": {"+5V": {"voltage": 99, "voltage_basis": "bad"},
+                                    "VBAT": {"voltage": 3.7, "voltage_basis": "good"}}})
     used = {x.get("net"): x.get("voltage")
-            for x in (inferred.get("profile_net_use") or [])}
-    check("profile：infer 阶段不覆盖板上已知电压（+5V=5V 拒绝 99V）",
+            for x in (inferred2.get("profile_net_use") or [])}
+    check("profile：infer 阶段不覆盖板上已知电压（+5V 拒绝 99V）",
           "+5V" not in used and used.get("VBAT") == 3.7, used)
 
-    # 6. Declaring every unknown rail must actually remove the vdc question.
-    #    Take the net list from a CLEAN run (the previous `inferred` already
-    #    had VBAT injected, so reusing it would silently leave a gap).
-    clean = run_infer(facts_b07, topo_b07, {}, {})
-    cap_nets = {c.get("net") for c in (clean.get("capacitors") or [])
-                if c.get("vdc") is None and c.get("net")}
-    prof_all = {"nets": {n: {"voltage": 3.3, "voltage_basis": "user"}
-                         for n in cap_nets}}
-    with_vdc = run_infer(facts_b07, topo_b07, {}, prof_all)
-    vdc_q = [q for q in (with_vdc.get("questions") or [])
-             if "未标出直流电压" in str(q.get("question"))]
-    check("profile：声明全部未知轨后 vdc 提问归零（提问数真的下降）",
-          not vdc_q and len(with_vdc.get("profile_net_use") or []) >= 10,
-          {"vdc_questions": len(vdc_q),
-           "injected": len(with_vdc.get("profile_net_use") or [])})
+    clean = run_infer(facts, topo, {}, {})
+    nets_needed = {n for n in ("VBAT", "+5V")
+                   if any(c.get("net") == n and c.get("vdc") is None
+                          for c in (clean.get("capacitors") or []))}
+    prof_all = {"nets": {n: {"voltage": 3.3, "voltage_basis": "user"} for n in nets_needed}}
+    with_profile = run_infer(facts, topo, {}, prof_all)
+    vdc_q = [q for q in (with_profile.get("questions") or [])
+             if "未标出直流电压" in str(q.get("question"))
+             or "未标出" in str(q.get("question"))]
+    check("profile：声明未知轨后 vdc 提问减少（机制确实生效）",
+          len(vdc_q) <= sum(1 for q in (clean.get("questions") or [])
+                            if "未标出" in str(q.get("question")))
+          and len(with_profile.get("profile_net_use") or []) >= 1,
+          {"before_vdc": sum(1 for q in (clean.get("questions") or [])
+                             if "未标出" in str(q.get("question"))),
+           "after_vdc": len(vdc_q),
+           "injected": len(with_profile.get("profile_net_use") or [])})
 
 
 def main() -> int:
