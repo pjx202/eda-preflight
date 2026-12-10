@@ -70,13 +70,19 @@ jobs:
           python scripts/preflight.py bench/cases/known_good_mos --out .ci_zero2
           python - <<'PY'
           import json, pathlib
-          for d in (".ci_zero", ".ci_zero2"):
+          matrix = json.loads(pathlib.Path("tests/evidence/coverage_matrix.json")
+                              .read_text(encoding="utf-8"))["boards"]
+          for d, case in ((".ci_zero", "known_good_ldo"), (".ci_zero2", "known_good_mos")):
               rep = json.loads(pathlib.Path(d, "report.json").read_text(encoding="utf-8"))
               auto = (rep.get("coverage") or {}).get("rules_automatically_evaluable") or []
               total = (rep.get("summary") or {}).get("total")
               assert total == 0, (d, total)
-              assert len(auto) >= 5, (d, auto)
-              print(f"CI ok: {d} findings=0 auto_rules={len(auto)}")
+              # Compare with the committed evidence instead of a stale floor.
+              # v0.6.x refined the rules: the LDO case evaluates 4 rules and the
+              # MOS case 2; a silent drift either way must fail this step.
+              expected = matrix[case]["rules_automatically_evaluable"]
+              assert sorted(auto) == sorted(expected), (d, auto, expected)
+              print(f"CI ok: {d} findings=0 auto_rules={len(auto)} {auto}")
           PY
 
       - name: 重生成全部证据（证明数字不是手写的）
