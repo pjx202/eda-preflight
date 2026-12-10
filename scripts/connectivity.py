@@ -59,6 +59,82 @@ from extract import parse_records
 TOL = 0.51  # schematic units (10-mil grid); 0.5 unit = 5 mil
 
 
+def _pcb_pad_nets(project: Path) -> dict[tuple[str, str], str]:
+    """(designator, pin number) -> net name, from the board's own PAD records.
+
+    A drawn wire can carry NO net label and still be a named net: the editor
+    assigned that name when it generated the board netlist, and the PCB
+    document keeps it on every pad. Recovering that name is reading a second
+    REAL source -- it is not inventing `NET_001`, so the "never fabricate a
+    net name" rule stays intact. This is what lets R03/R09 see a divider or a
+    drain that the schematic left unlabelled.
+
+    Two on-disk shapes occur: single-file archives expand PAD with `ref` on
+    the record; older native boards hang a Designator ATTR off the owning
+    COMPONENT. Both are read. A placeholder ("U?") identifies no part and is
+    ignored rather than guessed.
+    """
+    out: dict[tuple[str, str], str] = {}
+    # Preferred source: the archive-level PAD_NET map written at unpack time.
+    # It exists even when the footprint library was unavailable and no placed
+    # PAD could be emitted into .epcb2 at all.
+    standalone = project / "pad_netlist.json"
+    if standalone.is_file():
+        try:
+            for key, net in json.loads(standalone.read_text(
+                    encoding="utf-8")).items():
+                if "." in key and net:
+                    ref, num = key.rsplit(".", 1)
+                    out.setdefault((ref, num), str(net))
+        except (OSError, ValueError):
+            pass
+    for pcb in sorted(set(project.glob("pcb/**/*.epcb2"))
+                      | set(project.glob("**/*.epcb2"))
+                      | set(project.glob("*.epcb2"))):
+        try:
+            recs = parse_records(pcb)
+        except Exception:  # noqa: BLE001 - a damaged board must not kill the pass
+            continue
+        owners: dict[str, str] = {}
+        for head, body in recs:
+            if head.get("type") == "ATTR" and body.get("parentId"):
+                if str(body.get("key") or "") == "Designator" and body.get("value"):
+                    owners[str(body["parentId"])] = str(body["value"])
+        for head, body in recs:
+            if head.get("type") != "PAD":
+                continue
+            net = str(body.get("netName") or "")
+            num = str(body.get("num") or "")
+            ref = str(body.get("ref") or "") or owners.get(
+                str(body.get("parentId") or ""), "")
+            if not (net and num and ref) or "?" in ref:
+                continue
+            # A component can legitimately expose several pads with the same
+            # number (thermal/duplicate pads). Keep the first; disagreeing
+            # names are a real board inconsistency, never something to pick
+            # silently from two candidates.
+            out.setdefault((ref, num), net)
+    return out
+
+
+def resolve_contact_net(ref: str, pin_number: Any, drawn_net: str,
+                        pad_nets: dict[tuple[str, str], str]) -> tuple[str, str, bool]:
+    """Pick the net name for one pin. Returns (net, source, recovered).
+
+    The schematic's drawn label is authoritative: a name the designer wrote
+    on the wire is never replaced by a board-netlist name. Only when there is
+    no drawn label may the editor's own pad netlist supply the name for this
+    exact (designator, pin). A name we cannot source stays empty -- it is
+    never fabricated as NET_001.
+    """
+    if drawn_net:
+        return drawn_net, "schematic_label", False
+    pcb_net = pad_nets.get((ref, str(pin_number or "")), "")
+    if pcb_net:
+        return pcb_net, "pcb_pad_netlist", True
+    return "", "", False
+
+
 def _on_segment(px: float, py: float,
                 sx: float, sy: float, ex: float, ey: float,
                 tol: float = TOL) -> bool:
@@ -279,6 +355,11 @@ def extract_topology(project: Path) -> dict[str, Any]:
     net_labels_found: list[dict[str, Any]] = []
     pin_contacts: list[dict[str, Any]] = []
     ambiguities: list[dict[str, Any]] = []
+    # Second real name source, for pins whose schematic wire is unlabeled.
+    pad_nets = _pcb_pad_nets(project)
+    name_recovery: dict[str, Any] = {"pcb_pad_entries": len(pad_nets),
+                                     "recovered_contacts": 0,
+                                     "conflicts": 0}
 
     # One unit of work = one schematic PAGE. A V3 single-file archive packs
     # every page into one stream, and pages of the same schematic share a
@@ -661,11 +742,17 @@ def extract_topology(project: Path) -> dict[str, Any]:
 
         sheet_nets: dict[str, list[str]] = {}
         for wid, pins in wire_pins.items():
-            net = wire_nets.get(wid) or ""
+            drawn_net = wire_nets.get(wid) or ""
             for pin in pins:
                 ref = resolve_ref(pin)
                 if not ref:
                     continue
+                # Drawn schematic label wins; the board netlist is only a
+                # fallback for a wire that carries no label at all.
+                net, net_source, recovered = resolve_contact_net(
+                    ref, pin["pin_number"], drawn_net, pad_nets)
+                if recovered:
+                    name_recovery["recovered_contacts"] += 1
                 label = f"{ref}.{pin['pin_number']}" if pin["pin_number"] else ref
                 net_labels_found.append({"ref": ref, "pin": pin["pin_number"],
                                          "pin_name": pin["pin_name"], "net": net,
@@ -675,6 +762,7 @@ def extract_topology(project: Path) -> dict[str, Any]:
                     sheet_nets.setdefault(net, []).append(label)
                 pin_contacts.append({"ref": ref, "pin": pin["pin_number"],
                                      "pin_name": pin["pin_name"], "net": net,
+                                     "net_source": net_source,
                                      "sheet": sheet_name, "x": pin["x"], "y": pin["y"]})
 
         # attach pin names to the netlist components
@@ -706,6 +794,8 @@ def extract_topology(project: Path) -> dict[str, Any]:
             "components": len(netlist_components),
             "named_nets": len(net_refs),
             "pin_contacts": len(pin_contacts),
+            "pin_contacts_without_net": sum(1 for pc in pin_contacts if not pc.get("net")),
+            "net_name_recovery": name_recovery,
         },
     }
 

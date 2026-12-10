@@ -549,6 +549,10 @@ def extract_pcb(path: Path) -> dict[str, Any]:
         if t == "PAD" and p.get("centerX") is not None:
             d = p.get("defaultPad") or {}
             pads.append({"net": str(p.get("netName") or ""), "num": str(p.get("num") or ""),
+                         # Kept so connectivity.py can map (ref, pin) -> net
+                         # back onto schematic pins whose wire carries no
+                         # drawn label. This is the editor's real netlist.
+                         "ref": str(p.get("ref") or ""),
                          "x": p.get("centerX"), "y": p.get("centerY"),
                          "width": d.get("width"), "height": d.get("height"),
                          "shape": str(d.get("padType") or ""),

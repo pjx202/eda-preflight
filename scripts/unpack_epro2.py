@@ -284,6 +284,11 @@ def _expand_placed_pads(doc: dict[str, Any],
             through = bool(pad.get("hole"))
             payload = {
                 "netName": net, "num": num,
+                # The placed COMPONENT already carries its Designator in
+                # `attrs`. Dropping it here used to sever the only link that
+                # can recover a net name for a pin on an unlabeled schematic
+                # wire: the board's own pad netlist knows (ref, pin) -> net.
+                "ref": attrs.get(cid, {}).get("Designator", ""),
                 # A plated hole spans every copper layer, so it carries no
                 # single layer id -- the clearance pass then compares it
                 # against all layers instead of skipping it as "other layer".
@@ -299,6 +304,38 @@ def _expand_placed_pads(doc: dict[str, Any],
             head = json.dumps({"type": "PAD", "id": f"px{cid}.{num}"}, ensure_ascii=False)
             lines.append(head + "||" + json.dumps(payload, ensure_ascii=False) + "|\n")
     return lines, len(lines)
+
+
+def _pad_net_map(text: str) -> dict[str, str]:
+    """(designator, pin) -> net, read straight from the archive's PAD_NET.
+
+    Emitting placed PAD records into .epcb2 needs a resolved footprint (for
+    coordinates and shape), but a NET NAME needs no geometry at all. Boards
+    whose footprint library is unavailable therefore lose their pad netlist
+    on unpack even though PAD_NET still carries every (component, pin) -> net
+    binding. Keeping that mapping as its own small file makes the name
+    recoverable regardless of whether the footprint could be expanded.
+    """
+    out: dict[str, str] = {}
+    for doc in _documents(text):
+        if doc["type"] not in PCB_DOC_TYPES:
+            continue
+        refs: dict[str, str] = {}
+        padnets: dict[tuple[str, str], str] = {}
+        for head, body in _records(doc["lines"]):
+            t = head.get("type")
+            if t == "ATTR" and body.get("parentId"):
+                if str(body.get("key") or "") == "Designator" and body.get("value"):
+                    refs[str(body["parentId"])] = str(body["value"])
+            elif t == "PAD_NET":
+                parts = _id_parts(head.get("id"))
+                if len(parts) >= 3:
+                    padnets[(parts[1], parts[2])] = str(body.get("padNet") or "")
+        for (cid, num), net in padnets.items():
+            ref = refs.get(cid, "")
+            if ref and num and net and "?" not in ref:
+                out.setdefault(f"{ref}.{num}", net)
+    return out
 
 
 _LAST: dict[str, Any] = {}
@@ -364,9 +401,17 @@ def unpack(archive: Path, dest: Path) -> Path:
         pcb_dir = dest / "pcb"
         pcb_dir.mkdir(parents=True, exist_ok=True)
         (pcb_dir / "PCB1.epcb2").write_text("".join(pcb_lines), encoding="utf-8")
+    # Independent of footprint expansion: the board's real (ref, pin) -> net
+    # names, kept even for boards whose package library cannot be resolved.
+    pad_nets = _pad_net_map(text)
+    if pad_nets:
+        (dest / "pad_netlist.json").write_text(
+            json.dumps(pad_nets, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+
     _LAST.clear()
     _LAST.update({"footprints_in_library": len(lib),
                   "placed_pads": placed_pads,
+                  "pad_net_mappings": len(pad_nets),
                   "sch_documents": len(sch_lines),
                   "pcb_documents": len(seen_pcb)})
     return dest

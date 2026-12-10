@@ -592,11 +592,18 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
             # OPTION, so the reader gets an answer without typing anything.
             continue
         if eff < declared_req * 0.8:
+            # The suggestion must carry the NUMBER the reader has to hit.
+            # "目标有效容值达标" tells them they are short of something
+            # without saying what; the required value is right here in
+            # the evidence, so it goes into the sentence. A target the
+            # reader cannot write down is not a target.
             emit("R01", "high", "high", f"{ref} 直流偏压下有效容值不足", [ref],
                  {"dielectric": d, "Vdc": vd, "Vrated": vr, "bias_ratio": round(ratio, 3),
                   "C_nom": cn, "retention": keep, "C_eff": round(eff, 12),
                   "C_required": declared_req},
-                 "改用 C0G/NP0、加大封装或提升耐压；目标有效容值达标。")
+                 f"目标有效容值 ≥ {declared_req * 1e6:g}µF"
+                 f"（当前 {eff * 1e6:.2g}µF，缺口 {max(declared_req - eff, 0) * 1e6:.2g}µF）："
+                 f"改用 C0G/NP0、加大封装或提升耐压。")
 
     for cap in caps:
         ref = cap.get("ref")
@@ -633,11 +640,20 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         pe = max(p * rt / (rt + rb), p * rb / (rt + rb))
         err = abs(vout - float(tgt)) / float(tgt)
         if err > rules.r03().get("vout_tolerance", 0.05) or pe > rules.r03().get("power_derating", 0.5) * pr:
+            # Name the resistor value that hits the target instead of saying
+            # "raise the divider". Rbottom = Rtop x Vref / (Vout_target -
+            # Vref) is the same arithmetic the fix list uses, so the
+            # suggestion and the change list cannot drift apart.
+            rb_need = round(float(rt) * float(vref) / (float(tgt) - float(vref)), 1) \
+                if float(tgt) != float(vref) else None
             emit("R03", "high", "medium", "反馈分压输出偏差或功耗过大", refs,
                  {"refs": refs, "Rtop": rt, "Rbottom": rb, "Vref": vref,
                   "Vout_calc": round(vout, 4), "Vout_target": tgt,
                   "error_pct": round(err * 100, 2), "P_each": round(pe, 5), "P_rated": pr},
-                 "提高分压阻值或改用更大封装；核对 Vref。")
+                 (f"把 Rbottom 由 {rb} Ω 改为 {rb_need} Ω，使输出由 {vout:.3g} V 达到 {tgt} V"
+                  f"（当前偏差 {err * 100:.1f}%）；" if rb_need else
+                  f"输出应为 {tgt} V（当前 {vout:.3g} V，偏差 {err * 100:.1f}%）；")
+                 + f"单只耗散 {pe:.3g} W，额定 {pr} W；提高分压阻值或改用更大封装。")
 
     for ic in declared.get("ics", []):
         ref = ic.get("ref")
@@ -1016,6 +1032,12 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
         if vds and float(vds) > r09.get("vds_derating", 0.8) * float(vr):
             issues.append("vds")
         if issues:
+            # Same rule as R01/R03: the suggestion must carry the number
+            # the reader has to hit. For the voltage item that number is
+            # the rated voltage the part needs; for the power item it is
+            # the dissipation the package has to absorb.
+            need_vds = round(float(vds) / r09.get("vds_derating", 0.8)) if vds else None
+            need_p = round(float(p) / r09.get("cond_derating", 0.6), 4)
             emit("R09", "high", "medium", f"MOS {ref} 功耗或耐压裕量不足", [ref],
                  {"ref": ref, "I_rms": i, "Vds_peak": vds, "Vds_rated": vr, "Rds_on": rds,
                   "P_cond": round(p, 4), "P_max": pm,
@@ -1023,7 +1045,10 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
                   "netlist_footprint": fp, "package_conflict": conflict,
                   "P_max_basis": "netlist_footprint" if net_pk else "declared",
                   "issues": issues},
-                 "选更低 Rds(on)/更高耐压器件；复核 SOA 曲线。")
+                 (f"选 Vds 额定 ≥ {need_vds} V 的型号（工作 Vds {vds} V）；" if need_vds else "")
+                 + (f"选封装耗散 ≥ {need_p} W 的型号（当前耗散 {p:.3g} W，"
+                    f"该封装上限 {pm:g} W）；" if need_p else "")
+                 + "必要时降低 Rds(on)；复核 SOA 曲线。")
 
 
     findings.sort(key=lambda f: (SEV.get(f["severity"], 9), f["rule"]))

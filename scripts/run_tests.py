@@ -1354,6 +1354,161 @@ def test_first_screen_leads_with_delivered_value_not_a_null_verdict() -> None:
            "verdict_at": html.find("审查结论")})
 
 
+def test_user_facing_wording_states_the_real_numbers() -> None:
+    """What the reader sees must name the number they actually have to use.
+
+    Three defects, all of them invisible to a parser:
+
+    1. The DC-voltage question counted the REFS and called them networks
+       ("共 10 个网络未标出直流电压: C11, C9, ..."), so a reader filled in
+       four numbers and could not work out where the other six went. The
+       count must be the number of NETS; the ref count may appear, but
+       only labelled as refs.
+    2. The change list printed raw JSON into the 现状/目标 columns, which
+       is a format for machines. The numbers must be readable; the
+       machine-readable version stays in fixes.json.
+    3. A finding's suggestion must carry the number the reader has to hit.
+       "目标有效容值达标" says they are short of something without saying
+       what -- and the required value was in the evidence all along.
+    """
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    from askplan import batch_questions
+
+    # (1) ten designators on four nets -- the shape that produced the bug.
+    qs = [{"rule": "R01/R02", "ref": r,
+           "question": "以下电容所在网络未标出直流电压，请补充 vdc",
+           "detail": f"{r}@{net}",
+           "why": "偏压比例与浪涌倍数都需要该轨的实际电压"}
+          for r, net in (("C11", "VSYS"), ("C9", "VSYS"), ("C10", "VSYS"),
+                         ("C12", "VSYS"), ("C35", "BOOT"), ("C25", "VBAT"),
+                         ("TP1", "VBAT"), ("C26", "VBAT"), ("C31", "VSYS"),
+                         ("C38", "ESPEN"))]
+    plan = batch_questions(qs)
+    entry = next(e for e in plan["batched"] if e["kind"] == "net_vdc")
+    text = entry["question"]
+    check("the DC question counts NETS, not designators",
+          text.startswith("共 4 条网络") and "4 个网络" not in text,
+          {"question": text})
+    check("the designator count appears only as a labelled ref count",
+          "10 个位号" in text and "10 个网络" not in text,
+          {"question": text})
+    check("every network the reader must fill in is named",
+          all(n in text for n in ("VSYS", "BOOT", "VBAT", "ESPEN")),
+          {"question": text, "nets": entry.get("nets")})
+    check("the answer count is stated so the reader knows how many to give",
+          "4" in text and "答一次" in text, {"question": text})
+
+    # (1b) A kind split by WHICH parameters are missing must still get
+    # its own wording. The group key is "kind|sub", and passing that
+    # whole key to the wording function made every split group fall
+    # through to the generic fallback: sixteen MOSFETs that needed one
+    # current reading were shown as "共 8 处需要补充信息", naming
+    # neither the parts' parameter nor the rule.
+    mos = [{"rule": "R09", "ref": r,
+            "question": f"{r} 还缺：工作电流 I_rms。请补这些数。",
+            "why": "工作点不猜"}
+           for r in ("Q2", "Q3", "Q14", "Q10", "Q9", "Q6", "Q7", "Q13")]
+    plan = batch_questions(mos)
+    mq = [e for e in plan["batched"] if e["kind"] == "mos_working_point"]
+    check("a split kind still gets its own wording, not the generic fallback",
+          len(mq) == 1 and "需要补充信息" not in mq[0]["question"]
+          and "MOSFET" in mq[0]["question"]
+          and "I_rms" in mq[0]["question"],
+          {"question": mq[0]["question"] if mq else None})
+
+    # (2) the change list must not print JSON into a table cell.
+    from fix import to_markdown
+    md = to_markdown([{
+        "rule": "R07", "severity": "critical", "title": "HV_BUS 与 GND 间距不足",
+        "refs": [], "action": "把 HV_BUS 的铜箔相对 GND 再拉开 0.73 mm",
+        "current": {"actual_mm": 1.27, "required_mm": 2.0,
+                    "basis": "measured_cross_net_copper_from_epcb2",
+                    "value_kind": "measured"},
+        "target": {"actual_mm": 2.0},
+        "arithmetic": "实测 1.27 mm，安规要求 2.0 mm",
+        "apply_kind": "board",
+    }], None, [])
+    table = [ln for ln in md.splitlines() if ln.startswith("| R07")]
+    check("the change list shows the clearance as a number, not as JSON",
+          bool(table) and "1.27 mm" in table[0] and "2.0 mm" in table[0]
+          and "actual_mm" not in table[0] and "{" not in table[0],
+          {"row": table[0] if table else None})
+
+    # (3) a finding's suggestion must carry the number to hit.
+    with tmp() as td:
+        out = Path(td)
+        run([sys.executable, str(SCRIPTS / "preflight.py"),
+             str(ROOT / "tests" / "fixtures" / "live_project"),
+             "--declared", str(ROOT / "tests" / "case2_unsafe" / "declared.json"),
+             "--out", str(out)])
+        rep = json.loads((out / "report.json").read_text(encoding="utf-8"))
+        r01 = next((f for f in (rep.get("findings") or [])
+                    if f.get("rule") == "R01"), None)
+        sug = str((r01 or {}).get("suggestion") or "")
+        req = ((r01 or {}).get("evidence") or {}).get("C_required")
+        check("the R01 suggestion states the required effective capacitance",
+              bool(r01) and req is not None and "µF" in sug
+              and f"{req * 1e6:g}" in sug,
+              {"suggestion": sug, "C_required": req})
+
+
+def test_unlabeled_pin_nets_are_recovered_from_board_netlist() -> None:
+    """The 29% unlabeled contacts must not silently stay nameless.
+
+    R03/R09 were all-zero on 20 boards because a pin on an unlabeled wire had
+    no net name. The editor's PCB pad netlist carries the real name for the
+    same (designator, pin) -- reading it is a second source, not an invented
+    NET_001. Drawn schematic labels must still win, and unknown stays empty.
+    """
+    from connectivity import _pcb_pad_nets, resolve_contact_net
+
+    with tmp() as td:
+        root = Path(td)
+        pcb = root / "pcb"
+        pcb.mkdir()
+        # Minimal native board: PAD carrying ref + num + netName, plus one
+        # older-style pad whose designator hangs off the owning COMPONENT.
+        (pcb / "B.epcb2").write_text("\n".join([
+            '{"type":"COMPONENT","id":"c1"}||{}|',
+            '{"type":"ATTR","id":"a1"}||{"parentId":"c1","key":"Designator","value":"Q7"}|',
+            '{"type":"PAD","id":"p1"}||{"ref":"C9","num":"2","netName":"+3V3"}|',
+            '{"type":"PAD","id":"p2"}||{"parentId":"c1","num":"1","netName":"VBAT"}|',
+            '{"type":"PAD","id":"p3"}||{"num":"1","netName":"GHOST"}|',
+        ]), encoding="utf-8")
+        nets = _pcb_pad_nets(root)
+        check("board pad netlist keys on designator plus pin number",
+              nets.get(("C9", "2")) == "+3V3"
+              and nets.get(("Q7", "1")) == "VBAT"
+              and ("", "1") not in nets,
+              {"nets": {f"{k[0]}.{k[1]}": v for k, v in nets.items()}})
+        check("a drawn schematic label is never overwritten by the board",
+              resolve_contact_net("C9", "2", "GND", nets) == ("GND", "schematic_label", False),
+              {"result": resolve_contact_net("C9", "2", "GND", nets)})
+        check("an unlabeled pin takes the editor's real board net name",
+              resolve_contact_net("C9", "2", "", nets)
+              == ("+3V3", "pcb_pad_netlist", True),
+              {"result": resolve_contact_net("C9", "2", "", nets)})
+        check("a pin with no name in either source stays empty, never NET_001",
+              resolve_contact_net("R1", "1", "", nets) == ("", "", False),
+              {"result": resolve_contact_net("R1", "1", "", nets)})
+
+        # A board whose footprint library could not be expanded still has
+        # PAD_NET in the archive. That mapping must survive unpack as its own
+        # file -- it is what recovers 1204 contacts on board B02, where the
+        # emitted .epcb2 held only 12 PAD records.
+        from unpack_epro2 import _pad_net_map
+        archive_map = _pad_net_map("\n".join([
+            '{"type":"DOCHEAD","ticket":1}||{"docType":"PCB","uuid":"d1"}|',
+            '{"type":"COMPONENT","id":"e9"}||{}|',
+            '{"type":"ATTR","id":"a9"}||{"parentId":"e9","key":"Designator","value":"R4"}|',
+            '{"type":"PAD_NET","id":"[\\"PAD_NET\\",\\"e9\\",\\"2\\",\\"ie1\\"]"}||{"padNet":"VBUS"}|',
+        ]))
+        check("archive PAD_NET survives even without placed PAD geometry",
+              archive_map == {"R4.2": "VBUS"},
+              {"archive_map": archive_map})
+
+
 def test_batch_recursion_evidence_is_recorded_and_passing() -> None:
     """The recorded evidence for the two friction points must still hold.
 
@@ -1584,6 +1739,8 @@ def main() -> int:
                test_zero_input_observations_measured_on_real_boards,
                test_prefilled_declared_preserves_inferred_values,
                test_first_screen_leads_with_delivered_value_not_a_null_verdict,
+               test_user_facing_wording_states_the_real_numbers,
+               test_unlabeled_pin_nets_are_recovered_from_board_netlist,
                test_batch_recursion_evidence_is_recorded_and_passing,
                test_batch_cli_and_fail_on_policy):
         try:

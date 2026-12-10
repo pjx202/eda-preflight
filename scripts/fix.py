@@ -364,6 +364,105 @@ def apply_fixes(inferred: dict[str, Any], declared: dict[str, Any],
     return inf, dec, applied
 
 
+def _human_current(fix: dict[str, Any]) -> str:
+    """The 'now' column, written for a person instead of for a parser.
+
+    The markdown change list is read by engineers; a raw JSON blob in a
+    table cell ("{"actual_mm": 1.27, "required_mm": 2.0, ...}") is a
+    format for machines. The machine-readable version stays in fixes.json
+    untouched -- this is only the human-facing rendering.
+    """
+    rule = fix.get("rule")
+    cur = fix.get("current") or {}
+    if rule == "R07":
+        actual = cur.get("actual_mm")
+        req = cur.get("required_mm")
+        kind = "实测" if cur.get("value_kind") == "measured" else "声明值"
+        if actual is None:
+            return "—"
+        # The action column already spells out the gap and the basis, so
+        # the "now" column stays short: what it is, and how it was got.
+        out = f"{actual} mm（{kind}）"
+        if req is not None:
+            out += f"，要求 ≥ {req} mm"
+        return out
+    if rule == "R01":
+        bits = [f"耐压 {cur.get('vrated')} V" if cur.get("vrated") else "",
+                f"介质 {cur.get('dielectric')}" if cur.get("dielectric") else "",
+                f"容值 {cur.get('value')}" if cur.get("value") else ""]
+        return "、".join(b for b in bits if b) or "—"
+    if rule == "R02":
+        bits = [f"耐压 {cur.get('vrated')} V" if cur.get("vrated") else "",
+                f"网络 {cur.get('net')}" if cur.get("net") else ""]
+        return "、".join(b for b in bits if b) or "—"
+    if rule == "R03":
+        bits = [f"Rtop {cur.get('Rtop')} Ω" if cur.get("Rtop") else "",
+                f"Rbottom {cur.get('Rbottom')} Ω" if cur.get("Rbottom") else "",
+                f"实测输出 {cur.get('vout_calc')} V" if cur.get("vout_calc") else "",
+                f"目标 {cur.get('vout_target')} V" if cur.get("vout_target") else ""]
+        return "、".join(b for b in bits if b) or "—"
+    if rule == "R04":
+        issues = cur.get("issues")
+        if isinstance(issues, list) and issues:
+            return "、".join(str(x) for x in issues)
+        return f"现有去耦 {cur.get('caps')}" if cur.get("caps") is not None else "—"
+    if rule == "R05":
+        pull = cur.get("pull")
+        if isinstance(pull, dict):
+            return f"{pull.get('value')} 上拉到 {pull.get('to_net')}"
+        return f"网络 {cur.get('net')} 无上拉" if cur.get("net") else "—"
+    if rule == "R09":
+        bits = [f"耗散 {cur.get('P_cond')} W" if cur.get("P_cond") is not None else "",
+                f"封装上限 {cur.get('P_max')} W" if cur.get("P_max") is not None else ""]
+        return "、".join(b for b in bits if b) or "—"
+    if rule == "R08":
+        bits = [f"标签/器件 {cur.get('labels_per_part')}" if cur.get("labels_per_part") else "",
+                f"导线/器件 {cur.get('wires_per_part')}" if cur.get("wires_per_part") else ""]
+        return "、".join(b for b in bits if b) or "—"
+    if rule == "R06":
+        bits = [f"{cur.get('domain_a')} ↔ {cur.get('domain_b')}" if cur.get("domain_a") else "",
+                f"经 {cur.get('via')}" if cur.get("via") else ""]
+        return "、".join(b for b in bits if b) or "—"
+    return "、".join(f"{k}={v}" for k, v in cur.items() if v is not None) or "—"
+
+
+def _human_target(fix: dict[str, Any]) -> str:
+    """The 'target' column, written for a person instead of for a parser."""
+    rule = fix.get("rule")
+    tgt = fix.get("target") or {}
+    if rule == "R07":
+        v = tgt.get("actual_mm")
+        return f"≥ {v} mm" if v is not None else "—"
+    if rule == "R01":
+        bits = [f"耐压 {tgt.get('vrated')} V" if tgt.get("vrated") else "",
+                f"介质 {tgt.get('dielectric')}" if tgt.get("dielectric") else ""]
+        return "、".join(b for b in bits if b) or "—"
+    if rule == "R02":
+        return f"耐压 {tgt.get('vrated')} V" if tgt.get("vrated") else "—"
+    if rule == "R03":
+        return f"Rbottom {tgt.get('Rbottom')} Ω" if tgt.get("Rbottom") else "—"
+    if rule == "R04":
+        cap = tgt.get("add_cap") or {}
+        bits = [f"新增 {cap.get('value')}" if cap.get("value") else "",
+                f"{cap.get('dielectric')}" if cap.get("dielectric") else "",
+                f"≥{cap.get('vrated')} V" if cap.get("vrated") else "",
+                f"靠近 {cap.get('near')}" if cap.get("near") else ""]
+        return "、".join(b for b in bits if b) or "—"
+    if rule == "R05":
+        pull = tgt.get("pull") or {}
+        bits = [f"{pull.get('value')} 上拉" if pull.get("value") else "",
+                f"到 {pull.get('to_net')}" if pull.get("to_net") else ""]
+        return "、".join(b for b in bits if b) or "—"
+    if rule == "R06":
+        return "在 BOM 标注连接意图" if tgt.get("document_link") else "—"
+    if rule == "R09":
+        return f"P_max ≥ {tgt.get('P_max')} W" if tgt.get("P_max") is not None else "—"
+    if rule == "R08":
+        v = tgt.get("wire_per_component")
+        return f"导线/器件 {v}" if v else "—"
+    return "、".join(f"{k}={v}" for k, v in tgt.items() if v is not None) or "—"
+
+
 def to_markdown(fixes: list[dict[str, Any]], remaining: dict[str, Any] | None,
                 applied: list[str]) -> str:
     lines = ["# 改版清单（eda-preflight · 可执行）", ""]
@@ -373,10 +472,12 @@ def to_markdown(fixes: list[dict[str, Any]], remaining: dict[str, Any] | None,
     lines.append("| 规则 | 器件 | 现状 | 目标 | 动作 |")
     lines.append("|---|---|---|---|---|")
     for f in fixes:
-        cur = json.dumps(f.get("current"), ensure_ascii=False)
-        tgt = json.dumps(f.get("target"), ensure_ascii=False)
+        cur = _human_current(f)
+        tgt = _human_target(f)
         lines.append(f"| {f.get('rule')} | {', '.join(f.get('refs') or []) or '—'} "
-                     f"| `{cur}` | `{tgt}` | {f.get('action')} |")
+                     f"| {cur} | {tgt} | {f.get('action')} |")
+    lines.append("")
+    lines.append("> 机器可读的完整字段（含依据、证据）见同名 fixes.json。")
     lines.append("")
     for f in fixes:
         lines.append(f"## {f.get('rule')} · {f.get('title')}")

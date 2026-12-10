@@ -128,7 +128,16 @@ def _kind_of(q: dict[str, Any]) -> str:
         return "net_vdc"
     if "目标有效容值" in text or "required" in text:
         return "rail_required"
-    if rule.startswith("R09") or "Vds" in text or "I_rms" in text:
+    # A MOSFET working-point question names the missing PARAMETER, not the
+    # rule: the text is "Q2 还缺：工作电流 I_rms", and the rule field is
+    # empty. Keying on the rule alone (or on the word "Vds") let every
+    # part that was missing only I_rms fall through to the generic
+    # fallback, which produced "共 8 处需要补充信息" -- a question that
+    # names neither the part nor the parameter. Both the Chinese and the
+    # English spelling of each parameter count here.
+    if rule.startswith("R09") or any(
+            k in text for k in ("Vds", "I_rms", "工作电流", "工作 Vds",
+                                "Vds 额定值", "Rds(on)")):
         return "mos_working_point"
     if rule.startswith("R03") or "分压" in text:
         return "feedback_divider"
@@ -178,11 +187,27 @@ def _askable_text(kind: str, refs: list[str], nets: list[str] | None = None,
         # The question is about NETS, not about the capacitors that asked.
         # Listing capacitor refs here would leave the reader unable to
         # answer: they need the voltage of each net.
+        #
+        # TWO numbers live here and each must describe the right thing.
+        # The reader writes ONE voltage per net, so the net count is what
+        # decides how many numbers they must fill in. The ref count only
+        # says how many parts are affected. An earlier version counted the
+        # REFS and called them networks ("共 10 个网络未标出直流电压: C11,
+        # C9, ..."), so a reader saw 10 items, filled in 4 numbers, and
+        # could not work out where the other 6 went.
         if nets:
-            nshown = ", ".join(nets[:12]) + (f" 等 {len(nets)} 个" if len(nets) > 12 else "")
-            return (f"共 {len(nets)} 个网络没有标出直流电压：{nshown}。"
-                    f"它们各自的工作电压是多少？")
-        return (f"共 {n} 个网络未标出直流电压。这些网络各自的工作电压是多少？")
+            nshown = ", ".join(nets[:12]) + (f" 等 {len(nets)} 条" if len(nets) > 12 else "")
+            # "位号" is the tool's own word for a designator, and it stays
+            # true for every part in the group -- a test point is a 位号
+            # but not a capacitor, and calling the count "个电容" would
+            # be a second, smaller version of the same mistake.
+            scope = f"，涉及 {n} 个位号" if n != len(nets) else ""
+            return (f"共 {len(nets)} 条网络未标出直流电压{scope}：{nshown}。"
+                    f"它们各自的工作电压是多少？（答一次即可覆盖这 {len(nets)} 条）")
+        # No net names could be recovered: say so rather than count refs
+        # and call them networks.
+        return ("这些电容所在网络未标出直流电压。"
+                "请在报告里按网络名补齐它们各自的工作电压。")
     if kind == "rail_required":
         # The target capacitance is the ONE answer that decides R01, and
         # it belongs to a rail, not to a capacitor. All the rails are
@@ -272,8 +297,17 @@ def batch_questions(questions: list[dict[str, Any]]) -> dict[str, Any]:
         g["source_questions"].append(q)
 
     batched: list[dict[str, Any]] = []
-    for kind, g in groups.items():
+    for group_key, g in groups.items():
         refs = g["refs"]
+        # The GROUP KEY is "kind|sub" when a kind is split by which
+        # parameters are missing ("mos_working_point|工作电流 I_rms").
+        # The wording function and the net-extraction rules below are
+        # written against the BASE kind. Passing the whole key made
+        # every split group fall through to the generic fallback, so
+        # sixteen MOSFETs that needed one current reading were shown as
+        # "共 8 处需要补充信息" -- naming neither the part's parameter
+        # nor the rule.
+        kind = g["kind"]
         # A net's voltage is one number per net: keep the net name so the
         # answer can be applied to the right nets. The net name lives in the
         # question's `detail` ("C13@BUTTOM; C11@DOWN; ..."), not in the
@@ -307,6 +341,7 @@ def batch_questions(questions: list[dict[str, Any]]) -> dict[str, Any]:
                     nets.append(ref)
         entry = {
             "kind": kind,
+            "group_key": group_key,
             "title": g["title"],
             "refs": refs,
             "ref_count": len(refs),
