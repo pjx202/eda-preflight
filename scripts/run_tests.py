@@ -1697,7 +1697,7 @@ def test_runtime_prerequisite_is_declared_and_enforced() -> None:
 def test_profile_reuse_is_explicit_safe_and_optional() -> None:
     """Cross-board profile must never guess or weaken an unknown board."""
     sys.path.insert(0, str(ROOT / "scripts"))
-    from profile import build_profile_declaration, merge_declared
+    from profile_reuse import build_profile_declaration, merge_declared
 
     inferred = json.loads((ROOT / "tests/evidence/compare_runs/B07/inferred.json")
                           .read_text(encoding="utf-8"))

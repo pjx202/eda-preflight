@@ -299,7 +299,7 @@ def main() -> int:
     # An explicit --declared is overlaid on top, so a human answer always wins.
     declared_for_audit = None
     if args.profile and Path(args.profile).exists():
-        from profile import build_profile_declaration, merge_declared
+        from profile_reuse import build_profile_declaration, merge_declared
         fd = json.loads(facts.read_text(encoding="utf-8"))
         inf = json.loads(inferred.read_text(encoding="utf-8"))
         prof = json.loads(Path(args.profile).read_text(encoding="utf-8"))
