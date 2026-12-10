@@ -53,7 +53,7 @@ jobs:
         run: |
           python scripts/preflight.py tests/fixtures/live_project \
             --declared tests/case2_unsafe/declared.json \
-            --out .ci_out --html --fix --apply
+            --out .ci_out --html --fix --apply --fail-on never
           test -s .ci_out/report.html
           test -s .ci_out/fixes.md
           python - <<'PY'

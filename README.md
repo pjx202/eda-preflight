@@ -40,9 +40,11 @@ python scripts/preflight.py tests/fixtures/hv_clearance_pcb --html --out hv_no_d
 
 面向嘉立创EDA专业版 `.eprj3` 工程目录或 V3 `.epro2` 归档的 WorkBuddy Skill / 命令行工具：读取**真实编辑器导出的网表**与**真实 PCB 几何**（`.epcb2`），执行 9 条参数级安全裕量规则（R01–R09），输出带计算过程、带真实器件定位、带复现命令的审查报告。
 
-**它给的是「参数体检」，不是「审查通过 / 不通过」**：20 块真实板实测里，0 块能拿到严格
-`clear`（9 条规则全评估），2 块有实测风险，其余是 `indeterminate`（证据不足，**不是
-没问题**）。原因是 R03/R07/R09 需要设计意图、且 29% 的引脚触点在真实板上没有网名，
+**它给的是「参数体检」，不是「审查通过 / 不通过」**：20 块真实板同口径重跑（v0.6.4，SHA-256 逐块一致）里，
+0 块能拿到严格 `clear`（9 条规则全评估），2 块有实测风险，4 块 `clear_core`（测量类核心项已评估且全部未命中），
+其余 14 块是 `indeterminate`（证据不足，**不是没问题**）。原因是 R03/R07/R09 需要设计意图；
+早期版本「29% 引脚触点无网名」是**修复前基线**，v0.6.4 已从板级真实网表恢复 5364 → 22（99.6%，见
+`tests/evidence/network_recovery.json`）——网名只解决「看不见链」，Vref/Vout/I_rms 仍是设计意图，只能问。
 不是板子都干净。详见 [`docs/known-limitations.md`](docs/known-limitations.md)。
 **不替代 ERC/DRC，也不构成设计放行依据。**
 
@@ -91,7 +93,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill（Windows: %USERPROFILE%\.workbuddy\skills\）
 python scripts/preflight.py --self-check          # 先确认解释器能跑整条链路，打印 OK 再往下
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 期望 91/91
+python scripts/run_tests.py                       # 当前 129/129；断言数随护栏增加，以实时输出为准
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 python scripts/preflight.py --batch <工程目录> --csv batch.csv --fail-on critical   # 批量审查 + CI 门槛
 ```
@@ -164,7 +166,7 @@ Agent 侧的触发条件、只读约束、问到几个问题，全部写在 [`SK
 | 机械断言 | 以 `python scripts/run_tests.py` 的实时输出为准（断言数随护栏增加，不在文档里钉死），含负间距/网络数门禁、0 条≠无风险、板级拦截标注、重复视图/跨层铜去重、半宽不重复扣减、OUTLINE 不拼接、板框与铜不同系门禁、4.1.126 封装库焊盘展开、符号库引脚按旋转放置、记录 id 按文档隔离、+3V3 类电源轨识别、板框覆盖率门禁、报告不泄漏本机路径、无工程文件必须报错、部分评估不判 clear、封装 CANVAS 原点、证据 JSON 可解析、运行前置条件已声明且自检可用、推断类不进核心判据、clear_core 触发且 clear 严格态不削弱、符号引脚名反驳 JTAG/SWD 误判、追问聚合与 0V 不误判、推断类只进提问清单、首屏四项价值条、容值账本不假设目标值且保留全部位号、预填声明稿不猜未知量、批量 CSV 与 `--fail-on` 门槛、**首屏顺序断言**（价值速览必须是第一节且四个数字先于结论卡）、**批量递归发现**（嵌套目录/任意命名 .eprj3/噪声目录跳过/工程单位是目录）、**晶振不被当电容**（描述里的"负载电容:20pF"不再命中电容正则）、**`--answer` 输出不含 JSON**（stdout 首字符不是 `{`）、**提问按同类聚合**（同网络多个位号合并成一条，位号不省略） |
 | 批量与 CI | `--batch <dir> --csv <path>` **递归**扫描整个工程目录树（默认深度 12，`--max-depth` 可调），实测 1.1–1.9s/板；工程单位 = `.epro2` 归档**或**含 `.eprj3` 描述文件的**目录**（V2 工程的描述文件可任意命名，不再只认字面量 `project.eprj3`）；CSV 账本含 `path` 列区分同名的嵌套板；`--fail-on never\|critical\|high\|any` 按已核实 finding 的严重度决定退出码，待确认问题永不使构建失败 |
 | 零输入 / 低摩擦 | 电源网络容值账本自动算「标称 → 偏压后有效」并给量化选项（不需填目标容值）；`--emit-declared <path>` 生成**预填**声明稿：能从工程推的 vdc/介质/耐压/Vout 全填好，真未知的留空并写明原因，改完用 `--declared` 指回即可 |
-| 追问收敛 | Moji 板 53 → **5** 项（GND 0V 与 AC 耦合网络不再问，同类问题聚合成一条并保留全部位号）；`ACCEPTANCE.md` 为准 |
+| 追问收敛 | 同一块 Moji 板、同一份冻结证据下 **53 → 4** 项（GND 0V 与 AC 耦合网络不再问，同类问题聚合成一条并保留全部位号）；这是 **v0.5.3 旧口径**，见 `tests/evidence/question_consolidation.json` 与 `ACCEPTANCE.md`。v0.6.4 批量重跑口径下该板为 **6 问**（网名恢复让原本看不见链的规则进入提问，是能力升级不是回归），见 `tests/evidence/comparison_20boards.json` 的 B07 行；两组数字版本不同，不可混用 |
 
 规则定义 / 计算式 / 证据字段：[`references/rules.md`](references/rules.md)　·　R01–R09 速览与 R07 实测细节：[`docs/rules-overview.md`](docs/rules-overview.md)　·　CI：`.github/workflows/ci.yml`（Python 3.10/3.12，跑案例断言 + bench + 解码器 + 产物检查）
 
