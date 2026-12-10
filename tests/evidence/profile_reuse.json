@@ -1,0 +1,225 @@
+{
+  "kind": "profile_reuse_20boards",
+  "method": "profile built only from net voltages already known on a sibling board under the SAME exact net name; SHA-verified committed compare_runs; no voltage invented; unknown/contradicting nets left untouched; part properties not needed for net-voltage reuse",
+  "source": "tests/evidence/compare_runs/B01-B20",
+  "summary": {
+    "boards": 20,
+    "known_shared_nets": 31,
+    "questions_before": 145,
+    "questions_after": 144,
+    "questions_removed": 1,
+    "boards_with_reduction": 1,
+    "vdc_questions_before": 18,
+    "vdc_questions_after": 17
+  },
+  "rows": [
+    {
+      "board": "B01",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 2,
+      "questions_after": 2,
+      "questions_removed": 0,
+      "vdc_questions_before": 0,
+      "vdc_questions_after": 0
+    },
+    {
+      "board": "B02",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 5,
+      "questions_after": 5,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B03",
+      "shared_nets_declared": 1,
+      "profile_net_use": 1,
+      "questions_before": 8,
+      "questions_after": 8,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B04",
+      "shared_nets_declared": 1,
+      "profile_net_use": 1,
+      "questions_before": 4,
+      "questions_after": 4,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B05",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 6,
+      "questions_after": 6,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B06",
+      "shared_nets_declared": 1,
+      "profile_net_use": 1,
+      "questions_before": 6,
+      "questions_after": 6,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B07",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 6,
+      "questions_after": 6,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B08",
+      "shared_nets_declared": 1,
+      "profile_net_use": 0,
+      "questions_before": 7,
+      "questions_after": 7,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B09",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 10,
+      "questions_after": 10,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B10",
+      "shared_nets_declared": 1,
+      "profile_net_use": 1,
+      "questions_before": 8,
+      "questions_after": 8,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B11",
+      "shared_nets_declared": 1,
+      "profile_net_use": 1,
+      "questions_before": 4,
+      "questions_after": 3,
+      "questions_removed": 1,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 0
+    },
+    {
+      "board": "B12",
+      "shared_nets_declared": 1,
+      "profile_net_use": 1,
+      "questions_before": 14,
+      "questions_after": 14,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B13",
+      "shared_nets_declared": 1,
+      "profile_net_use": 1,
+      "questions_before": 21,
+      "questions_after": 21,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B14",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 3,
+      "questions_after": 3,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B15",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 26,
+      "questions_after": 26,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B16",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 3,
+      "questions_after": 3,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B17",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 6,
+      "questions_after": 6,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B18",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 2,
+      "questions_after": 2,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    },
+    {
+      "board": "B19",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 0,
+      "questions_after": 0,
+      "questions_removed": 0,
+      "vdc_questions_before": 0,
+      "vdc_questions_after": 0
+    },
+    {
+      "board": "B20",
+      "shared_nets_declared": 0,
+      "profile_net_use": 0,
+      "questions_before": 4,
+      "questions_after": 4,
+      "questions_removed": 0,
+      "vdc_questions_before": 1,
+      "vdc_questions_after": 1
+    }
+  ],
+  "diagnosis": {
+    "unknown_vdc_cap_nets": {
+      "named": 323,
+      "auto_numbered": 178
+    },
+    "dielectric_question_caps_without_part_number": 16,
+    "why_reduction_is_small": "Most unknown rail names are per-board auto-generated ($1N...) and do not repeat across boards; all 16 dielectric-question capacitors are generic symbols with no part number, so part-level reuse has no key to match. The mechanism is proven (B11 4->3, vdc question removed) but its benefit depends on the user having consistent net naming / real part numbers."
+  }
+}

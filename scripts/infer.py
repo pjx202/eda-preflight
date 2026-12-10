@@ -813,7 +813,8 @@ def _library_entry(c: dict[str, Any], lib_parts: dict[str, Any]) -> dict[str, An
 
 
 def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
-          library: dict[str, Any] | None = None) -> dict[str, Any]:
+          library: dict[str, Any] | None = None,
+          profile: dict[str, Any] | None = None) -> dict[str, Any]:
     """Produce inferred.json from facts + rebuilt connectivity + library."""
     components = list(facts.get("components") or [])
     topo = topology or {}
@@ -934,6 +935,39 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
                 "propagated_to": sorted(set(nets_members.get(net, []))),
                 "confidence": "high", "source": "<datasheet-field+connectivity>",
             })
+
+    # L4a -- optional cross-board profile (explicit, conservative) ---------
+    # A profile can state a net's DC voltage once for many boards. It is used
+    # ONLY for nets still unknown after L1-L3, and only for an EXACT net-name
+    # match. A board that already knows the voltage (or has an unresolved
+    # conflict) is never overwritten -- so a profile can never mask evidence
+    # or turn an unknown into a guess. Each injection carries an auditable
+    # basis and is recorded for the report.
+    profile_net_use: list[dict[str, Any]] = []
+    profile = profile or {}
+    for pnet, pspec in (profile.get("nets") or {}).items():
+        name = str(pnet or "")
+        if name not in net_classes or not isinstance(pspec, dict):
+            continue
+        cls = net_classes[name]
+        if cls.get("voltage") is not None or cls.get("voltage_conflict"):
+            continue
+        pv = pspec.get("voltage")
+        if pv is None:
+            continue
+        try:
+            pv = float(pv)
+        except (TypeError, ValueError):
+            continue
+        cls["voltage"] = pv
+        cls["voltage_basis"] = str(pspec.get("voltage_basis") or
+                                   f"cross-board profile: net '{name}'")
+        cls["voltage_source"] = "L4a_profile"
+        cls["voltage_confidence"] = "declared"
+        profile_net_use.append({
+            "net": name, "voltage": pv,
+            "basis": cls["voltage_basis"], "source": "L4a_profile",
+        })
 
     for conflict in voltage_conflicts:
         questions.append({
@@ -1551,6 +1585,7 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         "domains": domains,
         "regulators": regulators,
         "voltage_conflicts": voltage_conflicts,
+        "profile_net_use": profile_net_use,
         "questions": consolidate_questions(questions),
         "coverage": {
             "rules_total": 9,
@@ -1669,6 +1704,10 @@ def main() -> int:
     ap.add_argument("--facts", required=True)
     ap.add_argument("--topology")
     ap.add_argument("--library", help="Optional library.json from library_lookup.py")
+    ap.add_argument("--profile",
+                    help="Optional cross-board design profile. Only net voltages "
+                         "are read here; part properties are applied downstream. "
+                         "Unknown/contradicting nets are left untouched.")
     ap.add_argument("--out")
     args = ap.parse_args()
     try:
@@ -1679,7 +1718,10 @@ def main() -> int:
         lib = None
         if args.library:
             lib = json.loads(Path(args.library).read_text(encoding="utf-8"))
-        res = infer(facts, topo, lib)
+        prof = {}
+        if args.profile and Path(args.profile).exists():
+            prof = json.loads(Path(args.profile).read_text(encoding="utf-8"))
+        res = infer(facts, topo, lib, prof)
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2

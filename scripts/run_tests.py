@@ -1694,6 +1694,83 @@ def test_runtime_prerequisite_is_declared_and_enforced() -> None:
           {"missing": missing, "rc": r.returncode, "out": r.stdout[:160]})
 
 
+def test_profile_reuse_is_explicit_safe_and_optional() -> None:
+    """Cross-board profile must never guess or weaken an unknown board."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from profile import build_profile_declaration, merge_declared
+
+    inferred = json.loads((ROOT / "tests/evidence/compare_runs/B07/inferred.json")
+                          .read_text(encoding="utf-8"))
+
+    # 1. A net present on the board is filled; an absent net is not guessed.
+    frag = build_profile_declaration(
+        {"nets": {"VBAT": {"voltage": 3.7, "voltage_basis": "profile"},
+                  "NO_SUCH_NET": {"voltage": 5}}},
+        {}, inferred)
+    check("profile：板上存在的网名才填，陌生网名跳过不猜",
+          "VBAT" in frag["nets"] and "NO_SUCH_NET" not in frag["nets"]
+          and any(t.get("action") == "not_on_board" for t in frag["trace"]),
+          {"nets": list(frag["nets"]), "trace": frag["trace"][:3]})
+
+    # 2. A conflict with board evidence is ignored and recorded, never applied.
+    #    B07 has a KNOWN +5V = 5.0 V net; a profile claiming 99 V must be refused.
+    frag2 = build_profile_declaration(
+        {"nets": {"+5V": {"voltage": 99}, "VBAT": {"voltage": 3.7}}}, {}, inferred)
+    check("profile：与板上已知电压冲突时拒绝该条、其余照常用，记 conflict_ignored",
+          "+5V" not in frag2["nets"] and "VBAT" in frag2["nets"]
+          and any(t.get("action") == "conflict_ignored" and t.get("key") == "+5V"
+                  for t in frag2["trace"]),
+          frag2["trace"][:4])
+
+    # 3. A board with no matching key keeps its questions (zero degradation).
+    frag3 = build_profile_declaration(
+        {"parts": {"NOT_A_REAL_PART": {"dielectric": "X7R"}},
+         "nets": {"ALSO_ABSENT": {"voltage": 3.3}}}, {}, inferred)
+    check("profile：陌生板/无命中条目时返回空片段，提问保持不变",
+          not frag3["capacitors"] and not frag3["mosfets"] and not frag3["nets"],
+          frag3)
+
+    # 4. An explicit human declaration always wins over the profile.
+    merged = merge_declared(
+        {"nets": {"VBAT": {"voltage": 3.7, "voltage_basis": "profile"}}},
+        {"nets": {"VBAT": {"voltage": 4.2, "voltage_basis": "user"}}})
+    check("profile：用户 --declared 显式值覆盖 profile 值",
+          merged["nets"]["VBAT"]["voltage"] == 4.2
+          and           merged["nets"]["VBAT"]["voltage_basis"] == "user",
+          merged["nets"]["VBAT"])
+
+    # 5. At infer time a profile voltage must not overwrite a net the board
+    #    already knows, nor one with an unresolved evidence conflict.
+    from infer import infer as run_infer
+    facts_b07 = json.loads((ROOT / "tests/evidence/compare_runs/B07/facts.json")
+                           .read_text(encoding="utf-8"))
+    topo_b07 = json.loads((ROOT / "tests/evidence/compare_runs/B07/topology.json")
+                          .read_text(encoding="utf-8"))
+    inferred = run_infer(facts_b07, topo_b07, {},
+                         {"nets": {"+5V": {"voltage": 99, "voltage_basis": "bad"},
+                                   "VBAT": {"voltage": 3.7, "voltage_basis": "good"}}})
+    used = {x.get("net"): x.get("voltage")
+            for x in (inferred.get("profile_net_use") or [])}
+    check("profile：infer 阶段不覆盖板上已知电压（+5V=5V 拒绝 99V）",
+          "+5V" not in used and used.get("VBAT") == 3.7, used)
+
+    # 6. Declaring every unknown rail must actually remove the vdc question.
+    #    Take the net list from a CLEAN run (the previous `inferred` already
+    #    had VBAT injected, so reusing it would silently leave a gap).
+    clean = run_infer(facts_b07, topo_b07, {}, {})
+    cap_nets = {c.get("net") for c in (clean.get("capacitors") or [])
+                if c.get("vdc") is None and c.get("net")}
+    prof_all = {"nets": {n: {"voltage": 3.3, "voltage_basis": "user"}
+                         for n in cap_nets}}
+    with_vdc = run_infer(facts_b07, topo_b07, {}, prof_all)
+    vdc_q = [q for q in (with_vdc.get("questions") or [])
+             if "未标出直流电压" in str(q.get("question"))]
+    check("profile：声明全部未知轨后 vdc 提问归零（提问数真的下降）",
+          not vdc_q and len(with_vdc.get("profile_net_use") or []) >= 10,
+          {"vdc_questions": len(vdc_q),
+           "injected": len(with_vdc.get("profile_net_use") or [])})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="eda-preflight test suite")
     ap.add_argument("--json", action="store_true")
@@ -1757,7 +1834,8 @@ def main() -> int:
                test_user_facing_wording_states_the_real_numbers,
                test_unlabeled_pin_nets_are_recovered_from_board_netlist,
                test_batch_recursion_evidence_is_recorded_and_passing,
-               test_batch_cli_and_fail_on_policy):
+               test_batch_cli_and_fail_on_policy,
+               test_profile_reuse_is_explicit_safe_and_optional):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

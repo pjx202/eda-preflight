@@ -113,6 +113,11 @@ def main() -> int:
                     help="output folder (default: ./<project-name>_preflight, "
                          "never inside the project)")
     ap.add_argument("--declared", help="optional declaration JSON (optional!)")
+    ap.add_argument("--profile",
+                    help="optional cross-board design profile: part numbers and "
+                         "net voltages declared once and reused. Only explicit "
+                         "matches are used; unknown boards/keys keep the normal "
+                         "per-board questions. An explicit --declared wins.")
     ap.add_argument("--library", help="optional library.json from library_lookup.py")
     ap.add_argument("--rules", help="optional company rule set (JSON) overriding the "
                                     "built-in thresholds in rules.json; the report "
@@ -276,6 +281,11 @@ def main() -> int:
                  "--topology", str(topo)]
     if args.library and Path(args.library).exists():
         infer_cmd += ["--library", str(args.library)]
+    if args.profile and Path(args.profile).exists():
+        # Net voltages are injected at infer time, before questions are
+        # generated -- otherwise the question is created and cannot be
+        # retracted later. Part properties are applied at audit time below.
+        infer_cmd += ["--profile", str(args.profile)]
     infer_cmd += ["--out", str(inferred)]
     ok, detail, err = stage("infer", infer_cmd)
     log.append({"stage": "infer", "ok": ok, "detail": detail, "error": err})
@@ -284,9 +294,40 @@ def main() -> int:
                          ensure_ascii=False), file=sys.stderr)
         return 2
 
+    # Optional cross-board profile -> a declared fragment scoped to this board.
+    # Never writes into the project; the fragment lives in the output folder.
+    # An explicit --declared is overlaid on top, so a human answer always wins.
+    declared_for_audit = None
+    if args.profile and Path(args.profile).exists():
+        from profile import build_profile_declaration, merge_declared
+        fd = json.loads(facts.read_text(encoding="utf-8"))
+        inf = json.loads(inferred.read_text(encoding="utf-8"))
+        prof = json.loads(Path(args.profile).read_text(encoding="utf-8"))
+        fragment = build_profile_declaration(prof, fd, inf)
+        if args.declared and Path(args.declared).exists():
+            frag_path = out_dir / "profile_declared.json"
+            merged = merge_declared(
+                fragment, json.loads(Path(args.declared).read_text(encoding="utf-8")))
+            frag_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2),
+                                 encoding="utf-8")
+            declared_for_audit = frag_path
+        else:
+            declared_for_audit = out_dir / "profile_declared.json"
+            declared_for_audit.write_text(
+                json.dumps(fragment, ensure_ascii=False, indent=2), encoding="utf-8")
+        log.append({"stage": "profile", "ok": True,
+                    "detail": json.dumps({"filled": sum(1 for t in fragment.get("trace", [])
+                                                        if t.get("action") == "filled"),
+                                          "conflicts": sum(1 for t in fragment.get("trace", [])
+                                                           if t.get("action") == "conflict_ignored"),
+                                          "trace": fragment.get("trace", [])},
+                                         ensure_ascii=False), "error": ""})
+
     audit_cmd = [py, str(SCRIPTS / "audit.py"), "--facts", str(facts),
                  "--inferred", str(inferred), "--topology", str(topo)]
-    if args.declared and Path(args.declared).exists():
+    if declared_for_audit and Path(declared_for_audit).exists():
+        audit_cmd += ["--declared", str(declared_for_audit)]
+    elif args.declared and Path(args.declared).exists():
         audit_cmd += ["--declared", str(args.declared)]
     if args.rules:
         audit_cmd += ["--rules", str(args.rules)]

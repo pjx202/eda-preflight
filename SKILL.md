@@ -120,7 +120,7 @@ python scripts/askplan.py --report <report.json>
 `blocked_rules_answered` 标出这一问能解锁哪条规则，**按它排序问**：
 先问能解锁 R01/R03/R07/R09 的，最划算。
 
-20 块真实板实测：159 条逐器件提问 → **12 条要问**，其中 **16 块板零提问**。
+20 块真实板 v0.6.4 同口径实测（证据 `tests/evidence/question_triage_v064.json`）：audit 层 **187** 条 → askplan 合并 **108** 条 → 其中 **35 条必答**（1.75 条/板，答案能解锁 blocked 规则），其余 **73 条**进 `notes` 只留报告。注意 **12 条 / 16 板零提问是 v0.6.1 历史口径**：v0.6.3 网名恢复后 R03/R09 能提出具体问题，提问数随解析能力上升，两个版本口径不可混用。
 
 ### Step 2 — 真实接入并取数
 
@@ -204,13 +204,14 @@ python scripts/fix.py ... --apply                              # 应用参数级
 - `audit.py` — 双门禁规则引擎，执行 R01–R09 + R07 跨网络铜箔实测，输出带证据来源与器件角色的 findings；测不出来的量输出 `unmeasured` 而非编造数值。
 - `fix.py` — `--suggest-fix` / `--apply`：把 finding 转成可执行改版清单，参数级修复自动回灌并复审。
 - `report_html.py` — 单文件自包含 HTML + SVG 报告（板框/铜箔/实测标注线/比例尺/findings 表）。
-- `preflight.py` — 一条命令跑完整条链路（extract → connectivity → infer → audit → HTML → fix → 复跑）。`--answer` 额外输出一段可直接转述给用户的中文回答（不含 JSON）；`--emit-declared` 输出预填声明稿。
-- `askplan.py` — 把逐器件提问合并成板级批量提问（真实板实测：209 条 → 5 条，位号一个不丢），并标出每问能解锁哪条规则。
+- `preflight.py` — 一条命令跑完整条链路（extract → connectivity → infer → audit → HTML → fix → 复跑）。`--answer` 额外输出一段可直接转述给用户的中文回答（不含 JSON）；`--emit-declared` 输出预填声明稿；`--profile <json>` 复用跨板设计档案（网名电压/料号参数声明一次，多板复用）。
+- `profile.py` — 可选跨板设计档案：只按**显式条目**命中（网名逐字匹配、料号规范化匹配），不猜、不模糊归一；与板上已知证据冲突时拒绝并记录；陌生板/未命中项保持原有逐板提问，功能零退化。用户 `--declared` 的值永远覆盖 profile。示例见 `examples/profile.example.json`。二十板实测见 `tests/evidence/profile_reuse.json`。
+- `askplan.py` — 把逐器件提问合并成板级批量提问并分级（v0.6.4 二十板实测：187 → 合并 108 → 必答 35，位号一个不丢，见 `tests/evidence/question_triage_v064.json`），标出每问能解锁哪条规则。
 - `apply_answers.py` — 把用户的回答按显式字段写回声明稿（`dielectric=` / `vrated=` / `net:X=` / `mos:X.i_rms=` / `fb:X.vref=`），用户全程不接触 JSON。
 - `bench_board.js` / `build_bench_board.py` — 规格驱动的**已知合规板**构建器：在真实编辑器内建板，用编辑器自身网表逐脚自检。
 - `bench.py` — 假阳性回归台：任何一条报出来就是 FP，回归时卡住。
 - `decoder_check.py` — 料号解码器与真实器件库逐项比对。
-- `run_tests.py` — 11 条机械断言（真实夹具、真实数字）。
+- `run_tests.py` — 机械断言套件（真实夹具、真实数字；条数随护栏增加，以 `python scripts/run_tests.py` 实时输出为准，v0.6.4 为 129/129）。
 - `make_evidence.py` — 一条命令重生成 `tests/evidence/` 全部证据。
 - `model_check.py` / `model_check_all.py` — 跨厂商实测与记分板。
 

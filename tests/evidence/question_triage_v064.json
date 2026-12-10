@@ -1,0 +1,172 @@
+{
+  "kind": "question_triage_v064",
+  "generated_at": "2026-12-10T22:31:37+08:00",
+  "tool_version": "0.6.4",
+  "method": "askplan.board_level_plan over tests/evidence/compare_runs/B01-B20/report.json (v0.6.4 same-batch SHA-256 verified)",
+  "source": "tests/evidence/compare_runs/B*/report.json",
+  "caliber": {
+    "original_questions": "audit 层 report.questions 条数（逐器件同类聚合后，v0.6.4）",
+    "batched": "askplan.batch_questions 按缺失事实种类合并后、triage 前的条数",
+    "must_ask": "triage 后答案能解锁 blocked 规则的必答项（priority=ask）",
+    "notes": "规则已可评估或本就跑不了，只留报告不打扰用户（priority=note）",
+    "historical_v061": "12 条 / 16-20 板零提问 是 v0.6.1 历史口径（CHANGELOG/SKILL 记载）；v0.6.3 网名恢复后 R03/R09 可提出具体问题，v0.6.4 变为 187/108/35，版本口径不可混用"
+  },
+  "summary": {
+    "boards": 20,
+    "original_total": 187,
+    "batched_total": 108,
+    "must_ask_total": 35,
+    "notes_total": 73,
+    "must_per_board_avg": 1.75
+  },
+  "must_ask_kinds": {
+    "feedback_divider": 8,
+    "mos_working_point": 15,
+    "rail_dielectric": 3,
+    "rail_required": 3,
+    "net_vdc": 5,
+    "capacitor_vrated": 1
+  },
+  "per_board": [
+    {
+      "board": "B01",
+      "original": 2,
+      "batched": 2,
+      "must_ask": 0,
+      "notes": 2
+    },
+    {
+      "board": "B02",
+      "original": 11,
+      "batched": 7,
+      "must_ask": 1,
+      "notes": 6
+    },
+    {
+      "board": "B03",
+      "original": 10,
+      "batched": 5,
+      "must_ask": 2,
+      "notes": 3
+    },
+    {
+      "board": "B04",
+      "original": 4,
+      "batched": 4,
+      "must_ask": 3,
+      "notes": 1
+    },
+    {
+      "board": "B05",
+      "original": 6,
+      "batched": 6,
+      "must_ask": 2,
+      "notes": 4
+    },
+    {
+      "board": "B06",
+      "original": 8,
+      "batched": 7,
+      "must_ask": 1,
+      "notes": 6
+    },
+    {
+      "board": "B07",
+      "original": 6,
+      "batched": 6,
+      "must_ask": 2,
+      "notes": 4
+    },
+    {
+      "board": "B08",
+      "original": 11,
+      "batched": 6,
+      "must_ask": 3,
+      "notes": 3
+    },
+    {
+      "board": "B09",
+      "original": 12,
+      "batched": 8,
+      "must_ask": 3,
+      "notes": 5
+    },
+    {
+      "board": "B10",
+      "original": 9,
+      "batched": 7,
+      "must_ask": 2,
+      "notes": 5
+    },
+    {
+      "board": "B11",
+      "original": 5,
+      "batched": 5,
+      "must_ask": 3,
+      "notes": 2
+    },
+    {
+      "board": "B12",
+      "original": 17,
+      "batched": 7,
+      "must_ask": 3,
+      "notes": 4
+    },
+    {
+      "board": "B13",
+      "original": 23,
+      "batched": 8,
+      "must_ask": 3,
+      "notes": 5
+    },
+    {
+      "board": "B14",
+      "original": 5,
+      "batched": 5,
+      "must_ask": 0,
+      "notes": 5
+    },
+    {
+      "board": "B15",
+      "original": 37,
+      "batched": 9,
+      "must_ask": 6,
+      "notes": 3
+    },
+    {
+      "board": "B16",
+      "original": 8,
+      "batched": 4,
+      "must_ask": 0,
+      "notes": 4
+    },
+    {
+      "board": "B17",
+      "original": 7,
+      "batched": 6,
+      "must_ask": 1,
+      "notes": 5
+    },
+    {
+      "board": "B18",
+      "original": 2,
+      "batched": 2,
+      "must_ask": 0,
+      "notes": 2
+    },
+    {
+      "board": "B19",
+      "original": 0,
+      "batched": 0,
+      "must_ask": 0,
+      "notes": 0
+    },
+    {
+      "board": "B20",
+      "original": 4,
+      "batched": 4,
+      "must_ask": 0,
+      "notes": 4
+    }
+  ]
+}
