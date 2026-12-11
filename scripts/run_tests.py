@@ -901,6 +901,240 @@ def test_role_gate_uses_the_same_inference_as_the_pipeline() -> None:
           {"rejected": rej[:2]})
 
 
+def test_auto_mode_never_asks_and_prints_plain_verdict() -> None:
+    """--auto must run unattended: no question block, plain words on stdout.
+
+    The failure this guards against is an Agent stalling mid-run because
+    the tool printed "要继续，需要你回答 N 个问题" to a machine. In
+    unattended mode the questions have nowhere to go, so they must not be
+    in the way -- and the stdout block must read like a person wrote it.
+    """
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    from auto_mode import auto_summary, conservative_declaration, plain_verdict
+
+    report = {
+        "verdict": {"state": "indeterminate", "findings": 0,
+                    "evaluable_rules": 6},
+        "findings": [],
+        "questions": [{"rule": "R03", "ref": "U20", "question": "Vref?",
+                       "why": "缺设计意图"}],
+        "observations": [{"net": "+3V3", "rail_voltage": 3.3, "caps_counted": 2,
+                          "nominal_uF": 20.0, "effective_uF": 12.0,
+                          "retention_pct": 60.0, "alerts": [], "options": [],
+                          "caps_skipped": 0}],
+        "coverage": {"rules_total": 9, "rules_evaluable_count": 6,
+                     "rules_automatically_evaluable": ["R01", "R02", "R08"],
+                     "blocked_by_design_intent": {"R03": ["Vref"], "R07": [],
+                                                 "R09": []}},
+        "disclaimer": {"zh": "仅供设计参考。"},
+    }
+    text = auto_summary(report, {}, "C:/out/report.html", None)
+    check("auto stdout does NOT contain an interactive question block",
+          "需要你回答" not in text and "请回答" not in text,
+          {"text": text[:300]})
+    check("auto stdout leads with the plain verdict",
+          "审查结论" in text.splitlines()[1] if len(text.splitlines()) > 1 else False,
+          {"head": text.splitlines()[:3]})
+    check("auto stdout gives the report path",
+          "C:/out/report.html" in text, {"text": text[:300]})
+    check("auto stdout carries no raw JSON",
+          "{" not in text and "}" not in text, {"text": text[:300]})
+
+    # The questions still exist in the evidence -- they are moved, not deleted.
+    pv = plain_verdict(report, {}, unattended=True)
+    check("unattended mode keeps questions off the first screen",
+          pv["counts"]["questions"] == 0 and pv["counts"]["questions_total"] == 1,
+          {"counts": pv["counts"]})
+
+
+def test_auto_conservative_defaults_are_tagged_and_bounded() -> None:
+    """A conservative default may bound a gap; it may not invent truth.
+
+    The line the tool must not cross: R03's Vref, R07's high-voltage
+    scenario and R09's I_rms are design truths that do not exist in the
+    project. Filling them in with a default would present a guess as a
+    measurement. A dielectric class and a voltage rating, on the other
+    hand, can be bounded from the worst case -- and must be TAGGED.
+    """
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    from auto_mode import conservative_declaration
+
+    inferred = {
+        "capacitors": [
+            {"ref": "C1", "net": "+3V3", "value": 10.0, "dielectric": None,
+             "vrated": None, "vdc": 3.3},
+            {"ref": "C2", "net": "+3V3", "value": 10.0, "dielectric": "x7r",
+             "vrated": 16.0, "vdc": 3.3},
+            {"ref": "C3", "net": "UNKNOWN_RAIL", "value": 10.0,
+             "dielectric": None, "vrated": None, "vdc": None},
+        ],
+        "nets": [{"net": "+3V3", "voltage": 3.3, "kind": "supply"},
+                 {"net": "CONFLICT", "voltage": None,
+                  "voltage_conflict": {"net": "CONFLICT", "regulator": "U1",
+                                       "regulator_voltage": 1.8,
+                                       "net_name_voltage": 3.3,
+                                       "resolution": "neither value used"}}],
+    }
+    d = conservative_declaration(inferred)
+    caps = {c["ref"]: c for c in d["capacitors"]}
+
+    check("a missing dielectric is filled with the worst case class",
+          caps["C1"]["dielectric"] == "x5r", {"C1": caps["C1"]})
+    check("that fill is TAGGED as a conservative assumption, not as truth",
+          bool(caps["C1"].get("_dielectric_basis"))
+          and "非设计真值" in caps["C1"]["_dielectric_basis"],
+          {"basis": caps["C1"].get("_dielectric_basis")})
+    check("a derived dielectric is NOT overwritten",
+          caps["C2"]["dielectric"] == "x7r", {"C2": caps["C2"]})
+    check("a missing rating is bounded from a KNOWN rail voltage",
+          caps["C1"]["vrated"] == 6.6, {"vrated": caps["C1"]["vrated"]})
+    check("a rating is NOT invented when the rail voltage is unknown",
+          caps["C3"]["vrated"] is None, {"C3": caps["C3"]})
+    check("design truths are never filled in",
+          d["feedback_dividers"] == [] and d["mosfets"] == []
+          and d["_not_assumed"], {"not_assumed": d.get("_not_assumed")})
+    check("a conflicting net keeps NO voltage in the declaration",
+          d["nets"]["CONFLICT"]["voltage"] is None
+          and d["nets"]["CONFLICT"].get("_voltage_conflict"),
+          {"conflict": d["nets"]["CONFLICT"]})
+
+
+def test_conflicted_rail_is_excluded_from_the_capacitance_ledger() -> None:
+    """A rail whose voltage evidence conflicts must not produce numbers.
+
+    The 泰山派3M board shipped a capacitance budget of 838.3uF -> 505.0uF
+    (60.2%) for a rail whose own voltage was contested -- the ledger read
+    the voltage from the declaration while the conflict was recorded
+    elsewhere. A number computed on contested evidence is worse than no
+    number, because it looks measured.
+    """
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    import audit as _audit
+
+    caps = [{"ref": f"C{i}", "net": "CONFLICT", "value": 10.0,
+             "dielectric": "x5r", "vrated": 16.0, "vdc": 3.3}
+            for i in range(1, 5)]
+    nets = [{"net": "CONFLICT", "voltage": None,
+             "_voltage_conflict": {"net": "CONFLICT", "regulator": "U1",
+                                   "regulator_voltage": 1.8,
+                                   "net_name_voltage": 3.3}}]
+    out = _audit.rail_capacitance_budget(caps, nets)
+    check("a conflicted rail produces NO capacitance budget",
+          not any(o.get("net") == "CONFLICT" for o in out), {"out": out})
+
+
+def test_low_confidence_coordinate_suspicion_does_not_fail_the_run() -> None:
+    """A coordinate suspicion is not a defect and must not fail the build.
+
+    The 泰山派3M board produced a medium R07 finding ("copper centre lies
+    outside the outline; likely a mounting hole or a coordinate-system
+    mismatch, not a clearance defect") and exited 1 on a board with no
+    real clearance problem. A false positive that fails CI is worse than
+    no check at all.
+
+    The real check must survive untouched: the REAL fixture -- a board
+    built inside the real editor with a genuine 1.27mm cross-net gap --
+    must still produce its blocking critical finding, and its compliant
+    counterpart must still produce nothing. The fix must not have
+    silenced R07 to make the noise go away.
+    """
+    fixture = ROOT / "tests" / "fixtures" / "hv_clearance_pcb"
+
+    # The coordinate suspicion is routed to the gate, not to findings.
+    src = SCRIPTS / "audit.py"
+    text = src.read_text(encoding="utf-8")
+    check("the implausible-edge branch no longer emits a finding",
+          '"R07", "medium", "low"' not in text
+          and "板框与公司坐标可能不匹配" in text,
+          {"has_medium_emit": '"R07", "medium", "low"' in text})
+
+    # A measured violation still emits a real, blocking finding.
+    with tmp() as td:
+        out = Path(td)
+        run([sys.executable, str(SCRIPTS / "preflight.py"), str(fixture),
+             "--declared", str(fixture / "declared_hv.json"),
+             "--out", str(out)])
+        rep = json.loads((out / "report.json").read_text(encoding="utf-8"))
+        r07 = [f for f in rep.get("findings") or [] if f.get("rule") == "R07"]
+        ev = r07[0].get("evidence") if r07 else {}
+        check("the REAL 1.27mm clearance violation is still a finding",
+              len(r07) == 1
+              and abs(float(ev.get("actual_mm", 0)) - 1.27) < 0.01
+              and abs(float(ev.get("required_mm", 0)) - 2.0) < 0.01,
+              {"r07": r07})
+        check("that real violation is still blocking (critical)",
+              bool(r07) and r07[0].get("severity") == "critical"
+              and r07[0].get("blocking") is not False,
+              {"r07": r07})
+
+    # The compliant counterpart on the SAME board still produces nothing.
+    with tmp() as td:
+        out = Path(td)
+        run([sys.executable, str(SCRIPTS / "preflight.py"), str(fixture),
+             "--declared", str(fixture / "declared_hv_safe.json"),
+             "--out", str(out)])
+        rep = json.loads((out / "report.json").read_text(encoding="utf-8"))
+        r07 = [f for f in rep.get("findings") or [] if f.get("rule") == "R07"]
+        check("the compliant 9.454mm counterpart still produces NO finding",
+              not r07, {"r07": r07})
+
+
+def test_first_screen_has_the_plain_verdict_card_and_the_unevaluated_fold() -> None:
+    """The first screen states the board's status in plain words.
+
+    Not "indeterminate" and not "0 条 · 无可判定结论" -- a person has to
+    be able to read the status without knowing the tool's vocabulary.
+    And the things that were NOT measured must be collapsed at the end,
+    not shown as if they were results.
+    """
+    import sys as _s
+    _s.path.insert(0, str(Path(__file__).parent))
+    from report_html import render
+
+    report = {
+        "verdict": {"state": "indeterminate", "findings": 0,
+                    "evaluable_rules": 6},
+        "findings": [],
+        "questions": [{"rule": "R03", "ref": "U20", "question": "Vref?",
+                       "why": "缺设计意图"}],
+        "observations": [],
+        "coverage": {"rules_total": 9, "rules_evaluable_count": 6,
+                     "rules_automatically_evaluable": ["R01", "R02", "R08"],
+                     "blocked_by_design_intent": {"R03": ["Vref"], "R07": [],
+                                                 "R09": ["I_rms"]}},
+        "gate": {"rejected_findings": [
+            {"rule": "R07", "refs": [], "scope": "board",
+             "reason": "unmeasured: 坐标疑似",
+             "suggestion": "确认坐标系"}]},
+        "disclaimer": {"zh": "仅供设计参考。"},
+    }
+    html = render({}, report, {}, {}, "首屏测试", "facts.json", "report.json")
+    check("the plain verdict card is on the page",
+          '<section class="verdict' in html, {"has_card": "verdict" in html})
+    check("the verdict card states a plain headline",
+          "未发现确凿风险" in html or "需处理风险" in html,
+          {"snippet": html[:200]})
+    check("the verdict card shows the four key numbers",
+          all(x in html for x in ("实测风险", "物理观察", "待确认", "规则覆盖")),
+          {"snippet": html[:200]})
+    check("the not-evaluated section is present and collapsed by default",
+          "未评估与存疑项" in html and "<details>" in html
+          and "<details open" not in html,
+          {"has_fold": "未评估与存疑项" in html})
+    check("the not-evaluated section says what is missing",
+          "Vref" in html and "I_rms" in html, {"snippet": html[:200]})
+    # The card comes AFTER the value summary (that ordering is asserted
+    # elsewhere) but still before the coverage section.
+    check("the verdict card precedes the coverage section",
+          html.find('<section class="verdict') > 0
+          and html.find('<section class="verdict') < html.find("本次审查覆盖范围"),
+          {"card_at": html.find('<section class="verdict'),
+           "coverage_at": html.find("本次审查覆盖范围")})
+
+
 def test_report_scrubs_local_paths() -> None:
     """A report is published publicly: it must not print the author's local paths."""
     from report_html import render
@@ -1864,7 +2098,12 @@ def main() -> int:
                test_unlabeled_pin_nets_are_recovered_from_board_netlist,
                test_batch_recursion_evidence_is_recorded_and_passing,
                test_batch_cli_and_fail_on_policy,
-               test_profile_reuse_is_explicit_safe_and_optional):
+               test_profile_reuse_is_explicit_safe_and_optional,
+               test_auto_mode_never_asks_and_prints_plain_verdict,
+               test_auto_conservative_defaults_are_tagged_and_bounded,
+               test_conflicted_rail_is_excluded_from_the_capacitance_ledger,
+               test_low_confidence_coordinate_suspicion_does_not_fail_the_run,
+               test_first_screen_has_the_plain_verdict_card_and_the_unevaluated_fold):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

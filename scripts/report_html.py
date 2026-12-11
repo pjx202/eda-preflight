@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from extract import evaluate_geometry_gate
+from auto_mode import plain_verdict
 
 MIL_MM = 0.0254
 
@@ -118,6 +119,30 @@ pre{margin:8px 0 0;background:#f8f9fa;border:1px solid var(--line);border-radius
 details{margin:2px 0}details summary{cursor:pointer;color:var(--accent);
   font-weight:600;font-size:13px;padding:6px 0;user-select:none}
 details[open] summary{margin-bottom:8px}
+
+/* ---- the plain-language verdict card (first screen) ---- */
+.verdict{border-radius:12px;padding:18px 20px;margin:0 0 18px;
+  border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+.verdict .vh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.verdict .vh .say{font-size:22px;font-weight:700;letter-spacing:.2px}
+.verdict .vh .why{color:var(--muted);font-size:13px}
+.verdict.red{border-left:6px solid #c92a2a}
+.verdict.red .say{color:#c92a2a}
+.verdict.yellow{border-left:6px solid #f08c00}
+.verdict.yellow .say{color:#b06e00}
+.verdict.green{border-left:6px solid #2f9e44}
+.verdict.green .say{color:#237a34}
+.verdict .vgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 4px}
+.verdict .vgrid div{background:#f7f8fa;border:1px solid var(--line);
+  border-radius:9px;padding:10px 12px}
+.verdict .vgrid b{display:block;font-size:19px;line-height:1.25}
+.verdict .vgrid span{color:var(--muted);font-size:12px}
+.verdict table{margin-top:12px}
+.verdict .path{margin-top:12px;font-size:12.5px;color:var(--muted)}
+.verdict .path code{background:#f1f3f5;padding:1px 6px;border-radius:4px}
+.doubt{background:#fff8e6;border:1px solid #ffe0a3;border-radius:8px;
+  padding:10px 12px;margin-top:8px}
+.doubt .tagd{color:#b06e00;font-weight:600}
 .q{border:1px solid #ffe8cc;background:#fff9f0;border-radius:7px;padding:10px 12px;
   margin:0 0 9px}
 .q .why{color:var(--muted);font-size:12.5px;margin-top:4px}
@@ -324,6 +349,74 @@ def build_svg(geo: dict[str, Any], highlight: dict[str, Any] | None,
     return ("\n".join(out), legend)
 
 
+def _not_evaluated_section(report: dict[str, Any],
+                           inferred: dict[str, Any] | None,
+                           rejected: list[dict[str, Any]],
+                           label_collisions: list[dict[str, Any]] | None = None
+                           ) -> str:
+    """The collapsed 'not evaluated / doubtful' section.
+
+    Everything the tool could NOT establish lives here: rules that need
+    design intent, conclusions the gate refused, voltage conflicts, and
+    label collisions. Each entry says what is missing, why it was not
+    measured, and what it does NOT affect -- so the reader can tell the
+    difference between "not measured" and "measured and fine".
+
+    The evidence stays in the JSON; this is only where it is shown.
+    """
+    inferred = inferred or {}
+    cov = report.get("coverage") or {}
+    blocked = cov.get("blocked_by_design_intent") or {}
+    rows: list[str] = []
+
+    for rule, need in blocked.items():
+        need_s = "、".join(str(x) for x in need) if isinstance(need, list) else str(need)
+        rows.append(f'<tr><td><code>{esc(rule)}</code></td>'
+                    f'<td>未评估</td>'
+                    f'<td>缺设计意图：{esc(need_s)}</td>'
+                    f'<td>缺的是只有设计者知道的参数，工具不猜。'
+                    f'不影响已评估规则的结论。</td></tr>')
+
+    for r in rejected:
+        det = r.get("detail") or {}
+        why = det.get("why") or r.get("reason") or ""
+        rows.append(f'<tr><td><code>{esc(r.get("rule"))}</code></td>'
+                    f'<td>未判定</td>'
+                    f'<td>{esc(why)}</td>'
+                    f'<td>{esc(r.get("suggestion") or "不影响已评估规则的结论。")}</td></tr>')
+
+    for c in inferred.get("voltage_conflicts") or []:
+        rows.append(f'<tr><td><code>R01/R02</code></td>'
+                    f'<td>存疑</td>'
+                    f'<td>网络 <code>{esc(c.get("net"))}</code> 的名称标注 '
+                    f'{esc(c.get("net_name_voltage"))}V，但 '
+                    f'{esc(c.get("regulator"))} 输出脚为 '
+                    f'{esc(c.get("regulator_voltage"))}V</td>'
+                    f'<td>两侧证据冲突，任取一个都可能误判；该轨不参与容值账本。'
+                    f'</td></tr>')
+
+    for c in (label_collisions or inferred.get("label_collisions") or []):
+        rows.append(f'<tr><td><code>连通性</code></td>'
+                    f'<td>存疑</td>'
+                    f'<td>标签 <code>{esc(c.get("label"))}</code> 在同一工程里'
+                    f'对应多个不同的 PCB 铜网，判定为同名不同网，未合并</td>'
+                    f'<td>该标签下的成员按各自铜网名分别统计，不影响其他网络。</td></tr>')
+
+    if not rows:
+        return ""
+
+    return ('<section class="card"><h2>未评估与存疑项'
+            f'<span class="tag">{len(rows)} 条</span></h2><div class="body">'
+            '<details><summary>展开查看（默认收起，不影响上面的结论）</summary>'
+            '<table><thead><tr><th>规则</th><th>状态</th><th>缺什么 / 为什么没测</th>'
+            '<th>说明</th></tr></thead><tbody>'
+            + "".join(rows) +
+            '</tbody></table>'
+            '<p class="note">这些项<b>没有</b>被测过，因此<b>不构成</b>通过或失败的'
+            '结论。它们全部保留在 report.json 中可追溯。</p>'
+            '</div></section>')
+
+
 # ---------------------------------------------------------------------------
 # report assembly
 # ---------------------------------------------------------------------------
@@ -362,7 +455,7 @@ def pick_highlight(report: dict[str, Any], geo: dict[str, Any],
 def render(facts: dict[str, Any], report: dict[str, Any],
            inferred: dict[str, Any] | None, topology: dict[str, Any] | None,
            title: str, facts_path: str, report_path: str,
-           light: bool = True) -> str:
+           light: bool = True, html_path: str | None = None) -> str:
     inferred = inferred or {}
     topology = topology or {}
     geo = facts.get("pcb_geometry") or {}
@@ -453,6 +546,79 @@ def render(facts: dict[str, Any], report: dict[str, Any],
                  f'<span class="tag">结论状态 {esc(state)}</span></h2>'
                  f'<p class="lead">{esc(lead)}</p>'
                  f'<div class="tiles">{tile_html}</div></section>')
+
+    # ---------- the plain-language verdict card -------------------------
+    # The hero above says what the RUN delivered. This card says what the
+    # board's status IS, in one sentence, in colours a person can read at
+    # a glance -- and it never says more than the evidence supports.
+    #
+    # Order note: the hero stays the FIRST section (an assertion pins
+    # that), so this card sits right after it -- still above the fold on
+    # any normal screen.
+    pv = plain_verdict(report, inferred)
+    tone = pv["tone"]
+    why = {"red": "以下每条都附了实测值与改法。",
+           "yellow": "已测的规则没有发现确凿风险，但仍有规则因缺设计意图没评估。",
+           "green": "已评估的规则全部通过。"}[tone]
+    vrows = ""
+    for f in pv["real_findings"]:
+        refs = ("、".join(str(x) for x in f["refs"][:8])) if f["refs"] else "—"
+        vrows += (f'<tr><td><code>{esc(f["rule"])}</code></td>'
+                  f'<td>{esc(f["severity"])}</td>'
+                  f'<td>{esc(f["confidence"] or "—")}</td>'
+                  f'<td>{esc(refs)}</td>'
+                  f'<td class="mono">{esc(f["measured"] or "—")}</td>'
+                  f'<td>{esc(f["danger"] or f["suggestion"] or "—")}</td></tr>')
+    drows = ""
+    for f in pv["doubtful_findings"]:
+        refs = ("、".join(str(x) for x in f["refs"][:8])) if f["refs"] else "—"
+        drows += (f'<tr><td><code>{esc(f["rule"])}</code></td>'
+                  f'<td>{esc(f["severity"])}</td>'
+                  f'<td>{esc(f["confidence"] or "—")}</td>'
+                  f'<td>{esc(refs)}</td>'
+                  f'<td class="mono">{esc(f["measured"] or "—")}</td>'
+                  f'<td>{esc(f["suggestion"] or "—")}</td></tr>')
+    vgrid = (f'<div class="vgrid">'
+             f'<div><b>{pv["counts"]["risks"]}</b><span>实测风险</span></div>'
+             f'<div><b>{pv["counts"]["observations"]}</b><span>物理观察</span></div>'
+             f'<div><b>{pv["counts"]["questions"]}</b><span>待确认</span></div>'
+             f'<div><b>{esc(pv["counts"]["coverage"])}</b><span>规则覆盖</span></div>'
+             f'</div>')
+    parts.append(f'<section class="verdict {tone}">'
+                 f'<div class="vh"><span class="say">{esc(pv["headline"])}</span>'
+                 f'<span class="why">{esc(why)}</span></div>'
+                 f'{vgrid}')
+    if vrows:
+        parts.append('<table><thead><tr><th>规则</th><th>严重度</th><th>置信度</th>'
+                     '<th>涉及位号</th><th>实测值</th><th>为什么危险 / 怎么改</th>'
+                     f'</tr></thead><tbody>{vrows}</tbody></table>')
+    if drows:
+        parts.append(f'<div class="doubt"><span class="tagd">疑似项·需人工复核</span>'
+                     f'<p class="note">以下不是确凿缺陷，工具自述证据不足或疑似非缺陷，'
+                     f'确认前不要按真实缺陷处理。</p>'
+                     '<table><thead><tr><th>规则</th><th>严重度</th><th>置信度</th>'
+                     '<th>涉及位号</th><th>实测值</th><th>建议</th></tr></thead>'
+                     f'<tbody>{drows}</tbody></table></div>')
+    # The report's own path and how to open it -- a person who was sent
+    # this file needs to know what it is and that it needs nothing else.
+    # The path shown is THIS file (the one they just opened), not the JSON
+    # it was rendered from.
+    shown_path = html_path or report_path
+    # The path is shown with the machine-specific prefix masked (this file
+    # may be distributed), but the FOLDER NAME is what the reader needs to
+    # find it again, so the tail is kept readable.
+    parts.append(f'<p class="path">本报告文件：<code>{esc(display_path(shown_path))}</code>'
+                 f' ｜ 双击用浏览器打开即可，无需任何额外环境。</p>')
+    parts.append('</section>')
+
+    # ---------- not-evaluated & doubtful items (collapsed, end of page) ----
+    # Everything the tool could NOT establish goes here, collapsed, with
+    # what is missing and why it was not measured. It is NOT on the first
+    # screen and it does NOT block the report.
+    noteval = _not_evaluated_section(report, inferred, rejected,
+                                     topology.get("label_collisions") or [])
+    if noteval:
+        parts.append(noteval)
 
     # ---------- coverage ----------
     chips = []
@@ -754,7 +920,8 @@ def main() -> int:
         topology = (json.loads(Path(args.topology).read_text(encoding="utf-8"))
                     if args.topology and Path(args.topology).exists() else None)
         html_text = render(facts, report, inferred, topology, args.title,
-                           args.facts, args.report, light=not args.full)
+                           args.facts, args.report, light=not args.full,
+                           html_path=args.out)
         Path(args.out).write_text(html_text, encoding="utf-8")
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False),

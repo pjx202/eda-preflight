@@ -355,6 +355,10 @@ def extract_topology(project: Path) -> dict[str, Any]:
     net_labels_found: list[dict[str, Any]] = []
     pin_contacts: list[dict[str, Any]] = []
     ambiguities: list[dict[str, Any]] = []
+    # Labels reused across physically different nets (same name, different
+    # copper). Collected across every sheet -- the collision is a property of
+    # the PROJECT, not of one page.
+    label_collisions: list[dict[str, Any]] = []
     # Second real name source, for pins whose schematic wire is unlabeled.
     pad_nets = _pcb_pad_nets(project)
     name_recovery: dict[str, Any] = {"pcb_pad_entries": len(pad_nets),
@@ -622,11 +626,84 @@ def extract_topology(project: Path) -> dict[str, Any]:
         #      how "netlist-style" schematics work.
         # Both are applied here: components that share a label are merged
         # into one net.
+        #
+        # BUT a shared label is not proof when the board disagrees. On a
+        # multi-page design the generic names ("VCC", "+3V3", "GND") are
+        # reused on page after page for DIFFERENT rails: one VCC is 3.3 V
+        # from one LDO, another VCC is 1.8 V from another. Merging them
+        # produced a single 294-pin net that carried every rail's
+        # capacitors and then computed a capacitance budget against ONE of
+        # the voltages -- a number that was wrong for most of its members.
+        #
+        # The board is the tie-breaker: the editor's own pad netlist says
+        # which copper net each pin actually belongs to. When the pins under
+        # one label land on DIFFERENT copper nets, the label is being
+        # reused, not shared -- so those groups are kept apart and the
+        # collision is reported instead of silently merged.
         label_components: dict[str, list[str]] = {}
         for gid, name in group_net.items():
             if name:
                 label_components.setdefault(name, []).append(gid)
+
+        # Which copper net does each group's pins actually sit on?
+        # The pin's own designator is what the board netlist is keyed by.
+        # resolve_ref() is defined further down (it needs the instance
+        # tables), so the merge check uses the designator the pin record
+        # already carries -- which is the same field resolve_ref() reads
+        # first.
+        def _pin_ref(pin: dict[str, Any]) -> str:
+            r = pin.get("ref")
+            return str(r) if r else ""
+
+        group_copper: dict[str, set[str]] = {}
+        for gid, pins in group_pins.items():
+            nets: set[str] = set()
+            for pin in pins:
+                ref = _pin_ref(pin)
+                if not ref:
+                    continue
+                cn = pad_nets.get((ref, str(pin.get("pin_number") or "")), "")
+                if cn:
+                    nets.add(cn)
+            if nets:
+                group_copper[gid] = nets
+
+        label_collisions_sheet: list[dict[str, Any]] = []
+        # group -> the copper net its pins really sit on, for the groups that
+        # were deliberately NOT merged because the label is reused.
+        split_group_copper: dict[str, str] = {}
         for name, gids in label_components.items():
+            if len(gids) < 2:
+                continue
+            # Distinct copper sets across the groups sharing this label:
+            # the same label is naming more than one physical net.
+            copper_sets = [group_copper.get(g) for g in gids]
+            known = [cs for cs in copper_sets if cs]
+            distinct = {frozenset(cs) for cs in known}
+            if len(distinct) > 1:
+                # Do NOT merge these groups. Record the collision so the
+                # report can show it as a存疑 item rather than as a fact.
+                detail = []
+                for g in gids:
+                    cs = group_copper.get(g) or set()
+                    # A group sitting on exactly ONE copper net can be named
+                    # after it; a group with no board evidence keeps the
+                    # schematic label and is reported as unresolved.
+                    if len(cs) == 1:
+                        split_group_copper[g] = next(iter(cs))
+                    detail.append({"group": g, "copper_nets": sorted(cs),
+                                   "pins": sorted({f"{_pin_ref(p)}."
+                                                   f"{p.get('pin_number')}"
+                                                   for p in group_pins.get(g, [])
+                                                   if _pin_ref(p)})[:12]})
+                label_collisions_sheet.append({
+                    "label": name,
+                    "sheet": sheet_name,
+                    "reason": "同一标签名下的引脚在 PCB 上落在不同铜网，"
+                              "判定为同名不同网，未合并",
+                    "groups": detail,
+                })
+                continue
             for g in gids[1:]:
                 union(gids[0], g)
 
@@ -648,6 +725,11 @@ def extract_topology(project: Path) -> dict[str, Any]:
                     group_pins.setdefault(gid, []).append(pin)
 
         wire_nets = {gid: net for gid, net in group_net.items()}
+        # A group whose label was found to be reused across physical nets
+        # is named after the copper net it really sits on. This is not a
+        # guess: it is the editor's own pad netlist for those exact pins.
+        for gid, copper in split_group_copper.items():
+            wire_nets[gid] = copper
         wire_pins = group_pins
 
         # Resolve device ref for every contacted pin.
@@ -770,6 +852,8 @@ def extract_topology(project: Path) -> dict[str, Any]:
             for c in netlist_components:
                 if c["ref"] == pc["ref"]:
                     c["pin_names"].setdefault(pc["pin"], pc["pin_name"])
+        label_collisions.extend(label_collisions_sheet)
+        label_collisions_sheet = []
         sheets.append({"name": sheet_name, "path": source_path,
                        "nets": {k: sorted(set(v)) for k, v in sheet_nets.items()},
                        "wire_segments": len(segments),
@@ -789,6 +873,7 @@ def extract_topology(project: Path) -> dict[str, Any]:
         "net_pins": {net: sorted(members) for net, members in net_members.items()},
         "pin_contacts": pin_contacts,
         "ambiguities": ambiguities,
+        "label_collisions": label_collisions,
         "evidence": {
             "netlist_source": next((str(p) for p in project.glob("**/editor_netlist.json")), None),
             "components": len(netlist_components),
@@ -796,6 +881,7 @@ def extract_topology(project: Path) -> dict[str, Any]:
             "pin_contacts": len(pin_contacts),
             "pin_contacts_without_net": sum(1 for pc in pin_contacts if not pc.get("net")),
             "net_name_recovery": name_recovery,
+            "label_collisions": len(label_collisions),
         },
     }
 

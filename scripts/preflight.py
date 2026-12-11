@@ -151,6 +151,17 @@ def main() -> int:
                     help="write a pre-filled declared.json draft: every field "
                          "derived from the project is filled in; only truly "
                          "unknown fields stay null")
+    ap.add_argument("--auto", action="store_true",
+                    help="unattended mode: never ask, never wait for stdin. "
+                         "Fills what the tool can derive and bounds what it "
+                         "can only bound (worst-case dielectric, minimum "
+                         "voltage margin), tags every such value as a "
+                         "conservative assumption, and prints a plain-language "
+                         "verdict plus the report path on stdout. Design "
+                         "truths that only the designer knows (Vref, target "
+                         "Vout, I_rms, Vds peak) are NEVER filled in -- they "
+                         "stay in the report's 'not evaluated' section. "
+                         "Implies --html.")
     args = ap.parse_args()
 
     if args.batch:
@@ -325,10 +336,30 @@ def main() -> int:
 
     audit_cmd = [py, str(SCRIPTS / "audit.py"), "--facts", str(facts),
                  "--inferred", str(inferred), "--topology", str(topo)]
+    auto_assumptions: dict[str, Any] | None = None
+    # An explicit --declared (or a profile fragment) is the HUMAN's answer.
+    # It always wins over the conservative defaults: the auto declaration
+    # exists to unblock an unattended run, never to overrule a person.
+    explicit_declared = None
     if declared_for_audit and Path(declared_for_audit).exists():
-        audit_cmd += ["--declared", str(declared_for_audit)]
+        explicit_declared = declared_for_audit
     elif args.declared and Path(args.declared).exists():
-        audit_cmd += ["--declared", str(args.declared)]
+        explicit_declared = Path(args.declared)
+    if args.auto and explicit_declared is None:
+        # Unattended mode: run the audit against a declaration that fills
+        # what the tool derived and BOUNDS what it can only bound. This
+        # happens BEFORE the audit so the numbers in the report already
+        # reflect the declared values -- the report is not post-processed.
+        from auto_mode import conservative_declaration
+        _inf_for_auto = json.loads(inferred.read_text(encoding="utf-8"))
+        auto_assumptions = conservative_declaration(_inf_for_auto)
+        auto_decl_path = out_dir / "auto_declared.json"
+        auto_decl_path.write_text(
+            json.dumps(auto_assumptions, ensure_ascii=False, indent=2),
+            encoding="utf-8")
+        explicit_declared = auto_decl_path
+    if explicit_declared is not None:
+        audit_cmd += ["--declared", str(explicit_declared)]
     if args.rules:
         audit_cmd += ["--rules", str(args.rules)]
     audit_cmd += ["--out", str(report)]
@@ -344,18 +375,26 @@ def main() -> int:
     top = json.loads(topo.read_text(encoding="utf-8"))
 
     declared_draft = None
-    if args.emit_declared:
+    if args.emit_declared or args.auto:
         # Zero-effort hand-off: the user edits only what the tool could not
         # derive, then re-runs with --declared pointing at this very file.
+        # Unattended mode always writes the draft too -- it is the record of
+        # what the run assumed, and the file a human edits later.
         from emit_declared import build_declared
         draft = build_declared(inf)
-        draft_path = Path(args.emit_declared)
+        if args.auto:
+            draft["_auto"] = True
+            draft["_assumption_note"] = (
+                "本文件由 --auto 自动预填：工具能推导的已填，"
+                "按最不利条件保守估算的已标注，设计真值仍为空。")
+        draft_path = Path(args.emit_declared) if args.emit_declared else (
+            out_dir / "declared_draft.json")
         draft_path.write_text(json.dumps(draft, ensure_ascii=False, indent=2),
                               encoding="utf-8")
         declared_draft = str(draft_path)
 
     html_path = None
-    if args.html or args.html_out:
+    if args.html or args.html_out or args.auto:
         html_path = Path(args.html_out) if args.html_out else (out_dir / "report.html")
         title = args.title or f"eda-preflight 审查报告 · {project.name}"
         ok, detail, err = stage("report_html",
@@ -441,6 +480,17 @@ def main() -> int:
         print(json.dumps(payload, ensure_ascii=False, indent=2),
               file=sys.stderr)
         _print_answer(rep, out_dir, html_path)
+    elif args.auto:
+        # Unattended mode: stdout carries ONE block of plain Chinese and
+        # nothing else. No JSON (an Agent must not have to parse it), no
+        # question list (there is nobody to answer them), no raw field
+        # names. The JSON payload moves to stderr, exactly as in --answer.
+        print(json.dumps(payload, ensure_ascii=False, indent=2),
+              file=sys.stderr)
+        from auto_mode import auto_summary
+        print(auto_summary(rep, inf,
+                           str(html_path) if html_path else None,
+                           auto_assumptions))
     else:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         _print_human_summary(payload, rep, out_dir, html_path, fixes_path,

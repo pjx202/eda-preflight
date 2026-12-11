@@ -1,0 +1,19 @@
+====================================================================
+审查结论：未发现确凿风险
+====================================================================
+
+· 实测风险    0 条
+· 物理观察    4 条（电容账本这类可直接看数的事实）
+· 规则覆盖    6/9（其余规则缺设计意图，未评估≠通过）
+
+有 3 条规则因缺设计意图未评估（不算通过，折叠在报告末尾）：
+  · R03：需 Vref / target Vout / divider resistances
+  · R07：需 a high-voltage rail (>60V) and real PCB copper geometry
+  · R09：需 working I_rms and Vds peak (ratings from datasheet)
+
+保守默认假设（非设计真值）：1 个字段按最不利条件估算，见报告「未评估与存疑项」。
+
+完整报告：D:\Desktop\嘉立创活动\eda-preflight\tests\evidence\v070_taishan3m\report.html
+（双击用浏览器打开即可，无需任何额外环境）
+
+说明：本审查不替代 ERC/DRC，仍需在嘉立创EDA里跑一遍 DRC。

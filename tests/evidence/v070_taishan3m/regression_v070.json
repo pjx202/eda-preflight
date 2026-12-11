@@ -1,0 +1,474 @@
+{
+  "project": "立创·泰山派3M (RK3576) 开发板",
+  "source_archive": null,
+  "mode": "read-only regression (--auto), source project never written",
+  "tool_version": "0.7.0",
+  "rules_version": "2026-12-09",
+  "build_commit": "95cc9f2f245f",
+  "generated_at": "2026-12-11T11:34:53.286254+00:00",
+  "exit_code": 0,
+  "summary": {
+    "total": 0,
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "verdict_state": "clear_core",
+  "rules_evaluable": [
+    "R01",
+    "R02",
+    "R04",
+    "R05",
+    "R06",
+    "R08"
+  ],
+  "rules_blocked_by_design_intent": {
+    "R03": [
+      "Vref / target Vout / divider resistances"
+    ],
+    "R07": [
+      "a high-voltage rail (>60V) and real PCB copper geometry"
+    ],
+    "R09": [
+      "working I_rms and Vds peak (ratings from datasheet)"
+    ]
+  },
+  "rejected_findings": [
+    {
+      "rule": "R07",
+      "refs": [],
+      "scope": "board",
+      "reason": "unmeasured: 板框与公司坐标可能不匹配，板边间距未判定",
+      "detail": {
+        "reported_edge_mm": -1.484,
+        "owner_net": "",
+        "owner_kind": "pour",
+        "why": "copper centre lies outside the outline; likely a mounting hole or a coordinate-system mismatch, not a clearance defect",
+        "outline_points": 4,
+        "pcb_bytes": 12886801
+      },
+      "suggestion": "确认板框坐标与焊盘坐标是否同一坐标系，再复测板边间距。",
+      "severity_label": "medium",
+      "confidence": "low",
+      "informational": true
+    }
+  ],
+  "findings": [],
+  "observations": [
+    {
+      "kind": "rail_capacitance_budget",
+      "net": "VCC",
+      "rail_voltage": 3.3,
+      "caps_counted": 40,
+      "caps_skipped": 0,
+      "nominal_uF": 283.2,
+      "effective_uF": 90.575,
+      "retention_pct": 32.0,
+      "alerts": [
+        {
+          "ref": "C40",
+          "nominal_uF": 47.0,
+          "effective_uF": 14.1,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C48",
+          "nominal_uF": 22.0,
+          "effective_uF": 6.6,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C49",
+          "nominal_uF": 22.0,
+          "effective_uF": 6.6,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C50",
+          "nominal_uF": 22.0,
+          "effective_uF": 6.6,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C29",
+          "nominal_uF": 22.0,
+          "effective_uF": 6.6,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C30",
+          "nominal_uF": 22.0,
+          "effective_uF": 6.6,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C31",
+          "nominal_uF": 22.0,
+          "effective_uF": 6.6,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C36",
+          "nominal_uF": 22.0,
+          "effective_uF": 6.6,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C38",
+          "nominal_uF": 22.0,
+          "effective_uF": 6.6,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C276",
+          "nominal_uF": 10.0,
+          "effective_uF": 3.0,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C28",
+          "nominal_uF": 10.0,
+          "effective_uF": 3.0,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C35",
+          "nominal_uF": 10.0,
+          "effective_uF": 3.0,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C205",
+          "nominal_uF": 4.7,
+          "effective_uF": 2.82,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C111",
+          "nominal_uF": 2.2,
+          "effective_uF": 1.32,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C112",
+          "nominal_uF": 2.2,
+          "effective_uF": 1.32,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C113",
+          "nominal_uF": 2.2,
+          "effective_uF": 1.32,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C115",
+          "nominal_uF": 2.2,
+          "effective_uF": 1.32,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C436",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C203",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C438",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C393",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C394",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C409",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C412",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C26",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C27",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C34",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C33",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C39",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.3,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C317",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.6,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C352",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.6,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C579",
+          "nominal_uF": 1.0,
+          "effective_uF": 0.6,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C437",
+          "nominal_uF": 0.1,
+          "effective_uF": 0.03,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C439",
+          "nominal_uF": 0.1,
+          "effective_uF": 0.03,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C578",
+          "nominal_uF": 0.1,
+          "effective_uF": 0.03,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C25",
+          "nominal_uF": 0.1,
+          "effective_uF": 0.03,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        },
+        {
+          "ref": "C32",
+          "nominal_uF": 0.1,
+          "effective_uF": 0.03,
+          "retention": 0.3,
+          "dielectric": "x5r",
+          "vrated": 6.3,
+          "vdc": 3.3
+        }
+      ],
+      "options": [
+        "选项（非结论）：C40、C48、C49、C50、C29、C30 等 37 颗 的偏压保持率低于 70%；若在同位置改用偏压保持率≥70% 的介质且耐压≥2×Vdc，本网络有效容值可回升至约 198.425µF。是否必要取决于你的纹波/瞬态目标。"
+      ],
+      "basis": "真实网表位号 + 料号介质/耐压 + 网络已知直流电压 + rules.json 降额表（未改动）",
+      "note": "物理观察，不是判定：未假设目标容值，未产生 finding，也不计入待确认。是否够用由设计目标决定。"
+    },
+    {
+      "kind": "rail_capacitance_budget",
+      "net": "VCC1V2_MIPI_CSI",
+      "rail_voltage": 1.2,
+      "caps_counted": 2,
+      "caps_skipped": 0,
+      "nominal_uF": 4.8,
+      "effective_uF": 4.085,
+      "retention_pct": 85.1,
+      "alerts": [],
+      "options": [],
+      "basis": "真实网表位号 + 料号介质/耐压 + 网络已知直流电压 + rules.json 降额表（未改动）",
+      "note": "物理观察，不是判定：未假设目标容值，未产生 finding，也不计入待确认。是否够用由设计目标决定。"
+    },
+    {
+      "kind": "rail_capacitance_budget",
+      "net": "VCC1V8_MIPI_CSI",
+      "rail_voltage": 1.8,
+      "caps_counted": 2,
+      "caps_skipped": 0,
+      "nominal_uF": 4.8,
+      "effective_uF": 4.085,
+      "retention_pct": 85.1,
+      "alerts": [],
+      "options": [],
+      "basis": "真实网表位号 + 料号介质/耐压 + 网络已知直流电压 + rules.json 降额表（未改动）",
+      "note": "物理观察，不是判定：未假设目标容值，未产生 finding，也不计入待确认。是否够用由设计目标决定。"
+    },
+    {
+      "kind": "rail_capacitance_budget",
+      "net": "VCC2V8_MIPI_CSI",
+      "rail_voltage": 2.8,
+      "caps_counted": 2,
+      "caps_skipped": 0,
+      "nominal_uF": 4.8,
+      "effective_uF": 2.91,
+      "retention_pct": 60.6,
+      "alerts": [
+        {
+          "ref": "C236",
+          "nominal_uF": 4.7,
+          "effective_uF": 2.82,
+          "retention": 0.6,
+          "dielectric": "x5r",
+          "vrated": 10.0,
+          "vdc": 2.8
+        }
+      ],
+      "options": [
+        "选项（非结论）：C236 的偏压保持率低于 70%；若在同位置改用偏压保持率≥70% 的介质且耐压≥2×Vdc，本网络有效容值可回升至约 3.38µF。是否必要取决于你的纹波/瞬态目标。"
+      ],
+      "basis": "真实网表位号 + 料号介质/耐压 + 网络已知直流电压 + rules.json 降额表（未改动）",
+      "note": "物理观察，不是判定：未假设目标容值，未产生 finding，也不计入待确认。是否够用由设计目标决定。"
+    }
+  ],
+  "net_count": 667,
+  "voltage_conflicts": [],
+  "label_collisions_count": 34,
+  "regression_notes": [
+    "DEFECT 1 fixed: 同名标签跨页合并前按 PCB 铜网名判定同名不同网。VCC 由 294 引脚降至 55 引脚，网络总数 659 -> 667。",
+    "DEFECT 2 fixed: infer 层对已记录冲突的网加锁，后续 LDO 不再覆盖电压；容量账本只接受无冲突轨。",
+    "DEFECT 3 fixed: R07 坐标疑似项改入 gate.rejected_findings（informational），不再进 findings、不影响退出码；真实 1.27mm 夹具仍为 blocking critical。",
+    "UNATTENDED: --auto 退出码 0，stdout 为纯中文结论，无 JSON、无提问。"
+  ],
+  "stdout_first_line": "审查结论：未发现确凿风险"
+}

@@ -899,6 +899,29 @@ def infer(facts: dict[str, Any], topology: dict[str, Any] | None = None,
         for pc in out_contacts:
             net = pc["net"]
             cls = net_classes.get(net) or {}
+            # A net that already carries an unresolved conflict stays
+            # unresolved. Without this lock the LAST regulator on the net
+            # wins by accident of iteration order: on the 泰山派3M board
+            # U98(2.8V) set the voltage, U97(1.8V) recorded a conflict and
+            # cleared it, then U72(3.3V) set it again -- and the rail was
+            # then budgeted against one of the three voltages while the
+            # conflict marker sat unread next to it. The order of the
+            # component list must never decide a voltage.
+            if cls.get("voltage_conflict"):
+                conflict = cls["voltage_conflict"]
+                # Keep the record complete: a second regulator on the same
+                # net is additional evidence, not a second conflict entry.
+                others = conflict.setdefault("other_regulators", [])
+                if not any(o.get("regulator") == ref for o in others):
+                    others.append({"regulator": ref, "regulator_voltage": vout,
+                                   "regulator_basis": vout_basis,
+                                   "output_pin": f"{ref}.{pc.get('pin')} "
+                                                 f"({pc.get('pin_name')})"})
+                conflict["resolution"] = ("neither value used; ask the user "
+                                          "(multiple regulators disagree)")
+                cls["voltage"] = None
+                cls["voltage_source"] = "conflict_unresolved"
+                continue
             named = cls.get("voltage")
             # Evidence conflict: the name says 5V but the regulator on that
             # very net says 3.3V. Take NEITHER — ask one precise question.

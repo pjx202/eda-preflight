@@ -953,15 +953,40 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
               "outline_points": outline_pts, "pcb_bytes": geo.get("bytes")},
              f"将铜箔内缩至距板边 ≥{edge_min:g}mm。", source="<epcb2>")
     elif implausible_edge:
-        emit("R07", "medium", "low", "板框与公司坐标可能不匹配，板边间距未判定", [],
-             {"reported_edge_mm": measured_edge_mm,
-              "owner_net": edge_owner.get("net", ""),
-              "owner_kind": edge_owner.get("kind"),
-              "reason": "copper centre lies outside the outline; likely a mounting "
-                        "hole or a coordinate-system mismatch, not a clearance defect",
-              "outline_points": outline_pts, "pcb_bytes": geo.get("bytes")},
-             "确认板框坐标与焊盘坐标是否同一坐标系，再复测板边间距。",
-             source="<epcb2>")
+        # This is NOT a clearance defect and must never be presented as one.
+        # The copper sits outside the outline, so the "distance to the board
+        # edge" is negative -- a coordinate artefact (a mounting hole stored
+        # off-board, or two different origins), not copper that is too close
+        # to the edge. Asserting a physical violation from such a coordinate
+        # is a false positive, and a FALSE POSITIVE THAT FAILS THE BUILD is
+        # the worst kind: on the 泰山派3M board this single medium finding
+        # made the tool exit 1 on a clean board.
+        #
+        # So it is recorded in the gate's rejected list -- kept, auditable,
+        # visible in the report as "not measured" -- but it is NOT a finding
+        # and it does NOT affect the exit code. The real clearance check
+        # (the branch above) is untouched: a measured violation is still a
+        # blocking high finding.
+        rejected.append({
+            "rule": "R07", "refs": [], "scope": "board",
+            "reason": "unmeasured: 板框与公司坐标可能不匹配，板边间距未判定",
+            "detail": {
+                "reported_edge_mm": measured_edge_mm,
+                "owner_net": edge_owner.get("net", ""),
+                "owner_kind": edge_owner.get("kind"),
+                "why": "copper centre lies outside the outline; likely a "
+                       "mounting hole or a coordinate-system mismatch, "
+                       "not a clearance defect",
+                "outline_points": outline_pts, "pcb_bytes": geo.get("bytes"),
+            },
+            "suggestion": "确认板框坐标与焊盘坐标是否同一坐标系，再复测板边间距。",
+            "severity_label": "medium", "confidence": "low",
+            # Informational: this records that a measurement was NOT made.
+            # It must not flip the board's verdict -- the board is judged by
+            # what was measured, and a coordinate suspicion is not a
+            # measurement. It also stays OUT of the first screen.
+            "informational": True,
+        })
 
     if unmeasured:
         for u in unmeasured:
@@ -1111,7 +1136,11 @@ def audit(facts: dict[str, Any], declared: dict[str, Any] | None = None,
     core_min = (len(measured_all) + 1) // 2
     core_complete = len(core_evaluated) >= core_min
     # Hard gates that no 'clear'-flavoured state may ever wrap.
-    hard_gate_fail = (bool(rejected) or ggate.get("status") == "unmeasured"
+    # An entry marked informational records that something was NOT measured;
+    # it is not itself a reason to withhold a verdict on what WAS measured.
+    blocking_rejected = [r for r in rejected if not r.get("informational")]
+    hard_gate_fail = (bool(blocking_rejected)
+                      or ggate.get("status") == "unmeasured"
                       or (inferred is not None and not auto_rules))
     core_notes = []
     if core_blocked:

@@ -24,6 +24,9 @@
 | **单文件 HTML 报告** | 报告要能直接发出去 | 0 外部引用 | **0 外部引用，含 1.270mm 实测标注线** ✅ | `evidence/sample_report.html` |
 | CLI 真实接入 | 编辑器内建工程+导出网表 | ok=true, 6 器件 | **通过** ✅ | `evidence/live_build_raw.txt` |
 | CLI selftest | 连通性与 API 可调用 | ok=true, 版本非空 | **4.1.93** ✅ | `evidence/selftest_evidence.json` |
+| **全自动模式 `--auto`** | 无人值守时也要给出结论 | 退出码 0 + stdout 无提问 + 有结论 | **退出码 0，stdout 无「需要你回答」，首行即判定** ✅ | `evidence/v070_taishan3m/auto_stdout.txt` |
+| **跨页同名标签不合并** | 同名不同网不得并成一个网 | VCC 引脚数收敛 + 冲突归零 | **VCC 294 → 55 引脚，net 659 → 667，voltage_conflicts 1 → 0** ✅ | `evidence/v070_taishan3m/regression_v070.json` |
+| **坐标疑似不失败退出码** | 疑似非缺陷项不得让板子判失败 | 退出码 0 + 真阳性仍是 critical | **退出码 0；真实 1.27mm 夹具仍 blocking critical，合规对照仍 0** ✅ | `evidence/v070_taishan3m/regression_v070.json` + `scripts/run_tests.py` |
 | 机械断言总表 | 上面每条都要有断言 | 全部通过 | 全部通过（条数以脚本实时输出为准，不在文档里钉死） ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）

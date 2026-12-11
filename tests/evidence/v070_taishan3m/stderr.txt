@@ -1,0 +1,77 @@
+{
+  "ok": true,
+  "tool": {
+    "name": "eda-preflight",
+    "version": "0.7.0",
+    "rules_version": "2026-12-09",
+    "commit": "95cc9f2f245f",
+    "commit_note": "构建该报告的提交号"
+  },
+  "project": "C:\\Users\\vgghj\\AppData\\Local\\Temp\\eda-preflight-epro2-9qx8eo0r",
+  "source_archive": "D:\\Desktop\\嘉立创\\ProPrj_立创·泰山派3M（RK3576)开发板_2026-12-11.epro2",
+  "out_dir": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\evidence\\v070_taishan3m",
+  "input": {
+    "kind": "archive",
+    "name": "ProPrj_立创·泰山派3M（RK3576)开发板_2026-12-11.epro2",
+    "bytes": 10954265,
+    "sha256": "5efd598a19dca2f221802752ae13cf45956d78b05213b7220ad9e46b0e978d2b",
+    "files": 1,
+    "hash_basis": "文件内容的 SHA-256"
+  },
+  "findings": {
+    "total": 0,
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  },
+  "rules_hit": [],
+  "rules_automatically_evaluable": [
+    "R01",
+    "R02",
+    "R04",
+    "R05",
+    "R06",
+    "R08"
+  ],
+  "questions": 16,
+  "observations": 4,
+  "declared_draft": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\evidence\\v070_taishan3m\\declared_draft.json",
+  "nets_rebuilt": 667,
+  "pin_contacts": 3435,
+  "components": 975,
+  "html": "D:\\Desktop\\嘉立创活动\\eda-preflight\\tests\\evidence\\v070_taishan3m\\report.html",
+  "fixes": null,
+  "log": [
+    {
+      "stage": "extract",
+      "ok": true,
+      "detail": "{\"ok\": true, \"out\": \"D:\\\\Desktop\\\\嘉立创活动\\\\eda-preflight\\\\tests\\\\evidence\\\\v070_taishan3m\\\\facts.json\", \"summary\": {\"components\": 975, \"sheets\": 1, \"wires\": 1936, \"pins\": 3282, \"source_files\": 977}, \"evidence\": {\"pcb_source\": \"C:\\\\Users\\\\vgghj\\\\AppData\\\\Local\\\\Temp\\\\eda-preflight-epro2-9qx8eo0r\\\\pcb\\\\",
+      "error": ""
+    },
+    {
+      "stage": "connectivity",
+      "ok": true,
+      "detail": "{\"ok\": true, \"out\": \"D:\\\\Desktop\\\\嘉立创活动\\\\eda-preflight\\\\tests\\\\evidence\\\\v070_taishan3m\\\\topology.json\", \"evidence\": {\"netlist_source\": null, \"components\": 975, \"named_nets\": 667, \"pin_contacts\": 3435, \"pin_contacts_without_net\": 31, \"net_name_recovery\": {\"pcb_pad_entries\": 3550, \"recovered_contacts",
+      "error": ""
+    },
+    {
+      "stage": "infer",
+      "ok": true,
+      "detail": "{\"ok\": true, \"out\": \"D:\\\\Desktop\\\\嘉立创活动\\\\eda-preflight\\\\tests\\\\evidence\\\\v070_taishan3m\\\\inferred.json\", \"coverage\": 6, \"rules\": 9, \"questions\": 13, \"evidence\": {\"components\": 975, \"nets_rebuilt\": 667, \"pin_contacts\": 3435, \"netlist_source\": null, \"decoder_disagreements\": [], \"regulators_found\": 4, ",
+      "error": ""
+    },
+    {
+      "stage": "audit",
+      "ok": true,
+      "detail": "{\"ok\": true, \"out\": \"D:\\\\Desktop\\\\嘉立创活动\\\\eda-preflight\\\\tests\\\\evidence\\\\v070_taishan3m\\\\report.json\", \"summary\": {\"total\": 0, \"critical\": 0, \"high\": 0, \"medium\": 0, \"low\": 0}, \"coverage\": {\"rules_total\": 9, \"rules_hit\": [], \"rules_automatically_evaluable\": [\"R01\", \"R02\", \"R04\", \"R05\", \"R06\", \"R08\"]",
+      "error": ""
+    },
+    {
+      "stage": "report_html",
+      "ok": true,
+      "detail": "{\"ok\": true, \"out\": \"D:\\\\Desktop\\\\嘉立创活动\\\\eda-preflight\\\\tests\\\\evidence\\\\v070_taishan3m\\\\report.html\", \"bytes\": 234339, \"findings\": 0}",
+      "error": ""
+    }
+  ]
+}
