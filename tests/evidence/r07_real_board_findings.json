@@ -1,0 +1,46 @@
+{
+  "purpose": "R07 在两块真实开源板上的 high finding 详情，供 README 首屏证据链引用。",
+  "caliber": "20 板同口径重跑（v0.6.4，SHA-256 逐块校验）；来源是 .epcb2 真实铜箔到板框几何测量，非推断。",
+  "negative_value_note": "actual_mm 为负表示铜箔越过板框轮廓（在板边之外），比正值更严重。",
+  "regenerate": "由 tests/evidence/compare_runs/<board>/report.json 提取；该目录 53MB 故 gitignore，sha256_expected 与 comparison_20boards.json 逐块对齐可复核。",
+  "findings": [
+    {
+      "board_id": "B05",
+      "archive": "ProPrj_FOC力反馈方向盘手柄，带挡杆_2026-12-09.epro2",
+      "sha256_expected": "1edb8811b4b5bf7e73b0ba8d27eed09a82091f399fb45549ae0ab22af4719b91",
+      "sha256_actual": "1edb8811b4b5bf7e73b0ba8d27eed09a82091f399fb45549ae0ab22af4719b91",
+      "sha256_match": true,
+      "rule": "R07",
+      "severity": "high",
+      "rule_class": "measured",
+      "measurement_basis": "measured_copper_to_board_outline_from_epcb2",
+      "owner_net": "GND",
+      "owner_kind": "via",
+      "actual_mm": -0.192,
+      "min_mm": 0.25,
+      "shortfall_mm": 0.442,
+      "outline_points": 13,
+      "suggestion": "将铜箔内缩至距板边 ≥0.25mm。",
+      "source_report": "tests/evidence/compare_runs/B05/report.json (gitignored, regenerable)"
+    },
+    {
+      "board_id": "B11",
+      "archive": "ProPrj_STM32智能桌面宠物_2026-01-02.epro2",
+      "sha256_expected": "5cbeeaaa8abe25dca5650f97e8fdcc8fdf1d00a8b700353c173cd573fdac6cab",
+      "sha256_actual": "5cbeeaaa8abe25dca5650f97e8fdcc8fdf1d00a8b700353c173cd573fdac6cab",
+      "sha256_match": true,
+      "rule": "R07",
+      "severity": "high",
+      "rule_class": "measured",
+      "measurement_basis": "measured_copper_to_board_outline_from_epcb2",
+      "owner_net": "GND",
+      "owner_kind": "pad",
+      "actual_mm": 0.155,
+      "min_mm": 0.25,
+      "shortfall_mm": 0.095,
+      "outline_points": 4,
+      "suggestion": "将铜箔内缩至距板边 ≥0.25mm。",
+      "source_report": "tests/evidence/compare_runs/B11/report.json (gitignored, regenerable)"
+    }
+  ]
+}

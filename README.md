@@ -8,6 +8,8 @@
 
 **参赛话题**：#嘉立创EDA AI生态热身赛
 
+> **关于版本号**：本文出现的 `v0.6.4` 是**20 块开源板冻结证据的生成版本**（SHA-256 逐块锁死，不随工具升级重跑，便于复核）；`v0.6.5` 是**当前工具版本**（在 v0.6.4 基础上新增跨板 `profile` 复用）。两者描述不同对象，不是口径漂移。
+
 | 数据：开源 CyberDuck 板的两套坐标实测（诊断图，按真实 bbox 重排） | 结论：同一块板的结论区 + 门禁区（真实报告截图） |
 |:---:|:---:|
 | ![两套坐标](docs/report-preview.svg) | ![结论与门禁](docs/report-verdict.png) |
@@ -47,6 +49,18 @@ python scripts/preflight.py tests/fixtures/hv_clearance_pcb --html --out hv_no_d
 `tests/evidence/network_recovery.json`）——网名只解决「看不见链」，Vref/Vout/I_rms 仍是设计意图，只能问。
 不是板子都干净。详见 [`docs/known-limitations.md`](docs/known-limitations.md)。
 **不替代 ERC/DRC，也不构成设计放行依据。**
+
+**「0 块 clear」不是没结论，是判据严格 + 真抓到了问题。** 严格 `clear` 要求 9/9 条全评估，开源板普遍缺
+Vref / Vout / I_rms 这类设计意图，所以拿不到——但同一批板里工具**实测抓出 2 条 R07 high**，都是真实
+`.epcb2` 铜箔几何测量（非推断、非网络名猜测），详见
+[`tests/evidence/r07_real_board_findings.json`](tests/evidence/r07_real_board_findings.json)（SHA 逐块一致）：
+
+| 开源板 | 对象 | 实测铜到板边 | 要求 | 缺口 |
+|---|---|---|---|---|
+| FOC 力反馈方向盘手柄（B05） | GND 网络**过孔** | **−0.192 mm**（负值＝铜已越过板框） | ≥ 0.25 mm | 0.442 mm |
+| STM32 智能桌面宠物（B11） | GND 网络**焊盘** | **0.155 mm** | ≥ 0.25 mm | 0.095 mm |
+
+这两条是「证据不足 ≠ 没问题」的反面实证：工具不是只能说不知道，它在别人没注意的接地铜箔上量出了越界。
 
 **输入格式**：直接传 `.eprj3` 目录或 `.epro2` 归档（自动解包到临时目录，绝不写回工程）。编辑器 4.1.126 起的单文件 `.epru` 归档同样支持：焊盘不在 PCB 文档里，而是按 `COMPONENT` 位置 + `PAD_NET` 网络从 69 个封装库文档里展开成板上焊盘——**且必须减去封装自己的 `CANVAS.originX/originY`**，因为焊盘存的是画布坐标、器件位置指向画布原点，漏减会让整块封装平移（实测 289.9mil，足以让螺丝盘压到信号盘上）。同一份归档里**原理图页不含引脚记录**：引脚在 `SYMBOL` 文档里按库件存一份，放置后的器件只提供原点与旋转，所以 pin→net 要按「符号库引脚 × 器件位置」重建（4 页实测 1293 个引脚触点、120 条网络）；器件参数（容值/耐压/封装/料号）则在 `DEVICE` 文档的 META 里，必须并进实例属性，否则参数类规则看到的是 253 个匿名器件。旧版单文件 `.eprj2` / `.eprj` 由 `harvest_eprj2.py` 通过嘉立创官方 CLI 读出编辑器原生文档源码（不碰私有 blob），一条命令出报告：
 
@@ -93,7 +107,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill（Windows: %USERPROFILE%\.workbuddy\skills\）
 python scripts/preflight.py --self-check          # 先确认解释器能跑整条链路，打印 OK 再往下
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 当前 129/129；断言数随护栏增加，以实时输出为准
+python scripts/run_tests.py                       # 当前 135/135；断言数随护栏增加，以实时输出为准
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 python scripts/preflight.py --batch <工程目录> --csv batch.csv --fail-on critical   # 批量审查 + CI 门槛
 ```
@@ -105,6 +119,17 @@ python scripts/preflight.py --batch <工程目录> --csv batch.csv --fail-on cri
 **不联网也能跑**：9 条规则是纯规则引擎，不需要网络或任何 API key；LLM 只用于解释与追问，模型挂了规则结论照旧。
 
 ## 作为 Agent Skill 使用（推荐路径）
+
+**Agent 闭环（每一步都可复现）**：
+
+```
+自然语言触发 → CLI 执行（只读 .eprj3/.epro2）→ --answer 转述结论
+   → 提问按同类合并 → apply_answers 回灌声明 → 自动复跑 → 单文件 HTML 报告
+```
+
+模型参与的是「触发 / 转述 / 追问 / 回灌」这段对话闭环，规则判定与几何测量由纯 Python 规则引擎完成——
+所以模型换厂商、甚至临时不可用，结论照旧不变（可复现运行记录在
+[`docs/model-compatibility.md`](docs/model-compatibility.md)：**5 家厂商 API 全过 + 负面对照 + DeepSeek 402 余额不足如实记为未通过**，同一版冻结样例 + 四项机械断言）。
 
 用法是**说一句话**，不需要知道有 Python、有脚本、有命令行：
 
