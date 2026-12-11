@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 TOOL_NAME = "eda-preflight"
-TOOL_VERSION = "0.7.0"
+TOOL_VERSION = "0.7.1"
 
 # The oldest interpreter this tool is willing to run on. Named in one place so
 # the docs, the guard and the self-check can never disagree.

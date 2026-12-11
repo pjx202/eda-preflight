@@ -1149,6 +1149,120 @@ def test_report_scrubs_local_paths() -> None:
           {"hit_user": "someone" in html, "hit_temp": "AppData" in html})
 
 
+def test_artifacts_never_land_in_the_skill_directory() -> None:
+    """A run started from the Skill directory must not write into it.
+
+    The Skill is an INSTALLED COPY. An agent that runs the tool from inside
+    it used to leave the run artefacts there -- 14 MB of reports inside the
+    package, which is both pollution and a sign the tool does not know where
+    it is allowed to write.
+    """
+    sys.path.insert(0, str(Path(__file__).parent))
+    from preflight import choose_output_dir
+
+    with tmp() as td:
+        fake = Path(td) / "eda-preflight"
+        (fake / "scripts").mkdir(parents=True)
+        (fake / "scripts" / "preflight.py").write_text("# stand-in\n", encoding="utf-8")
+        (fake / "SKILL.md").write_text("# stand-in\n", encoding="utf-8")
+        out, reason = choose_output_dir("DemoProj", None, cwd=fake)
+        check("在技能目录里跑，产物不落在技能目录内",
+              fake not in out.parents and out != fake,
+              {"out": str(out), "reason": reason})
+        check("改写产物位置时必须说明原因",
+              "改写" in reason and "安装目录" in reason, {"reason": reason})
+        # An explicit --out is the user's decision and is honoured as-is.
+        explicit, explicit_reason = choose_output_dir("DemoProj", str(fake / "custom"),
+                                                      cwd=fake)
+        check("显式 --out 仍然照用户指定的走",
+              explicit == (fake / "custom").resolve() and explicit_reason == "用户指定",
+              {"out": str(explicit), "reason": explicit_reason})
+
+
+def test_skill_md_default_path_is_auto() -> None:
+    """SKILL.md's default command must be --auto, and the reporting rules
+    must be written down. The Skill file IS the agent's instructions: if the
+    default path still produces questions, the agent can stall on a host
+    that cannot ask them.
+    """
+    skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    # The default step must carry --auto.
+    step0 = skill.split("### Step 0 —")[1].split("###")[0] if "### Step 0 —" in skill else ""
+    check("SKILL.md 的默认步骤使用 --auto",
+          "--auto" in step0 and "preflight.py" in step0,
+          {"step0_head": step0[:160]})
+    check("SKILL.md 明确 --auto 不产生提问",
+          "不产生任何提问" in skill, {"has_promise": "不产生任何提问" in skill})
+    check("SKILL.md 写死了汇报硬规则",
+          "汇报硬规则" in skill, {"has_rule": "汇报硬规则" in skill})
+    check("SKILL.md 禁止把未评估说成通过",
+          "把「未评估」说成「通过」" in skill or "未评估 ≠ 通过" in skill,
+          {"has_ban": "未评估" in skill})
+    check("SKILL.md 禁止只甩文件路径",
+          "只甩文件路径" in skill, {"has_ban": "只甩文件路径" in skill})
+    check("SKILL.md 覆盖了宿主不能追问时的降级",
+          "宿主" in skill and "降级" in skill, {"has_fallback": "降级" in skill})
+    check("SKILL.md 登记了命令契约自检脚本",
+          "skill_smoke.py" in skill, {"has_smoke": "skill_smoke.py" in skill})
+    check("SKILL.md 登记了同步脚本",
+          "sync_skill.py" in skill, {"has_sync": "sync_skill.py" in skill})
+
+
+def test_sync_script_covers_the_runtime_subset() -> None:
+    """The sync script must actually see the runtime files, and must not
+    drag the 70 MB of evidence dumps into the Skill directory.
+    """
+    sys.path.insert(0, str(Path(__file__).parent))
+    import sync_skill
+
+    files = sync_skill.runtime_files(ROOT)
+    names = {f.as_posix() for f in files}
+    check("运行时子集包含全部脚本",
+          all(f"scripts/{n}" in names for n in
+              ("preflight.py", "audit.py", "report_html.py", "auto_mode.py",
+               "skill_smoke.py", "sync_skill.py")),
+          {"count": len(names)})
+    check("运行时子集包含规则库与技能说明",
+          "references/rules.md" in names and "SKILL.md" in names,
+          {"count": len(names)})
+    check("运行时子集包含测试夹具（契约自检需要）",
+          any(n.startswith("tests/fixtures/") for n in names),
+          {"count": len(names)})
+    check("运行时子集不含运行产物目录",
+          not any("_bench_out" in n or n.endswith("_preflight") for n in names),
+          {"offenders": [n for n in names
+                         if "_bench_out" in n or n.endswith("_preflight")][:5]})
+    # The subset must be a small fraction of the working tree: the evidence
+    # dumps in the working copy are what used to bloat the Skill directory.
+    subset_bytes = sum((ROOT / f).stat().st_size for f in files
+                        if (ROOT / f).is_file())
+    check("运行时子集体积受控（不含 70MB 证据转储）",
+          subset_bytes < 12 * 1024 * 1024,
+          {"subset_mb": round(subset_bytes / 1048576, 2)})
+    # And it must be reproducible: the same input gives the same output.
+    check("运行时子集是确定的（两次计算一致）",
+          files == sync_skill.runtime_files(ROOT), {"count": len(files)})
+
+
+def test_command_contract_holds() -> None:
+    """The command contract that SKILL.md promises must actually hold.
+
+    This is a thin wrapper over skill_smoke.py so that the rule suite and
+    the interface suite cannot drift apart: if the interface breaks, this
+    assertion fails with the contract check's own detail.
+    """
+    p = run([sys.executable, str(SCRIPTS / "skill_smoke.py"), "--json"])
+    rc, out, err = p
+    payload = json.loads(out) if rc in (0, 1) and out.strip() else {}
+    passed = payload.get("passed", 0)
+    total = payload.get("total", 0)
+    check("命令契约自检全部通过",
+          total > 0 and passed == total,
+          {"passed": passed, "total": total,
+           "failed": [r["check"] for r in payload.get("results", [])
+                      if not r.get("ok")][:5]})
+
+
 def test_preflight_refuses_a_folder_without_a_project() -> None:
     """A folder holding only declared.json must fail loudly, never report 0 findings."""
     import subprocess
@@ -2103,7 +2217,11 @@ def main() -> int:
                test_auto_conservative_defaults_are_tagged_and_bounded,
                test_conflicted_rail_is_excluded_from_the_capacitance_ledger,
                test_low_confidence_coordinate_suspicion_does_not_fail_the_run,
-               test_first_screen_has_the_plain_verdict_card_and_the_unevaluated_fold):
+               test_first_screen_has_the_plain_verdict_card_and_the_unevaluated_fold,
+               test_artifacts_never_land_in_the_skill_directory,
+               test_skill_md_default_path_is_auto,
+               test_sync_script_covers_the_runtime_subset,
+               test_command_contract_holds):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

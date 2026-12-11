@@ -27,6 +27,12 @@
 | **全自动模式 `--auto`** | 无人值守时也要给出结论 | 退出码 0 + stdout 无提问 + 有结论 | **退出码 0，stdout 无「需要你回答」，首行即判定** ✅ | `evidence/v070_taishan3m/auto_stdout.txt` |
 | **跨页同名标签不合并** | 同名不同网不得并成一个网 | VCC 引脚数收敛 + 冲突归零 | **VCC 294 → 55 引脚，net 659 → 667，voltage_conflicts 1 → 0** ✅ | `evidence/v070_taishan3m/regression_v070.json` |
 | **坐标疑似不失败退出码** | 疑似非缺陷项不得让板子判失败 | 退出码 0 + 真阳性仍是 critical | **退出码 0；真实 1.27mm 夹具仍 blocking critical，合规对照仍 0** ✅ | `evidence/v070_taishan3m/regression_v070.json` + `scripts/run_tests.py` |
+| **Skill 默认路径** | 默认命令不得产生提问（宿主可能无法追问） | Step 0 含 `--auto` + 决策树 | **默认 `--auto`；四条决策分支写死；降级路径写死** ✅ | `scripts/run_tests.py` 的 `test_skill_md_default_path_is_auto` |
+| **汇报硬规则** | 结论 / 风险数 / 覆盖率 / 未评估项 / 路径 / 免责声明，六项缺一不可 | 规则成文 + 三条禁止项 | **六项必含；禁「只甩路径」、禁「未评估说成通过」、禁「疑似说成实锤」** ✅ | `scripts/run_tests.py` 的 `test_skill_md_default_path_is_auto` |
+| **产物不进技能目录** | Skill 是安装副本，不是工作区 | 守卫改写 + 目录无污染 | **在技能目录跑 → 自动改写到 `~/eda-preflight-runs/`；技能目录 89MB → 4.5MB，运行产物 3 → 0** ✅ | `scripts/skill_smoke.py` 的产物守卫用例 + `scripts/sync_skill.py --check` |
+| **技能目录与仓库不漂移** | 装好的技能必须等于仓库的运行时子集 | 哈希校验 + 剪枝 | **missing 0 / differing 0 / extra 0 / artefacts 0**；宿主 `_user_meta.json` 保留不删 | `python scripts/sync_skill.py --check` |
+| **命令契约自检** | SKILL.md 承诺的行为必须真的成立 | 17 条逐条校验 | **17/17 通过**（`--auto` 不提问、stdout 无 JSON、`--answer` 一次问完、退出码语义、产物守卫） ✅ | `python scripts/skill_smoke.py` |
+| **模型在环边界成文** | 判定必须在确定性内核，模型不产生安全数值 | README 有边界表 | **判定/测量/阈值全在内核；模型只做编排·解读·回灌** ✅ | `README.md` 的「模型在环的边界」 |
 | 机械断言总表 | 上面每条都要有断言 | 全部通过 | 全部通过（条数以脚本实时输出为准，不在文档里钉死） ✅ | `python scripts/run_tests.py` |
 
 ## 案例 2 的 6 条 finding（全部绑定真实位号）

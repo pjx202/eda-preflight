@@ -39,6 +39,66 @@ import toolmeta
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 
+# Where the tool lives vs. where the output may live.
+#
+# A Skill package is a COPY of this repository, dropped into a host's skill
+# directory and run FROM there. If the working directory happens to be the
+# package itself, the default output path (cwd/<project>_preflight) lands
+# inside the installed skill -- the agent then writes 14 MB of run artefacts
+# into the directory it was supposed to only read. That has happened.
+#
+# The rule the tool enforces on itself: artefacts never go into the tool's
+# own installation tree. When they would, they go to the user's working
+# directory instead, and the tool says so out loud.
+SKILL_INSTALL_MARKERS = ("SKILL.md", "scripts/preflight.py")
+
+
+def _is_inside(child: Path, parent: Path) -> bool:
+    """True when `child` is `parent` or lives under it."""
+    try:
+        child.resolve().relative_to(parent.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _looks_like_install_dir(path: Path) -> bool:
+    """True when `path` is a Skill package rather than a normal working dir."""
+    try:
+        return all((path / m).exists() for m in SKILL_INSTALL_MARKERS)
+    except OSError:
+        return False
+
+
+def choose_output_dir(project_name: str, explicit: str | None,
+                      cwd: Path | None = None) -> tuple[Path, str]:
+    """Decide where the run artefacts go, and say why.
+
+    Returns (directory, reason). The reason is not decoration: it is printed
+    into the report's own output so that a reader can tell whether the files
+    they are looking at were written where they asked.
+    """
+    base = cwd or Path.cwd()
+    if explicit:
+        return Path(explicit).resolve(), "用户指定"
+
+    default = base / f"{project_name}_preflight"
+
+    # The tool may not litter its own installation tree. This check runs on
+    # the CWD, because that is what decides the default output path.
+    if _looks_like_install_dir(base):
+        alt = Path.home() / "eda-preflight-runs" / f"{project_name}_preflight"
+        return alt, ("当前目录是工具安装目录，产物改写到 %s"
+                     % alt.parent)
+
+    # And it may not write into the tool's source tree either, even when the
+    # CWD is a subfolder of it.
+    if _is_inside(default, ROOT):
+        alt = Path.home() / "eda-preflight-runs" / f"{project_name}_preflight"
+        return alt, ("默认产物目录位于工具源码树内，产物改写到 %s" % alt.parent)
+
+    return default, "默认（当前目录下）"
+
 # The one environment fact this tool cannot take for granted. A Skill is only a
 # manual: the scripts are run by whatever interpreter the host happens to have.
 MIN_PYTHON = toolmeta.MIN_PYTHON
@@ -208,7 +268,7 @@ def main() -> int:
         temp_ctx = tempfile.TemporaryDirectory(prefix="eda-preflight-epro2-")
         source_archive = given
         project = unpack(given, Path(temp_ctx.name))
-        default_out = Path.cwd() / f"{given.stem}_preflight"
+        default_name = given.stem
     elif given.is_file() and given.suffix.lower() in {".eprj2", ".epro"}:
         print(json.dumps({
             "ok": False,
@@ -222,9 +282,9 @@ def main() -> int:
         project = given
         # Never write inside the user's project: .eprj3 is two-way synced with
         # the editor and a stray folder there is both surprising and unsafe.
-        default_out = Path.cwd() / f"{given.name}_preflight"
+        default_name = given.name
 
-    out_dir = Path(args.out).resolve() if args.out else default_out
+    out_dir, out_reason = choose_output_dir(default_name, args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     facts = out_dir / "facts.json"
@@ -479,7 +539,7 @@ def main() -> int:
     if args.answer:
         print(json.dumps(payload, ensure_ascii=False, indent=2),
               file=sys.stderr)
-        _print_answer(rep, out_dir, html_path)
+        _print_answer(rep, out_dir, html_path, out_reason)
     elif args.auto:
         # Unattended mode: stdout carries ONE block of plain Chinese and
         # nothing else. No JSON (an Agent must not have to parse it), no
@@ -488,13 +548,17 @@ def main() -> int:
         print(json.dumps(payload, ensure_ascii=False, indent=2),
               file=sys.stderr)
         from auto_mode import auto_summary
-        print(auto_summary(rep, inf,
-                           str(html_path) if html_path else None,
-                           auto_assumptions))
+        summary_text = auto_summary(rep, inf,
+                                    str(html_path) if html_path else None,
+                                    auto_assumptions)
+        if out_reason and out_reason != "默认（当前目录下）":
+            summary_text += (f"\n产物目录：{out_dir}\n"
+                             f"（{out_reason}）\n")
+        print(summary_text)
     else:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         _print_human_summary(payload, rep, out_dir, html_path, fixes_path,
-                             input_digest)
+                             input_digest, out_reason)
     # CI gate by severity: --fail-on never/critical/high/any. Questions and
     # coverage gaps never fail a build -- they are input for a human, not a
     # broken board. Default stays 'any finding -> 1' for backwards behaviour.
@@ -513,7 +577,8 @@ def main() -> int:
 
 def _print_human_summary(payload: dict[str, Any], rep: dict[str, Any],
                           out_dir: Path, html_path: Path | None,
-                          fixes_path: Path | None, inp: dict[str, Any]) -> None:
+                          fixes_path: Path | None, inp: dict[str, Any],
+                          out_reason: str = "") -> None:
     """The part a human actually reads.
 
     stdout stays machine-readable JSON; this goes to stderr so that whoever ran
@@ -545,6 +610,9 @@ def _print_human_summary(payload: dict[str, Any], rep: dict[str, Any],
         if sha else "  输入指纹    未计算",
         f"  工具版本    {payload.get('tool', {}).get('version')} · "
         f"规则集 {payload.get('tool', {}).get('rules_version')}",
+        f"  产物目录    {out_dir}" + (f"（{out_reason}）"
+                                     if out_reason and out_reason != "默认（当前目录下）"
+                                     else ""),
         "─" * 68,
         "",
     ]
@@ -552,7 +620,8 @@ def _print_human_summary(payload: dict[str, Any], rep: dict[str, Any],
 
 
 def _print_answer(rep: dict[str, Any], out_dir: Path,
-                  html_path: Path | None) -> None:
+                  html_path: Path | None,
+                  out_reason: str = "") -> None:
     """The reply an Agent can read out verbatim -- no JSON, no jargon.
 
     This exists because the Skill's real user is a person who asked
@@ -634,6 +703,9 @@ def _print_answer(rep: dict[str, Any], out_dir: Path,
     if html_path:
         lines.append("")
         lines.append(f"完整报告：{html_path}")
+    if out_reason and out_reason != "默认（当前目录下）":
+        lines.append("")
+        lines.append(f"产物目录：{out_dir}（{out_reason}）")
     lines.append("")
     lines.append("说明：本审查不替代 ERC/DRC，仍需在嘉立创EDA里跑一遍 DRC。")
     # stdout on purpose: with --answer this function owns stdout, and the
