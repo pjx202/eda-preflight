@@ -29,6 +29,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKIP_DIRS = {"__pycache__", ".git", "_bench_out", "_preflight",
              ".ci_out", ".ci_zero", ".ci_zero2"}
+# Re-run intermediates: the measured numbers live in the small evidence JSONs
+# (comparison_20boards.json / labeling.json / question_consolidation.json).
+# The full per-board runs are 53 MB and are already gitignored -- the release
+# zip must track the same set the repository tracks, or the published package
+# is 70x larger than the checkout it came from.
+SKIP_DIRS.update({"compare_runs", "labeling_runs"})
+# Per-board run output dirs: "<project>_preflight/" and unpacked project
+# scratch. These are tool OUTPUT, not source; git already ignores them
+# ("*_preflight/"), so the package must too.
+SKIP_DIR_SUFFIX = ("_preflight",)
+SKIP_DIR_PREFIX = ("_unpack_", "live_project_")
 SKIP_GLOBS = ("*.pyc", "*.key", "*.tmp", ".env", ".env.*", "sid_*.txt", "probe_*.js")
 SQLITE_NAME = re.compile(r"^[0-9a-f]{32}$")
 SECRET = re.compile(
@@ -36,11 +47,32 @@ SECRET = re.compile(
     rb"_API_KEY\s*=\s*['\"][^'\"]{8,})")
 
 
+def _skipped_dir(rel: Path) -> str | None:
+    """Return the reason this directory is excluded, or None to keep it."""
+    for part in rel.parts:
+        if part in SKIP_DIRS:
+            return f"[skip dir] {part}"
+    for part in rel.parts:
+        if part.endswith(SKIP_DIR_SUFFIX):
+            return f"[skip run output] {part}"
+        if part.startswith(SKIP_DIR_PREFIX):
+            return f"[skip scratch] {part}"
+    return None
+
+
 def collect(root: Path) -> list[tuple[Path, str]]:
     chosen: list[tuple[Path, str]] = []
     for p in sorted(root.rglob("*")):
         rel = p.relative_to(root)
+        if p.is_dir():
+            reason = _skipped_dir(rel)
+            if reason:
+                print(f"  {reason}: {rel}", file=sys.stderr)
+                continue
         if any(part in SKIP_DIRS for part in rel.parts):
+            continue
+        if any(part.endswith(SKIP_DIR_SUFFIX) or part.startswith(SKIP_DIR_PREFIX)
+               for part in rel.parts):
             continue
         if SQLITE_NAME.match(p.name):
             print(f"  [skip editor scratch] {rel}", file=sys.stderr)

@@ -115,6 +115,9 @@ pre{margin:8px 0 0;background:#f8f9fa;border:1px solid var(--line);border-radius
 .src{display:inline-block;font-size:11.5px;color:#5f3dc4;background:#f3f0ff;
   border-radius:4px;padding:1px 7px}
 .empty{color:var(--muted);padding:6px 0}
+details{margin:2px 0}details summary{cursor:pointer;color:var(--accent);
+  font-weight:600;font-size:13px;padding:6px 0;user-select:none}
+details[open] summary{margin-bottom:8px}
 .q{border:1px solid #ffe8cc;background:#fff9f0;border-radius:7px;padding:10px 12px;
   margin:0 0 9px}
 .q .why{color:var(--muted);font-size:12.5px;margin-top:4px}
@@ -171,8 +174,15 @@ def fmt_mm(v: Any) -> str:
 # ---------------------------------------------------------------------------
 # PCB drawing
 # ---------------------------------------------------------------------------
-def build_svg(geo: dict[str, Any], highlight: dict[str, Any] | None) -> tuple[str, str]:
-    """Draw the board: outline, copper per net, and the measured clearance."""
+def build_svg(geo: dict[str, Any], highlight: dict[str, Any] | None,
+              light: bool = True) -> tuple[str, str]:
+    """Draw the board: outline, copper per net, and the measured clearance.
+
+    light=True (the default) draws only the outline, the highlighted pair and
+    the measurement/scale bar. Full per-track copper on a dense board is the
+    single largest source of file size -- 4.6 MB on one 33-page project -- and
+    buries the conclusion. Pass --full to render every pad/via/trace/pour.
+    """
     poly = geo.get("outline_polygon") or []
     pads = geo.get("pads") or []
     vias = geo.get("vias") or []
@@ -223,44 +233,48 @@ def build_svg(geo: dict[str, Any], highlight: dict[str, Any] | None) -> tuple[st
     out.append(f'<polygon points="{pts}" fill="#ffffff" stroke="#39424e" '
                f'stroke-width="2" stroke-linejoin="round"/>')
 
-    # pours (bottom layer copper)
-    for pr in pours:
-        c = colors.get(pr.get("net"), "#adb5bd")
-        for pp in pr.get("polys") or []:
-            pp_pts = " ".join(f"{X(p[0]):.2f},{Y(p[1]):.2f}" for p in pp)
-            out.append(f'<polygon points="{pp_pts}" fill="{c}" fill-opacity="0.18" '
-                       f'stroke="{c}" stroke-width="1" stroke-opacity="0.6"/>')
+    # Full copper detail -- skipped in light mode. The counts are still
+    # reported in the legend so nothing about the board is concealed; only
+    # the per-object vector paths (the multi-megabyte part) are omitted.
+    if not light:
+        # pours (bottom layer copper)
+        for pr in pours:
+            c = colors.get(pr.get("net"), "#adb5bd")
+            for pp in pr.get("polys") or []:
+                pp_pts = " ".join(f"{X(p[0]):.2f},{Y(p[1]):.2f}" for p in pp)
+                out.append(f'<polygon points="{pp_pts}" fill="{c}" fill-opacity="0.18" '
+                           f'stroke="{c}" stroke-width="1" stroke-opacity="0.6"/>')
 
-    # traces
-    for t in traces:
-        c = colors.get(t.get("net"), "#adb5bd")
-        tp = t.get("points") or []
-        if len(tp) < 2:
-            continue
-        d = " ".join(("M" if i == 0 else "L") + f"{X(p[0]):.2f},{Y(p[1]):.2f}"
-                     for i, p in enumerate(tp))
-        wpx = max(float(t.get("width") or 10) * scale, 1.6)
-        op = "1" if t.get("net") in hot else "0.62"
-        out.append(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{wpx:.2f}" '
-                   f'stroke-opacity="{op}" stroke-linecap="round" stroke-linejoin="round"/>')
+        # traces
+        for t in traces:
+            c = colors.get(t.get("net"), "#adb5bd")
+            tp = t.get("points") or []
+            if len(tp) < 2:
+                continue
+            d = " ".join(("M" if i == 0 else "L") + f"{X(p[0]):.2f},{Y(p[1]):.2f}"
+                         for i, p in enumerate(tp))
+            wpx = max(float(t.get("width") or 10) * scale, 1.6)
+            op = "1" if t.get("net") in hot else "0.62"
+            out.append(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{wpx:.2f}" '
+                       f'stroke-opacity="{op}" stroke-linecap="round" stroke-linejoin="round"/>')
 
-    # pads
-    for p in pads:
-        c = colors.get(p.get("net"), "#adb5bd")
-        w = max(float(p.get("width") or 60) * scale, 3)
-        h = max(float(p.get("height") or 60) * scale, 3)
-        op = "1" if p.get("net") in hot else "0.7"
-        out.append(f'<rect x="{X(p["x"]) - w / 2:.2f}" y="{Y(p["y"]) - h / 2:.2f}" '
-                   f'width="{w:.2f}" height="{h:.2f}" rx="1.5" fill="{c}" '
-                   f'fill-opacity="{op}" stroke="#ffffff" stroke-width="0.8"/>')
+        # pads
+        for p in pads:
+            c = colors.get(p.get("net"), "#adb5bd")
+            w = max(float(p.get("width") or 60) * scale, 3)
+            h = max(float(p.get("height") or 60) * scale, 3)
+            op = "1" if p.get("net") in hot else "0.7"
+            out.append(f'<rect x="{X(p["x"]) - w / 2:.2f}" y="{Y(p["y"]) - h / 2:.2f}" '
+                       f'width="{w:.2f}" height="{h:.2f}" rx="1.5" fill="{c}" '
+                       f'fill-opacity="{op}" stroke="#ffffff" stroke-width="0.8"/>')
 
-    # vias
-    for v in vias:
-        c = colors.get(v.get("net"), "#adb5bd")
-        r = max(float(v.get("diameter") or 40) * scale / 2, 2.5)
-        op = "1" if v.get("net") in hot else "0.7"
-        out.append(f'<circle cx="{X(v["x"]):.2f}" cy="{Y(v["y"]):.2f}" r="{r:.2f}" '
-                   f'fill="{c}" fill-opacity="{op}" stroke="#ffffff" stroke-width="0.8"/>')
+        # vias
+        for v in vias:
+            c = colors.get(v.get("net"), "#adb5bd")
+            r = max(float(v.get("diameter") or 40) * scale / 2, 2.5)
+            op = "1" if v.get("net") in hot else "0.7"
+            out.append(f'<circle cx="{X(v["x"]):.2f}" cy="{Y(v["y"]):.2f}" r="{r:.2f}" '
+                       f'fill="{c}" fill-opacity="{op}" stroke="#ffffff" stroke-width="0.8"/>')
 
     # the measurement
     if highlight and highlight.get("pa") and highlight.get("pb"):
@@ -297,8 +311,16 @@ def build_svg(geo: dict[str, Any], highlight: dict[str, Any] | None) -> tuple[st
 
     out.append("</svg>")
 
-    legend = "".join(
-        f'<span><i style="background:{colors[n]}"></i>{esc(n)}</span>' for n in nets)
+    if light:
+        # No per-object copper is drawn, so a colour legend would be a lie.
+        # State plainly what was omitted and prove the counts are still known.
+        legend = ("轻量视图：仅绘板框与测量标注，已省略 "
+                  f"{len(traces)} 条走线 / {len(pads)} 个焊盘 / {len(vias)} 个过孔 / "
+                  f"{len(pours)} 个铺铜的矢量细节（数值全部来自原始 facts.json）。"
+                  "需要逐条铜箔图时用 --full 重新渲染。")
+    else:
+        legend = "".join(
+            f'<span><i style="background:{colors[n]}"></i>{esc(n)}</span>' for n in nets)
     return ("\n".join(out), legend)
 
 
@@ -339,7 +361,8 @@ def pick_highlight(report: dict[str, Any], geo: dict[str, Any],
 
 def render(facts: dict[str, Any], report: dict[str, Any],
            inferred: dict[str, Any] | None, topology: dict[str, Any] | None,
-           title: str, facts_path: str, report_path: str) -> str:
+           title: str, facts_path: str, report_path: str,
+           light: bool = True) -> str:
     inferred = inferred or {}
     topology = topology or {}
     geo = facts.get("pcb_geometry") or {}
@@ -457,7 +480,7 @@ def render(facts: dict[str, Any], report: dict[str, Any],
     if geo:
         body = ""
         if geo.get("outline_polygon"):
-            svg, legend = build_svg(geo, hl)
+            svg, legend = build_svg(geo, hl, light=light)
             body += svg
             if legend:
                 body += f'<div class="legend">{legend}</div>'
@@ -660,9 +683,10 @@ def render(facts: dict[str, Any], report: dict[str, Any],
             for c in comps)
         parts.append(f'<section class="card"><h2>工程文件中的器件清单'
                      f'<span class="tag">{len(comps)} 个</span></h2><div class="body">'
+                     '<details><summary>展开 976 行完整清单（默认收起，结论在前）</summary>'
                      '<table><thead><tr><th>位号</th><th>型号</th><th>封装</th>'
                      '<th>料号</th><th>厂商参数</th></tr></thead><tbody>'
-                     f'{rows}</tbody></table></div></section>')
+                     f'{rows}</tbody></table></details></div></section>')
 
     # ---------- provenance ----------
     nets = topology.get("nets") or {}
@@ -718,6 +742,9 @@ def main() -> int:
     ap.add_argument("--topology")
     ap.add_argument("--out", default="report.html")
     ap.add_argument("--title", default="eda-preflight 参数级安全裕量审查报告")
+    ap.add_argument("--full", action="store_true",
+                    help="draw every pad/via/trace/pour (multi-MB on dense boards); "
+                         "default is the light outline+measurement view")
     args = ap.parse_args()
     try:
         facts = json.loads(Path(args.facts).read_text(encoding="utf-8"))
@@ -727,7 +754,7 @@ def main() -> int:
         topology = (json.loads(Path(args.topology).read_text(encoding="utf-8"))
                     if args.topology and Path(args.topology).exists() else None)
         html_text = render(facts, report, inferred, topology, args.title,
-                           args.facts, args.report)
+                           args.facts, args.report, light=not args.full)
         Path(args.out).write_text(html_text, encoding="utf-8")
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False),
