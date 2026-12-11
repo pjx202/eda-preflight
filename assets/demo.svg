@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 230" width="680" height="230" role="img" aria-label="WorkBuddy 对话演示：一句话触发审查，自动给出中文结论">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/><stop offset="1" stop-color="#161b22"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#21262d"/><stop offset="1" stop-color="#1c2128"/>
+    </linearGradient>
+  </defs>
+  <rect width="680" height="230" rx="12" fill="url(#bg)"/>
+  <circle cx="22" cy="20" r="5" fill="#ff5f57"/><circle cx="39" cy="20" r="5" fill="#febc2e"/><circle cx="56" cy="20" r="5" fill="#28c840"/>
+  <text x="78" y="24" fill="#8b949e" font-family="system-ui,sans-serif" font-size="11">WorkBuddy · eda-preflight</text>
+  <line x1="0" y1="38" x2="680" y2="38" stroke="#30363d"/>
+
+  <!-- scene 1: the user asks in one sentence -->
+  <g font-family="system-ui,-apple-interface,sans-serif">
+    <g opacity="0">
+      <animate attributeName="opacity" dur="12s" repeatCount="indefinite"
+               values="0;1;1;0;0;0;0;0" keyTimes="0;0.04;0.20;0.24;0.5;0.7;0.9;1"/>
+      <circle cx="42" cy="76" r="14" fill="#2f81f7"/>
+      <text x="36" y="81" fill="#fff" font-size="12">你</text>
+      <rect x="64" y="58" width="470" height="42" rx="9" fill="url(#card)" stroke="#30363d"/>
+      <text x="80" y="84" fill="#e6edf3" font-size="14">帮我检查一下这块板子，别问我，直接给结论。</text>
+    </g>
+
+    <!-- scene 2: the agent runs the unattended mode -->
+    <g opacity="0">
+      <animate attributeName="opacity" dur="12s" repeatCount="indefinite"
+               values="0;0;1;1;0;0;0;0" keyTimes="0;0.25;0.29;0.45;0.49;0.7;0.9;1"/>
+      <circle cx="42" cy="132" r="14" fill="#3fb950"/>
+      <text x="32" y="137" fill="#fff" font-size="11">Agent</text>
+      <rect x="64" y="110" width="580" height="46" rx="9" fill="url(#card)" stroke="#3fb950" stroke-opacity="0.5"/>
+      <text x="80" y="132" fill="#7ee787" font-family="ui-monospace,monospace" font-size="12">$ python scripts/preflight.py &lt;工程.epro2&gt; --auto</text>
+      <text x="80" y="148" fill="#8b949e" font-size="11">零提问 · 全程只读 · 产物写到独立工作目录</text>
+    </g>
+
+    <!-- scene 3: the plain-language verdict card -->
+    <g opacity="0">
+      <animate attributeName="opacity" dur="12s" repeatCount="indefinite"
+               values="0;0;0;1;1;0;0;0" keyTimes="0;0.5;0.54;0.58;0.74;0.78;0.9;1"/>
+      <rect x="62" y="62" width="580" height="124" rx="10" fill="url(#card)" stroke="#d29922" stroke-opacity="0.65"/>
+      <rect x="62" y="62" width="580" height="4" rx="2" fill="#d29922"/>
+      <text x="80" y="92" fill="#e3b341" font-size="17" font-weight="600">⚠ 需要修改 —— 发现 3 项确凿风险</text>
+      <text x="80" y="116" fill="#c9d1d9" font-size="12">可自动评估 6/9 条 · 2 项因缺设计意图未评估</text>
+      <text x="80" y="138" fill="#c9d1d9" font-size="12">C7 降额仅剩 32% · 反馈分压漂移超 1% · MOS 超出 SOA</text>
+      <text x="80" y="166" fill="#8b949e" font-size="11">每项都给位号 + 证据来源；不替代 ERC/DRC，仍需在 EDA 里终审</text>
+    </g>
+
+    <!-- scene 4: the report path and the closed loop -->
+    <g opacity="0">
+      <animate attributeName="opacity" dur="12s" repeatCount="indefinite"
+               values="0;0;0;0;1;1;0;0" keyTimes="0;0.75;0.79;0.82;0.86;0.94;0.97;1"/>
+      <rect x="62" y="84" width="580" height="70" rx="10" fill="url(#card)" stroke="#30363d"/>
+      <text x="80" y="112" fill="#58a6ff" font-family="ui-monospace,monospace" font-size="12">完整报告：~/eda-preflight-runs/&lt;工程&gt;/report.html</text>
+      <text x="80" y="136" fill="#8b949e" font-size="12">浏览器直接打开 · 首屏结论卡 + 末尾折叠的「未评估与存疑项」</text>
+    </g>
+  </g>
+</svg>

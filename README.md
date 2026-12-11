@@ -8,6 +8,18 @@
 
 **参赛话题**：#嘉立创EDA AI生态热身赛
 
+> **演示视频**：[**待录入 — 提交作品前把录屏链接替换到这里**](https://github.com/pjx202/eda-preflight)（仓库链接仅作占位，请勿当视频用）
+
+<img src="assets/demo.svg" alt="WorkBuddy 对话演示：一句话触发审查，自动给出中文结论" width="680">
+
+**三个可运行案例**（clone 后直接跑；无需工程文件、无需网络、无需账号）：
+
+| 输入（仓库自带） | 命令 | 预期结果 |
+|---|---|---|
+| `tests/fixtures/live_project` · 含真实违规 | `python scripts/preflight.py tests/fixtures/live_project --declared tests/case2_unsafe/declared.json --out /tmp/case1` | 命中 **R01/R07/R09**，退出码 **1**，报告给出位号与证据来源 |
+| `tests/fixtures/hv_clearance_pcb` · 9.454mm 合规对照 | `python scripts/preflight.py tests/fixtures/hv_clearance_pcb --declared tests/fixtures/hv_clearance_pcb/declared_hv_safe.json --out /tmp/case2` | **0 finding**，退出码 **0**（低置信度坐标疑似不触发失败） |
+| `tests/fixtures/real_nfc_pcb` · 真实板零声明 | `python scripts/preflight.py tests/fixtures/real_nfc_pcb --auto --out /tmp/case3` | **全程零提问**，stdout 只有中文结论 + 报告路径 |
+
 ---
 
 ## 在 WorkBuddy 里三步用起来
@@ -58,7 +70,7 @@ Agent：这块板查出 0 条需要处理的问题。
 
 所以：
 
-- **158 条断言**逐条锁死规则行为，CI 在 Python 3.10 与 3.12 上都跑；
+- 断言逐条锁死规则行为，**数量以 `python scripts/run_tests.py` 实时输出为准（当前 176）**，CI 在 Python 3.10 与 3.12 上都跑；
 - 换一个模型，**结论不变**——因为结论根本不是模型算的；
 - 报告里每个数字都能追到它的来源文件与计算式（`evidence` 字段自带）；
 - 工具会**拒绝**在证据不足时给结论（双门禁），"测不了"就写"未评估"，不写"通过"。
@@ -165,7 +177,7 @@ python scripts/harvest_eprj2.py <工程.eprj2> --report
 cp -r eda-preflight ~/.workbuddy/skills/          # 装成 Skill（Windows: %USERPROFILE%\.workbuddy\skills\）
 python scripts/preflight.py --self-check          # 先确认解释器能跑整条链路，打印 OK 再往下
 python scripts/preflight.py <工程目录或归档.epro2> --html --fix --apply
-python scripts/run_tests.py                       # 当前 158/158；断言数随护栏增加，以实时输出为准
+python scripts/run_tests.py                       # 断言数以实时输出为准（当前 176）
 python scripts/bench.py --verbose                 # 期望 3/3 合规板静默
 python scripts/preflight.py --batch <工程目录> --csv batch.csv --fail-on critical   # 批量审查 + CI 门槛
 python scripts/preflight.py <工程目录或归档.epro2> --auto   # 全自动：全程不问，stdout 直接给结论 + 报告路径
